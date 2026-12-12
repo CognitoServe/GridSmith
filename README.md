@@ -65,9 +65,40 @@ This opens `sumo-gui` with the built-in `cologne3` simulation running automatica
 sumo-gui -c .\.venv\Lib\site-packages\sumo_rl\nets\RESCO\cologne3\cologne3.sumocfg --start --delay 150
 ```
 
+## Phase 2 & 3: Synthetic Left-Hand Road & Safe Phases
+
+### Open the 3-junction map in `sumo-gui`
+
+```powershell
+sumo-gui -n network/synthetic_3j.net.xml --start
+```
+
+If you need to rebuild the network from [config/settings.toml](config/settings.toml):
+
+```powershell
+python network/build_network.py
+```
+
+### Run the safety and max-green tests
+
+```powershell
+python -m unittest tests/test_safety_and_phases.py -v
+```
+
+This verifies:
+- Left-hand geometry (`J1`, `J2`, `J3`, 500 m apart, 3 E–W lanes, 2 N–S lanes)
+- Zero conflicting green movements (no right turn green alongside oncoming straight traffic)
+- Base `sumo-rl` ignores `max_green`, while `SafeSumoEnvironment` in `envs/safe_env.py` strictly enforces `yellow` (4 s), `all-red` (2 s), `min_green` (15 s), and `max_green` (30 s)
+
 ## Current Files
 
 - `AGENTS.md` — project plan, safety rules, build phases, and design decisions
 - `README.md` — Windows installation and run guide
 - `requirements.txt` — pinned Python dependencies for Phase 1
+- `config/settings.toml` — network geometry and signal timings (`yellow`, `all_red`, `min_green`, `max_green`)
+- `network/build_network.py` — builds `network/synthetic_3j.net.xml` (`--lefthand true`) from config
+- `network/synthetic_3j.*` — SUMO node, edge, connection, signal logic, and compiled `.net.xml` files
+- `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
+- `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
+- `tests/test_safety_and_phases.py` — automated conflict, clearance, and max-green tests

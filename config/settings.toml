@@ -1,0 +1,35 @@
+# Project settings for Chandigarh AI Traffic Signals (Phases 2 & 3)
+
+[network]
+name = "synthetic_3j"
+net_file = "network/synthetic_3j.net.xml"
+junction_ids = ["J1", "J2", "J3"]
+junction_spacing_m = 500
+entry_exit_length_m = 500
+cross_road_length_m = 300
+main_road_lanes = 3
+cross_road_lanes = 2
+main_road_speed_mps = 13.89   # ~50 km/h
+cross_road_speed_mps = 11.11  # ~40 km/h
+lefthand = true               # Left-hand traffic (India)
+
+[signal_timings]
+delta_time = 5                # Agent decision step in seconds
+yellow_time = 4               # Yellow clearance duration in seconds
+all_red_time = 2              # All-red clearance duration in seconds
+min_green = 15                # Minimum green time in seconds
+max_green = 30                # Maximum green time in seconds (hard enforced)
+
+[phases]
+names = [
+  "P1_EW_straight_left",
+  "P2_EW_right",
+  "P3_NS_straight_left",
+  "P4_NS_right",
+]
+descriptions = [
+  "East-west straight + left turns, both directions",
+  "East-west right turns only, both directions",
+  "North-south straight + left turns, both directions",
+  "North-south right turns only, both directions",
+]

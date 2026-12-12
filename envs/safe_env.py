@@ -1,0 +1,281 @@
+"""SUMO-RL wrapper that enforces all-red clearance and hard max_green from config."""
+
+import tomllib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Callable, Optional, Union
+
+import numpy as np
+from gymnasium import spaces
+from sumo_rl import SumoEnvironment
+from sumo_rl.environment.observations import ObservationFunction
+from sumo_rl.environment.traffic_signal import TrafficSignal
+
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG_PATH = ROOT / "config" / "settings.toml"
+
+
+def load_config(config_path: Optional[Union[str, Path]] = None) -> dict:
+    """Load simulation and signal timing settings from config/settings.toml."""
+    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def load_network_foes(net_file: Union[str, Path]) -> dict[str, list[set[int]]]:
+    """Read SUMO's per-junction foe matrix from the .net.xml file."""
+    tree = ET.parse(net_file)
+    root = tree.getroot()
+    foes_by_tl: dict[str, list[set[int]]] = {}
+
+    for junction in root.findall("junction"):
+        if junction.attrib.get("type") != "traffic_light":
+            continue
+        reqs = sorted(junction.findall("request"), key=lambda r: int(r.attrib["index"]))
+        n_links = len(reqs)
+        tl_foes: list[set[int]] = []
+        for req in reqs:
+            foe_bits = req.attrib["foes"]
+            # SUMO stores foe bitstrings from highest link index (left) down to 0 (right).
+            conflicts = {j for j in range(n_links) if foe_bits[n_links - 1 - j] == "1"}
+            tl_foes.append(conflicts)
+        foes_by_tl[junction.attrib["id"]] = tl_foes
+
+    return foes_by_tl
+
+
+def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple[int, int]]:
+    """Return any pairs of link indices (i, j) that are both green and marked as foes."""
+    green_indices = [idx for idx, ch in enumerate(state) if ch in ("G", "g")]
+    conflicts: list[tuple[int, int]] = []
+    for pos, i in enumerate(green_indices):
+        for j in green_indices[pos + 1 :]:
+            if j in foes_by_link[i]:
+                conflicts.append((i, j))
+    return conflicts
+
+
+class SafeObservationFunction(ObservationFunction):
+    """Default observation with accurate min_green readiness during GREEN state."""
+
+    def __call__(self) -> np.ndarray:
+        """Return [phase_one_hot, min_green_ready, lane_densities, lane_queues]."""
+        phase_id = [1 if self.ts.green_phase == i else 0 for i in range(self.ts.num_green_phases)]
+        phase_state = getattr(self.ts, "phase_state", "GREEN")
+        green_elapsed = getattr(self.ts, "green_elapsed", self.ts.time_since_last_phase_change)
+        ready = 1 if (phase_state == "GREEN" and green_elapsed >= self.ts.min_green) else 0
+        density = self.ts.get_lanes_density()
+        queue = self.ts.get_lanes_queue()
+        return np.array(phase_id + [ready] + density + queue, dtype=np.float32)
+
+    def observation_space(self) -> spaces.Box:
+        """Return observation space bounds matching sumo-rl's DefaultObservationFunction."""
+        size = self.ts.num_green_phases + 1 + 2 * len(self.ts.lanes)
+        return spaces.Box(
+            low=np.zeros(size, dtype=np.float32),
+            high=np.ones(size, dtype=np.float32),
+        )
+
+
+class SafeTrafficSignal(TrafficSignal):
+    """TrafficSignal that enforces yellow -> all-red clearance, min_green, and max_green."""
+
+    def __init__(
+        self,
+        env,
+        ts_id: str,
+        delta_time: int,
+        yellow_time: int,
+        all_red_time: int,
+        min_green: int,
+        max_green: int,
+        begin_time: int,
+        reward_fn: Union[str, Callable],
+        sumo,
+    ) -> None:
+        """Initialize signal with hard safety transition state."""
+        self.all_red_time = all_red_time
+        self.phase_state = "GREEN"
+        self.green_elapsed = 0
+        self.clearance_elapsed = 0
+        self.target_green_phase = 0
+        self.all_red_state = ""
+        super().__init__(
+            env=env,
+            ts_id=ts_id,
+            delta_time=delta_time,
+            yellow_time=yellow_time,
+            min_green=min_green,
+            max_green=max_green,
+            begin_time=begin_time,
+            reward_fn=reward_fn,
+            sumo=sumo,
+        )
+
+    def _build_phases(self) -> None:
+        """Load safe green phases (ignoring yellow/all-red) and build transition states."""
+        phases = self.sumo.trafficlight.getAllProgramLogics(self.id)[0].phases
+        green_states = [
+            p.state
+            for p in phases
+            if "y" not in p.state and (p.state.count("r") + p.state.count("s") != len(p.state))
+        ]
+        if self.env.fixed_ts:
+            self.num_green_phases = len(green_states)
+            return
+
+        self.green_phases = [self.sumo.trafficlight.Phase(self.max_green, s) for s in green_states]
+        self.num_green_phases = len(self.green_phases)
+        self.all_red_state = "r" * len(green_states[0])
+        self.all_phases = self.green_phases.copy()
+        self.yellow_dict = {}
+
+        for i, p1 in enumerate(self.green_phases):
+            for j, p2 in enumerate(self.green_phases):
+                if i == j:
+                    continue
+                yellow_state = "".join(
+                    "y" if (p1.state[k] in ("G", "g") and p2.state[k] in ("r", "s")) else p1.state[k]
+                    for k in range(len(p1.state))
+                )
+                self.yellow_dict[(i, j)] = len(self.all_phases)
+                self.all_phases.append(self.sumo.trafficlight.Phase(self.yellow_time, yellow_state))
+
+        logic = self.sumo.trafficlight.getAllProgramLogics(self.id)[0]
+        logic.type = 0
+        logic.phases = self.all_phases
+        self.sumo.trafficlight.setProgramLogic(self.id, logic)
+        self.sumo.trafficlight.setRedYellowGreenState(self.id, self.green_phases[0].state)
+
+    def _start_transition(self, new_phase: int) -> None:
+        """Begin yellow clearance before switching to new_phase."""
+        yellow_idx = self.yellow_dict[(self.green_phase, new_phase)]
+        self.sumo.trafficlight.setRedYellowGreenState(self.id, self.all_phases[yellow_idx].state)
+        self.target_green_phase = new_phase
+        self.green_phase = new_phase
+        self.phase_state = "YELLOW"
+        self.is_yellow = True
+        self.clearance_elapsed = 0
+        self.time_since_last_phase_change = 0
+
+    def update(self) -> None:
+        """Advance signal timers by 1 simulation second and enforce clearance/max_green."""
+        self.time_since_last_phase_change += 1
+
+        if self.phase_state == "YELLOW":
+            self.clearance_elapsed += 1
+            if self.clearance_elapsed >= self.yellow_time:
+                if self.all_red_time > 0:
+                    self.sumo.trafficlight.setRedYellowGreenState(self.id, self.all_red_state)
+                    self.phase_state = "ALL_RED"
+                    self.is_yellow = False
+                    self.clearance_elapsed = 0
+                else:
+                    self._activate_target_green()
+            return
+
+        if self.phase_state == "ALL_RED":
+            self.clearance_elapsed += 1
+            if self.clearance_elapsed >= self.all_red_time:
+                self._activate_target_green()
+            return
+
+        if self.phase_state == "GREEN":
+            self.green_elapsed += 1
+            if self.green_elapsed >= self.max_green:
+                next_phase = (self.green_phase + 1) % self.num_green_phases
+                self._start_transition(next_phase)
+
+    def _activate_target_green(self) -> None:
+        """Switch signal from clearance to the target green phase."""
+        self.sumo.trafficlight.setRedYellowGreenState(
+            self.id, self.green_phases[self.target_green_phase].state
+        )
+        self.phase_state = "GREEN"
+        self.is_yellow = False
+        self.green_elapsed = 0
+
+    def set_next_phase(self, new_phase: int) -> None:
+        """Accept a phase change only while GREEN and after min_green has elapsed."""
+        self.next_action_time = self.env.sim_step + self.delta_time
+        if self.phase_state != "GREEN":
+            return
+
+        new_phase = int(new_phase)
+        if new_phase == self.green_phase or self.green_elapsed < self.min_green:
+            return
+
+        self._start_transition(new_phase)
+
+
+class SafeSumoEnvironment(SumoEnvironment):
+    """SumoEnvironment wrapper loading timings from config and enforcing SafeTrafficSignal."""
+
+    def __init__(
+        self,
+        route_file: str,
+        config_path: Optional[Union[str, Path]] = None,
+        net_file: Optional[str] = None,
+        step_callback: Optional[Callable[[float, dict[str, str]], None]] = None,
+        **kwargs,
+    ) -> None:
+        """Create a SafeSumoEnvironment using timings from config/settings.toml."""
+        cfg = load_config(config_path)
+        timings = cfg["signal_timings"]
+
+        self.all_red_time = int(kwargs.pop("all_red_time", timings["all_red_time"]))
+        self.step_callback = step_callback
+
+        resolved_net = net_file or str(ROOT / cfg["network"]["net_file"])
+        kwargs.setdefault("delta_time", int(timings["delta_time"]))
+        kwargs.setdefault("yellow_time", int(timings["yellow_time"]))
+        kwargs.setdefault("min_green", int(timings["min_green"]))
+        kwargs.setdefault("max_green", int(timings["max_green"]))
+        kwargs.setdefault("observation_class", SafeObservationFunction)
+
+        super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
+
+    def reset(self, seed: Optional[int] = None, **kwargs):
+        """Reset simulation and attach SafeTrafficSignal controllers."""
+        super(SumoEnvironment, self).reset(seed=seed, **kwargs)
+
+        if self.episode != 0:
+            self.close()
+            self.save_csv(self.out_csv_name, self.episode)
+        self.episode += 1
+        self.metrics = []
+
+        if seed is not None:
+            self.sumo_seed = seed
+        self._start_simulation()
+
+        if isinstance(self.reward_fn, dict):
+            self.traffic_signals = {
+                ts: SafeTrafficSignal(
+                    self, ts, self.delta_time, self.yellow_time, self.all_red_time,
+                    self.min_green, self.max_green, self.begin_time, self.reward_fn[ts], self.sumo,
+                )
+                for ts in self.ts_ids
+            }
+        else:
+            self.traffic_signals = {
+                ts: SafeTrafficSignal(
+                    self, ts, self.delta_time, self.yellow_time, self.all_red_time,
+                    self.min_green, self.max_green, self.begin_time, self.reward_fn, self.sumo,
+                )
+                for ts in self.ts_ids
+            }
+
+        self.vehicles = dict()
+        obs = self._compute_observations()
+        if self.single_agent:
+            return obs[self.ts_ids[0]], self._compute_info()
+        return obs
+
+    def _sumo_step(self) -> None:
+        """Advance SUMO by 1 second and optionally report live signal states."""
+        super()._sumo_step()
+        if self.step_callback is not None:
+            states = {ts: self.sumo.trafficlight.getRedYellowGreenState(ts) for ts in self.ts_ids}
+            self.step_callback(self.sim_step, states)
