@@ -1,0 +1,4 @@
+sumo-rl==1.4.5
+stable-baselines3==2.9.2
+# Pin pettingzoo<1.25 because sumo-rl 1.4.5 expects pettingzoo.utils.agent_selector to be callable.
+pettingzoo==1.24.3

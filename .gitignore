@@ -1,0 +1,15 @@
+# Python virtual environment
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Trained RL model files (per AGENTS.md)
+results/**/*.zip
+results/**/*.pt
+results/**/*.pth
+
+# OS files
+Thumbs.db
+.DS_Store

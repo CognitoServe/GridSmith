@@ -1,0 +1,163 @@
+# Project: Chandigarh AI Traffic Signals (Multi-Agent RL)
+
+Owner: Rehaan. This is a learning and portfolio project. The goal is to prove the method works, not to claim real-world savings.
+
+## 1\. Main goal
+
+Build a traffic simulation of a small part of Chandigarh where **each traffic signal is its own AI agent**. The agents **work together** so that people get through the area faster than they do with normal fixed-timer signals.
+
+Success means: in the same simulated traffic, our AI signals beat fixed-timer signals on average travel time and waiting time, and no road is starved of green.
+
+## 2\. Scope
+
+* **Phase 1 scope: 3 signalised junctions next to each other on one road** (they must affect each other, or teamwork has no meaning).
+* Junctions chosen: `TBD — fill in names and OSM node IDs`
+* Some of Chandigarh's signalised junctions are roundabouts with lights. Model them as signalised junctions.
+* Out of scope for now: the whole city, Mohali/Panchkula, real camera feeds, mobile apps, rerouting, emergency vehicles. Do NOT add these unless the owner asks.
+
+## 3\. Tech stack
+
+* **SUMO**: traffic simulator
+* **OpenStreetMap**: road map source, converted into a SUMO network
+* **SUMO-RL**: RL environment wrapper for SUMO (Gymnasium + PettingZoo multi-agent APIs). Build on top of this; do not rewrite what it already does.
+* **Python 3.10+**
+* **RL library**: Stable-Baselines3 (PPO or DQN) to start; RLlib only if multi-agent needs it later
+* **pandas + matplotlib** for results and charts
+
+Prefer well-known, maintained libraries. Ask before adding anything new and heavy.
+
+## 4\. How the system works
+
+### 4.1 The road copy
+
+* Export the chosen area from OpenStreetMap and convert it to a SUMO network.
+* Check that lanes, turn rules and signal positions roughly match reality. Fix by hand where OSM is wrong.
+
+### 4.2 Traffic demand (synthetic)
+
+We have no real Chandigarh traffic counts, so demand is made up but realistic:
+
+* Morning peak: heavy flow towards the city centre and offices
+* Evening peak: the reverse
+* Off-peak: light, random
+* Each scenario is saved as its own route file, generated from fixed random seeds so runs can be repeated.
+* Mixed traffic (two-wheelers, autos, cars, buses) is optional for later. SUMO's sublane model can handle it.
+
+### 4.3 Agents
+
+* **One agent per traffic signal** (3 agents in Phase 1).
+* **Observation** (what each agent sees every decision step):
+
+  * current green phase
+  * time since the last phase change
+  * queue length per incoming lane
+  * lane density per incoming lane
+  * (Phase B onward) a summary of its neighbours' queues and phases
+* **Action**: choose the next green phase from that junction's **approved safe phase list**. Nothing else.
+* **Decision step**: every \~5 seconds of sim time (setting in config).
+
+### 4.4 Teamwork between agents (build in this order)
+
+* **Stage A, independent:** each agent learns alone using only its own junction. This is the baseline for RL.
+* **Stage B, neighbour-aware:** each agent also sees its neighbours' queues and current phase.
+* **Stage C, shared goal:** the reward includes downstream effects (pressure-based), so an agent is rewarded for not flooding the next junction. This is where green waves should appear.
+* Compare A vs B vs C. Only move to the next stage once the current one works.
+
+## 5\. Safety rules (HARD, never in the reward, never changeable by the AI)
+
+Safety comes from rules, not from the score. These are enforced by the environment, not learned:
+
+1. Each junction has a fixed list of **safe phases**. Two crossing directions can never be green together, because that option does not exist in the action list.
+2. **Yellow** is always shown before red (default 3 s, set in config).
+3. **All-red clearance** between phases (default 2 s).
+4. **Minimum green** (default 10 s). The agent cannot switch before this.
+5. **Maximum green** (default 90 s). The phase is forced to change after this.
+
+Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Add automated tests that fail if a conflicting green ever happens in a simulation run.
+
+## 6\. Reward (the score), built step by step
+
+Add **one part at a time**, and measure each change against the previous version. Never jump straight to the full formula.
+
+* **Step 1:** change in total waiting time since the last step (less waiting = positive reward)
+* **Step 2:** add **pressure** (cars coming in minus cars going out), to encourage teamwork
+* **Step 3:** add a **fairness penalty**: a large penalty if any single vehicle waits longer than a limit (default 120 s). This stops lanes being starved.
+* **Step 4:** add a small **switching penalty**, to stop flickering between phases
+
+All weights and limits live in a config file, not hard-coded. Log each reward part separately so we can see what is driving behaviour.
+
+## 7\. Baselines (must exist before any RL training)
+
+1. **Fixed-time signals**: realistic fixed cycle plan (this is the main thing to beat)
+2. **Max-pressure rule**: simple non-learning controller (a strong classic benchmark)
+3. (Optional) **Longest-queue-first**
+
+RL results are only meaningful compared to these, run on the **same demand files and seeds**.
+
+## 8\. How we measure success
+
+Report for every controller, per scenario (morning / evening / off-peak):
+
+* average travel time through the area
+* average waiting time per vehicle
+* **max** waiting time of any single vehicle (fairness check)
+* average queue length
+* throughput (vehicles that got through per hour)
+* number of phase switches
+* safety violations (must always be 0)
+
+Run each test with at least 5 different seeds. Report the average and the spread, not one lucky run. Save results as CSV and produce comparison charts.
+
+## 9\. Build phases (do them in order)
+
+1. **Setup:** install SUMO + SUMO-RL, run a SUMO-RL example to prove the setup works
+2. **Map:** build the 3-junction network from OSM, check it visually in sumo-gui
+3. **Safe phases:** define and document the safe phase list for each junction
+4. **Demand:** create the morning / evening / off-peak route files
+5. **Baselines:** run fixed-time and max-pressure, save results
+6. **RL Stage A:** independent agents, reward Step 1
+7. **Reward steps 2–4,** one at a time, comparing each
+8. **RL Stages B and C:** neighbour-aware, then shared goal
+9. **Final report:** charts, tables, what worked, what didn't, honest limitations
+
+## 10\. Suggested folder layout
+
+```
+project-root/
+  AGENTS.md            # this file
+  README.md            # how to install and run
+  config/              # all settings: timings, reward weights, seeds
+  network/             # OSM export + SUMO network files
+  demand/              # route files per scenario
+  envs/                # environment setup, safe phase lists, reward functions
+  baselines/           # fixed-time, max-pressure controllers
+  agents/              # RL training and evaluation scripts
+  results/             # CSVs, charts, trained models (models not committed)
+  tests/               # safety and sanity tests
+  notes/               # experiment log: what was tried and what happened
+```
+
+## 11\. Rules for the AI coding assistant
+
+* The owner is learning. **Explain what each new file does and why** in plain, simple English. Keep explanations short.
+* Build in small steps. Finish and test one phase before starting the next.
+* **Never change the safety rules (Section 5)** without asking.
+* Never claim RL "works" without comparing it to the baselines in Section 7.
+* Keep all numbers (timings, weights, seeds, paths) in config, not buried in code.
+* Every training run must be repeatable: fixed seeds, saved config, saved results.
+* After each experiment, add a short entry to `notes/` with the date, what changed, the results, and what to try next.
+* If something is unclear or a choice is big (new library, change in approach), stop and ask the owner instead of guessing.
+* Don't add features outside the scope in Section 2.
+
+## 12\. Honest limitations (keep these visible in the final report)
+
+* Traffic demand is synthetic, so results show the method works, not exact real-world gains for Chandigarh.
+* SUMO assumes lane discipline by default; real Chandigarh traffic is more mixed.
+* Simulated sensors are perfect; real cameras miss and miscount vehicles.
+
+## 13\. Open decisions
+
+* Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
+* Timings: yellow 4s, all-red 2s, min green 15s, max green 30s (rough, tune later)
+* Stage A algorithm: PPO
+
