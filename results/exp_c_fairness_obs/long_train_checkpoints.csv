@@ -1,0 +1,9 @@
+target_step,saved_step,elapsed_s,path
+50000,50010,381.36,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_050000.zip
+100000,100020,712.83,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_100000.zip
+150000,150000,1042.72,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_150000.zip
+200000,200010,1393.88,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_200000.zip
+250000,250020,1762.45,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_250000.zip
+300000,300000,2091.36,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_300000.zip
+350000,350010,2412.68,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_350000.zip
+360000,360000,2489.9,D:\Traffic_Management\results\exp_c_fairness_obs\checkpoints\ckpt_360000.zip

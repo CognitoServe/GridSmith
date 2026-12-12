@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,evening,42,164.82,50.22,180.0,38.03,0.03,2,0.54,2734.0,427,19.33,61,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,evening,101,162.92,50.4,231.0,37.99,0.03,3,0.53,2707.0,425,19.35,62,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,evening,202,165.73,51.62,207.0,39.39,0.03,2,0.53,2705.0,429,19.2,59,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,evening,303,169.04,53.65,194.0,41.19,0.03,2,0.53,2758.0,430,19.13,66,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,evening,404,161.98,48.47,225.0,37.07,0.03,2,0.54,2725.0,428,19.26,62,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,morning,42,162.01,48.55,194.0,37.31,0.03,3,0.53,2713.0,427,19.26,61,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,morning,101,163.48,50.69,193.0,38.72,0.03,4,0.54,2698.0,426,19.37,75,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,morning,202,164.15,50.67,204.0,38.01,0.03,3,0.53,2698.0,427,19.31,64,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,morning,303,171.39,55.64,226.0,43.12,0.03,2,0.53,2762.0,424,19.49,73,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,morning,404,159.15,46.8,208.0,35.64,0.03,2,0.53,2738.0,426,19.33,57,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,offpeak,42,139.85,35.88,197.0,10.91,0.0,1,0.51,1102.0,417,19.88,44,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,offpeak,101,140.34,37.83,175.0,12.04,0.0,1,0.49,1177.0,421,19.65,44,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,offpeak,202,141.05,37.86,170.0,12.62,0.0,1,0.51,1177.0,415,19.95,50,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,offpeak,303,142.24,36.11,193.0,11.32,0.0,1,0.51,1122.0,417,19.81,37,0,0
+test,best_exp_d_ppo,200000,60,exp_d_fairness_obs_guard,offpeak,404,143.47,40.09,192.0,12.44,0.0,1,0.52,1122.0,424,19.5,48,0,0

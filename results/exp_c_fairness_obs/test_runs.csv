@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,evening,42,164.94,50.88,187.0,38.5,0.03,2,0.53,2750.0,429,19.12,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,evening,101,165.76,52.22,195.0,39.15,0.03,3,0.53,2726.0,431,19.01,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,evening,202,165.0,51.15,203.0,39.27,0.03,2,0.53,2709.0,429,19.09,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,evening,303,166.16,51.72,173.0,39.95,0.03,2,0.53,2740.0,431,19.07,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,evening,404,164.26,49.67,196.0,37.89,0.03,2,0.54,2739.0,428,19.21,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,morning,42,162.6,48.89,202.0,37.34,0.03,3,0.53,2726.0,429,19.13,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,morning,101,164.62,51.68,235.0,39.36,0.04,4,0.54,2708.0,429,19.14,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,morning,202,163.26,49.19,202.0,37.02,0.03,3,0.53,2700.0,430,19.13,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,morning,303,172.03,56.0,192.0,43.34,0.03,2,0.53,2757.0,428,19.26,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,morning,404,162.33,49.19,209.0,37.86,0.02,2,0.53,2707.0,430,19.05,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,offpeak,42,139.58,34.99,143.0,10.66,0.0,1,0.51,1099.0,406,20.5,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,offpeak,101,137.09,34.43,167.0,11.02,0.0,1,0.49,1173.0,407,20.57,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,offpeak,202,142.16,39.2,184.0,12.9,0.0,1,0.51,1178.0,414,20.21,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,offpeak,303,142.47,36.5,171.0,11.45,0.0,1,0.51,1116.0,406,20.57,0,0,0
+test,best_exp_c_ppo,300000,60,exp_c_fairness_obs,offpeak,404,139.78,36.82,186.0,11.36,0.0,1,0.52,1124.0,413,20.19,0,0,0

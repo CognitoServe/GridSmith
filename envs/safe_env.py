@@ -57,21 +57,26 @@ def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple
 
 
 class SafeObservationFunction(ObservationFunction):
-    """Default observation with accurate min_green readiness during GREEN state."""
+    """Observation with accurate min_green readiness and optional per-lane max stopped wait."""
 
     def __call__(self) -> np.ndarray:
-        """Return [phase_one_hot, min_green_ready, lane_densities, lane_queues]."""
+        """Return [phase_one_hot, min_green_ready, lane_densities, lane_queues(, lane_max_waits)]."""
         phase_id = [1 if self.ts.green_phase == i else 0 for i in range(self.ts.num_green_phases)]
         phase_state = getattr(self.ts, "phase_state", "GREEN")
         green_elapsed = getattr(self.ts, "green_elapsed", self.ts.time_since_last_phase_change)
         ready = 1 if (phase_state == "GREEN" and green_elapsed >= self.ts.min_green) else 0
         density = self.ts.get_lanes_density()
         queue = self.ts.get_lanes_queue()
-        return np.array(phase_id + [ready] + density + queue, dtype=np.float32)
+        obs = phase_id + [ready] + density + queue
+        if getattr(self.ts.env, "obs_include_max_wait", False):
+            norm_s = float(getattr(self.ts.env, "obs_max_wait_norm_s", 180.0))
+            obs = obs + self.ts.get_lanes_max_wait(norm_s)
+        return np.array(obs, dtype=np.float32)
 
     def observation_space(self) -> spaces.Box:
-        """Return observation space bounds matching sumo-rl's DefaultObservationFunction."""
-        size = self.ts.num_green_phases + 1 + 2 * len(self.ts.lanes)
+        """Return observation space bounds matching enabled features."""
+        mult = 3 if getattr(self.ts.env, "obs_include_max_wait", False) else 2
+        size = self.ts.num_green_phases + 1 + mult * len(self.ts.lanes)
         return spaces.Box(
             low=np.zeros(size, dtype=np.float32),
             high=np.ones(size, dtype=np.float32),
@@ -106,7 +111,12 @@ class SafeTrafficSignal(TrafficSignal):
         self.clearance_elapsed = 0
         self.target_green_phase = 0
         self.all_red_state = ""
-        resolved_reward = self._diff_waiting_time_plus_fairness_reward if reward_fn == "diff_waiting_time_plus_fairness" else reward_fn
+        if reward_fn == "diff_waiting_time_plus_fairness":
+            resolved_reward = self._diff_waiting_time_plus_fairness_reward
+        elif reward_fn == "diff-waiting-time":
+            resolved_reward = self._diff_waiting_time_reward
+        else:
+            resolved_reward = reward_fn
         super().__init__(
             env=env,
             ts_id=ts_id,
@@ -119,7 +129,24 @@ class SafeTrafficSignal(TrafficSignal):
             sumo=sumo,
         )
 
-    def _diff_waiting_time_reward(self):
+    def get_lanes_max_wait(self, norm_s: float) -> list[float]:
+        """Return normalized [0, 1] longest stopped wait (speed < 0.1 m/s) per incoming lane."""
+        denom = max(1.0, float(norm_s))
+        out: list[float] = []
+        for lane in self.lanes:
+            if self.sumo.lane.getLastStepHaltingNumber(lane) <= 0:
+                out.append(0.0)
+                continue
+            max_w = 0.0
+            for veh_id in self.sumo.lane.getLastStepVehicleIDs(lane):
+                if self.sumo.vehicle.getSpeed(veh_id) < 0.1:
+                    w = float(self.sumo.vehicle.getWaitingTime(veh_id))
+                    if w > max_w:
+                        max_w = w
+            out.append(min(1.0, max_w / denom))
+        return out
+
+    def _diff_waiting_time_reward(self, _ts=None):
         """Step 1 waiting-time reduction reward while recording separate reward parts."""
         wait_r = float(super()._diff_waiting_time_reward())
         self.last_reward_parts = {"wait_reward": wait_r, "fairness_penalty": 0.0, "total_reward": wait_r}
@@ -260,6 +287,8 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.fairness_threshold_s = float(kwargs.pop("fairness_threshold_s", 90.0))
         self.fairness_weight = float(kwargs.pop("fairness_weight", 0.0))
         self.guard_max_red_wait = int(kwargs.pop("guard_max_red_wait", 0))
+        self.obs_include_max_wait = bool(kwargs.pop("obs_include_max_wait", False))
+        self.obs_max_wait_norm_s = float(kwargs.pop("obs_max_wait_norm_s", 180.0))
         self.step_callback = step_callback
         self.guard_phase_in_lanes: dict[str, list[list[str]]] = {}
         self.guard_red_wait: dict[str, list[int]] = {}

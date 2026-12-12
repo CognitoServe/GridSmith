@@ -29,6 +29,8 @@ def _worker_loop(
     fairness_threshold_s: float,
     fairness_weight: float,
     guard_max_red_wait: int,
+    obs_include_max_wait: bool,
+    obs_max_wait_norm_s: float,
     test_seeds: set[int],
 ) -> None:
     """Run one SUMO instance per worker process, stepping J1, J2, and J3 together."""
@@ -62,6 +64,8 @@ def _worker_loop(
             fairness_threshold_s=fairness_threshold_s,
             fairness_weight=fairness_weight,
             guard_max_red_wait=guard_max_red_wait,
+            obs_include_max_wait=obs_include_max_wait,
+            obs_max_wait_norm_s=obs_max_wait_norm_s,
             add_system_info=False,
             add_per_agent_info=False,
             sumo_warnings=False,
@@ -181,6 +185,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.fairness_threshold_s = float(exp_cfg.get("fairness_threshold_s", 90.0))
         self.fairness_weight = float(exp_cfg.get("fairness_weight", 0.0))
         self.guard_max_red_wait = int(exp_cfg.get("guard_max_red_wait", 0))
+        self.obs_include_max_wait = bool(exp_cfg.get("obs_include_max_wait", False))
+        self.obs_max_wait_norm_s = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))
         self.train_seed_start = int(exp_cfg["train_seed_start"])
 
         val_seeds = {int(s) for s in exp_cfg.get("val_seeds", [])}
@@ -201,6 +207,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
             config_path=config_path,
             num_seconds=60,
             single_agent=False,
+            obs_include_max_wait=self.obs_include_max_wait,
+            obs_max_wait_norm_s=self.obs_max_wait_norm_s,
             sumo_warnings=False,
         )
         obs_space = probe_env.observation_spaces(self.j_ids[0])
@@ -228,6 +236,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     self.fairness_threshold_s,
                     self.fairness_weight,
                     self.guard_max_red_wait,
+                    self.obs_include_max_wait,
+                    self.obs_max_wait_norm_s,
                     self.test_seeds,
                 ),
                 daemon=True,

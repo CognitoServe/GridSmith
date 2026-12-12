@@ -146,3 +146,57 @@ val_demand_dir = "demand/val"
 checkpoint_freq_steps = 50000
 long_train_timesteps = 360000
 results_dir = "results/exp_b_hard_guard"
+
+[training.exp_c]
+# Experiment C: Exp A (fairness reward, no guard) + normalized longest current stopped wait per incoming lane in obs.
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_c_fairness_obs"
+
+[training.exp_d]
+# Experiment D: Exp C + the same 90s hard anti-starvation guard as a safety net.
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 90
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_d_fairness_obs_guard"

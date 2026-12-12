@@ -17,6 +17,7 @@ class MaxPressureController:
         }
         self.phase_movements: dict[str, list[list[tuple[str, list[str]]]]] = {}
         self.red_wait: dict[str, list[int]] = {}
+        self.guard_overrides = 0
 
         for ts_id, ts in env.traffic_signals.items():
             links = env.sumo.trafficlight.getControlledLinks(ts_id)
@@ -73,16 +74,6 @@ class MaxPressureController:
                 else:
                     self.red_wait[ts_id][phase_idx] = 0
 
-            # Anti-starvation check: serve any queued phase waiting >= max_red_wait.
-            starved = [
-                (self.red_wait[ts_id][idx], idx)
-                for idx in range(ts.num_green_phases)
-                if in_queues[idx] > 0 and self.red_wait[ts_id][idx] >= self.max_red_wait
-            ]
-            if starved:
-                actions[ts_id] = max(starved)[1]
-                continue
-
             best_phase = ts.green_phase
             best_pressure = float("-inf")
             for phase_idx, pressure in enumerate(pressures):
@@ -92,7 +83,20 @@ class MaxPressureController:
                     best_pressure = pressure
                     best_phase = phase_idx
 
-            actions[ts_id] = best_phase
+            # Anti-starvation check: serve any queued phase waiting >= max_red_wait.
+            chosen = best_phase
+            starved = [
+                (self.red_wait[ts_id][idx], idx)
+                for idx in range(ts.num_green_phases)
+                if in_queues[idx] > 0 and self.red_wait[ts_id][idx] >= self.max_red_wait
+            ]
+            if starved:
+                forced_phase = max(starved)[1]
+                if forced_phase != best_phase and ts.phase_state == "GREEN" and ts.green_elapsed >= ts.min_green:
+                    self.guard_overrides += 1
+                chosen = forced_phase
+
+            actions[ts_id] = chosen
         return actions
 
 
@@ -140,6 +144,6 @@ def run_episode(
         while not done["__all__"]:
             actions = controller.select_actions()
             _, _, done, _ = env.step(actions)
-        return {"sim_step": env.sim_step}
+        return {"sim_step": env.sim_step, "guard_overrides": int(controller.guard_overrides)}
     finally:
         env.close()

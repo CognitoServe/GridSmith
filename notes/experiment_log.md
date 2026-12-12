@@ -151,4 +151,56 @@ All `15` test runs had **`0` safety violations**. Notice in off-peak `Fixed-Time
 
 ### 6. Exp B Per-Junction Behaviour ([results/phase7/junction_phases_all.csv](file:///d:/Traffic_Management/results/phase7/junction_phases_all.csv))
 - Unlike Stage A (`~19.0 s` on everything), `Exp B` extends main-road `P1` greens cleanly (**`22.5–25.8 s`** in peak, `23.7–24.6 s` off-peak) while keeping `P2/P3/P4` at `~19.0 s`, cuts switches (`397–404/h`), lifts peak `P4` share (`13.4–14.4%` vs `8.9–11.5%` in Stage A), relies on `150–152` guard overrides/h in peak (`109.8` off-peak), and slashes single-junction `maxWait` to **`129.2–154.8 s` mean (`130–194 s` worst)**.
-- **Next:** Either test **Reward Step 2 + age-in-observation** (so PPO itself can see cars approaching `90 s`) or add **Reward Step 3 (switching penalty)** on top of Exp B before moving to Stage B (neighbour awareness).
+
+---
+
+## 2026-12-12 (continued) — Phase 7 Follow-up: Guard-Instrumented Max-Pressure, Exp C (Wait-Time Obs, No Guard), Exp D (Obs + Guard), and Paired Comparisons
+
+### 1. Changes Made
+1. **Honest baseline framing & guard counting ([baselines/max_pressure.py](file:///d:/Traffic_Management/baselines/max_pressure.py), [baselines/run_baselines.py](file:///d:/Traffic_Management/baselines/run_baselines.py)):**
+   - Instrumented `MaxPressureController` with the exact same `guard_overrides` rule as `SafeSumoEnvironment` (increments only when starvation guard forces a different phase from pressure while `GREEN` and `green_elapsed >= min_green`).
+   - Re-ran all three `60 s` baselines (`fixed_time`, `coordinated_fixed_time`, `max_pressure`) across the 5 test seeds `[42, 101, 202, 303, 404]` to record `guard_overrides` and per-junction `P1–P4` phase picks/green lengths (`results/baselines/junction_summary_60s.csv`). Max-Pressure triggers **`71.2 ± 6.2`** overrides in morning, **`68.4 ± 5.2`** in evening, and **`26.4 ± 4.2`** in off-peak — less than half of `Exp B`'s `152.4 / 149.8 / 109.8`.
+   - Treated `Exp B` honestly as **on par** with Max-Pressure overall (ties morning, wins evening by `~6.6%`, loses off-peak by `~15.3%`, with `~2–4x` more guard overrides).
+2. **Wait-time observation in `SafeObservationFunction` ([config/settings.toml](file:///d:/Traffic_Management/config/settings.toml), [envs/safe_env.py](file:///d:/Traffic_Management/envs/safe_env.py), [envs/rl_vec_env.py](file:///d:/Traffic_Management/envs/rl_vec_env.py)):**
+   - Added `obs_include_max_wait = true`, `obs_max_wait_norm_s = 180.0`: appends 10 normalized values (`longest stopped vehicle wait per incoming lane / 180.0`, clipped to `[0, 1]`), expanding obs from `25` to `35` dims so the `90 s` threshold sits at `0.50` without saturating.
+3. **Exp C (`exp_c_fairness_obs`):** Exact `Exp A` (`diff-waiting-time` + `fairness_weight = 4.0` above `90 s`, **`guard_max_red_wait = 0`**) + normalized max-wait obs ONLY.
+4. **Exp D (`exp_d_fairness_obs_guard`):** Exact `Exp C` + `90 s` hard anti-starvation guard (`guard_max_red_wait = 90`).
+5. **Paired seed-by-seed comparison ([agents/eval_stage_a.py](file:///d:/Traffic_Management/agents/eval_stage_a.py)):** Added `build_paired_comparison` comparing every RL controller vs `Max-Pressure 60s` on identical `(scenario, seed)` pairs, respecting the `0`-teleport disqualification rule per seed (`results/phase7/paired_vs_max_pressure_runs.csv`, `paired_vs_max_pressure_summary.csv`).
+
+### 2. Validation Checkpoint Selection (`val_seeds = [501, 602, 703, 804, 905]`, 120 runs each)
+- **Exp C (`360k` training in `2,489.9 s`, rolling fair penalty `-1764.6 -> -4.82`):** **ALL 8 checkpoints (`50k..360k`) achieved `0` validation teleports and `0` safety violations without any hard guard!** Selected **`ckpt_300000`** (`val_avg_wait = 45.63 s`, `val_max_wait = 184.4 s`, `0` teleports).
+- **Exp D (`360k` training in `2,236.1 s`):** **ALL 8 checkpoints achieved `0` validation teleports and `0` safety violations.** Selected **`ckpt_200000`** (`val_avg_wait = 45.68 s`, `val_max_wait = 203.2 s`, `57.9` val overrides, `0` teleports).
+
+### 3. Test-Seed Results (`42, 101, 202, 303, 404` — All 60 s Max Green)
+See [results/phase7/comparison_all_60s.csv](file:///d:/Traffic_Management/results/phase7/comparison_all_60s.csv), [results/phase7/comparison_all_60s.png](file:///d:/Traffic_Management/results/phase7/comparison_all_60s.png), [results/phase7/guard_overrides_comparison.png](file:///d:/Traffic_Management/results/phase7/guard_overrides_comparison.png):
+
+| Scenario | Controller | Winner Elig.? | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Queue (cars) | Tput (/h) | Avg Green (s) | Guard Overrides | Teleports (avg / total) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Morning | Fixed-Time 60s | Yes | 180.1 ± 4.4 | 68.6 ± 3.7 | 299.4 | 52.5 | 2721.6 | 25.95 | 0.0 | 0.0 / 0 |
+| Morning | Coordinated FT 60s | Yes | 171.5 ± 4.0 | 61.0 ± 3.4 | 305.0 | 46.7 | 2717.4 | 26.12 | 0.0 | 0.0 / 0 |
+| Morning | Max-Pressure 60s | Yes | 165.5 ± 5.6 | 51.4 ± 4.1 | 208.8 | 39.2 | 2725.4 | 19.05 | 71.2 ± 6.2 | 0.0 / 0 |
+| Morning | Stage A PPO *(disq.)* | **No** | *158.1 ± 2.7* | *45.4 ± 1.9* | *353.2* | *34.6* | *2726.4* | 19.01 | 0.0 | **2.6 / 13** |
+| Morning | Exp B (90s Guard) | Yes | 162.9 ± 1.8 | 50.3 ± 1.2 | 225.6 | 38.3 | 2724.0 | 21.17 | 152.4 ± 4.4 | 0.0 / 0 |
+| Morning | **Exp C (Obs+Fair, No Guard)** | **Yes** | 165.0 ± 4.0 | 51.0 ± 3.0 | 208.0 | 39.0 | 2719.6 | 19.14 | **0.0** | **0.0 / 0** |
+| Morning | **Exp D (Obs+Fair+Guard)** | **Yes** | 164.0 ± 4.5 | 50.5 ± 3.3 | **205.0** | 38.6 | 2721.8 | 19.35 | 66.0 ± 7.7 | **0.0 / 0** |
+| Evening | Fixed-Time 60s | Yes | 180.1 ± 2.4 | 68.6 ± 2.0 | 319.0 | 52.4 | 2726.2 | 25.95 | 0.0 | 0.0 / 0 |
+| Evening | Coordinated FT 60s | Yes | 172.7 ± 2.2 | 62.0 ± 2.0 | 327.0 | 47.4 | 2719.4 | 26.12 | 0.0 | 0.0 / 0 |
+| Evening | Max-Pressure 60s | Yes | 168.9 ± 3.0 | 53.8 ± 1.7 | 213.4 | 41.1 | 2715.0 | 19.05 | 68.4 ± 5.2 | 0.0 / 0 |
+| Evening | Stage A PPO *(disq.)* | **No** | *156.0 ± 1.2* | *43.7 ± 1.6* | *355.2* | *33.3* | *2729.4* | 19.03 | 0.0 | **2.4 / 12** |
+| Evening | Exp B (90s Guard) | Yes | **162.7 ± 1.1** | **50.2 ± 0.8** | 220.4 | **38.4** | 2722.0 | 20.74 | 149.8 ± 5.3 | 0.0 / 0 |
+| Evening | **Exp C (Obs+Fair, No Guard)** | **Yes** | 165.2 ± 0.7 | 51.1 ± 1.0 | **190.8** | 39.0 | **2732.8** | 19.10 | **0.0** | **0.0 / 0** |
+| Evening | **Exp D (Obs+Fair+Guard)** | **Yes** | 164.9 ± 2.8 | 50.9 ± 1.9 | 207.4 | 38.7 | 2725.8 | 19.25 | 62.0 ± 2.5 | **0.0 / 0** |
+| Off-peak | Fixed-Time 60s *(fairer FT)* | Yes | 154.4 ± 2.5 | 51.4 ± 1.4 | 175.2 | 16.2 | 1136.4 | 25.95 | 0.0 | 0.0 / 0 |
+| Off-peak | Coordinated FT 60s *(1-way wave)* | Yes | 155.7 ± 2.8 | 52.3 ± 2.0 | 200.6 | 16.5 | 1134.2 | 26.12 | 0.0 | 0.0 / 0 |
+| Off-peak | **Max-Pressure 60s** | **Yes** | **138.6 ± 1.1** | **34.6 ± 1.1** | 183.8 | **11.0** | 1135.6 | 19.34 | 26.4 ± 4.2 | **0.0 / 0** |
+| Off-peak | Stage A PPO 60s | Yes | 139.2 ± 2.5 | 35.2 ± 1.6 | 221.6 | 11.1 | 1138.2 | 19.00 | 0.0 | 0.0 / 0 |
+| Off-peak | Exp B (90s Guard) | Yes | 143.2 ± 1.5 | 39.8 ± 1.3 | 208.8 | 12.6 | 1138.8 | 21.22 | 109.8 ± 6.8 | 0.0 / 0 |
+| Off-peak | **Exp C (Obs+Fair, No Guard)** | **Yes** | 140.2 ± 2.2 | 36.4 ± 1.9 | **170.2** | 11.5 | 1138.0 | 20.41 | **0.0** | **0.0 / 0** |
+| Off-peak | **Exp D (Obs+Fair+Guard)** | **Yes** | 141.4 ± 1.5 | 37.6 ± 1.7 | 185.4 | 11.9 | **1140.0** | 19.76 | 44.6 ± 5.0 | **0.0 / 0** |
+
+### 4. Paired Seed-by-Seed Comparison vs Max-Pressure 60s ([results/phase7/paired_vs_max_pressure_summary.csv](file:///d:/Traffic_Management/results/phase7/paired_vs_max_pressure_summary.csv))
+- **Exp B vs MP:** Morning **2/5 RL wins** (`-1.06 ± 3.77 s`), Evening **5/5 RL wins** (`-3.59 ± 1.71 s`), Off-peak **0/5 RL wins** (`+5.29 ± 0.79 s`). Relied on `+81 to +83` *more* guard overrides than Max-Pressure. Verdict: **on par overall**, noisy in morning, heavy guard reliance.
+- **Exp C vs MP (`0` guard overrides):** Morning **3/5 RL wins** (`-0.39 ± 3.33 s`), Evening **4/5 RL wins** (`-2.69 ± 2.48 s`, `maxWait -22.6 s`), Off-peak **1/5 RL wins** (`+1.84 ± 1.46 s`, `maxWait -13.6 s`). Solved starvation & teleports **completely via observation + fairness reward alone**.
+- **Exp D vs MP (`90s` safety net):** Morning **4/5 RL wins** (`-0.91 ± 2.13 s`, `overrides -5.2` vs MP), Evening **5/5 RL wins** (`-2.95 ± 2.57 s`, `overrides -6.4` vs MP), Off-peak **0/5 RL wins** (`+3.00 ± 1.23 s`, `overrides +18.2` vs MP). Overrides dropped by **57–59%** vs Exp B (`66 / 62 / 44.6` vs `152.4 / 149.8 / 109.8`), though `45–66` episodes overrides are still frequent rather than rare.
+- **Phase Behaviour ([results/phase7/junction_phases_all.csv](file:///d:/Traffic_Management/results/phase7/junction_phases_all.csv)):** `Exp C` balances `P1` (`37.8–42.9%`) and naturally raises peak `P4` share to `14.4–15.4%` (`19.1 s` peaks, `20.4 s` off-peak, keeping single-junction `maxWait` to `100–150 s`) without any hard rule.
+- **Next:** Move to **Reward Step 3 (switching penalty)** or **Stage B (neighbour-aware observations)** now that starvation/teleports are solved cleanly by `Exp C` without hand-coded overrides.

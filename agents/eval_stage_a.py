@@ -22,20 +22,24 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from baselines.run_baselines import (
+    PHASE_SHORT,
     SCENARIOS,
     build_summary,
     check_trace_safety,
     classify_state,
+    load_phase_state_map,
     parse_tripinfo,
+    summarize_junction_metrics,
 )
 from demand.generate_demand import generate_scenario_file
 from envs.safe_env import SafeSumoEnvironment, load_config, load_network_foes
 
-PHASE_SHORT = ("P1", "P2", "P3", "P4")
 EXPERIMENT_CONTROLLER_NAMES = {
     "stage_a": "stage_a_ppo",
     "exp_a": "exp_a_fairness_reward",
     "exp_b": "exp_b_hard_guard",
+    "exp_c": "exp_c_fairness_obs",
+    "exp_d": "exp_d_fairness_obs_guard",
 }
 _MODEL_CACHE: dict[str, PPO] = {}
 
@@ -51,25 +55,6 @@ def _get_cached_model(model_path: str) -> PPO:
 def _best_model_filename(exp_name: str) -> str:
     """Return consistent winning checkpoint filename for the experiment."""
     return "best_stage_a_ppo.zip" if exp_name == "stage_a" else f"best_{exp_name}_ppo.zip"
-
-
-def load_phase_state_map(tll_file: Path, junction_ids: list[str]) -> dict[str, dict[str, str]]:
-    """Map each junction's green signal state string from synthetic_3j.tll.xml to P1..P4."""
-    root = ET.parse(tll_file).getroot()
-    state_map: dict[str, dict[str, str]] = {}
-    for j_id in junction_ids:
-        tl_elem = root.find(f'./tlLogic[@id="{j_id}"]')
-        if tl_elem is None:
-            raise ValueError(f"Missing tlLogic for {j_id} in {tll_file}")
-        green_states = [
-            p.attrib["state"]
-            for p in tl_elem.findall("phase")
-            if "y" not in p.attrib["state"] and ("G" in p.attrib["state"] or "g" in p.attrib["state"])
-        ]
-        if len(green_states) != len(PHASE_SHORT):
-            raise ValueError(f"Expected {len(PHASE_SHORT)} green phases for {j_id}, got {len(green_states)}")
-        state_map[j_id] = {state: name for state, name in zip(green_states, PHASE_SHORT)}
-    return state_map
 
 
 def validate_seed_separation(cfg: dict, exp_name: str = "stage_a") -> tuple[list[int], list[int]]:
@@ -97,86 +82,6 @@ def generate_validation_demand(cfg: dict, exp_name: str = "stage_a") -> Path:
             out_path = val_dir / f"{scenario}_seed{seed}.rou.xml"
             generate_scenario_file(cfg, scenario, seed, out_path)
     return val_dir
-
-
-def _extract_runs(states: list[str]) -> list[tuple[str, str, int, int]]:
-    """Compress per-second state trace into (kind, state, start_step_1based, duration) runs."""
-    runs: list[tuple[str, str, int, int]] = []
-    for step_idx, state in enumerate(states, start=1):
-        kind = classify_state(state)
-        if runs and runs[-1][1] == state:
-            k, s, start, dur = runs[-1]
-            runs[-1] = (k, s, start, dur + 1)
-        else:
-            runs.append((kind, state, step_idx, 1))
-    return runs
-
-
-def summarize_junction_metrics(
-    trace: dict[str, list[str]],
-    veh_j_wait: dict[str, dict[str, int]],
-    phase_map: dict[str, dict[str, str]],
-    j_ids: list[str],
-    warmup_s: int,
-    scenario: str,
-    seed: int,
-    controller_name: str = "stage_a_ppo",
-) -> list[dict]:
-    """Compute per-junction P1-P4 pick counts, avg green durations, and max wait."""
-    rows: list[dict] = []
-    for j_id in j_ids:
-        states = trace[j_id]
-        runs = _extract_runs(states)
-        picks = {p: 0 for p in PHASE_SHORT}
-        durs: dict[str, list[int]] = {p: [] for p in PHASE_SHORT}
-        green_secs = {p: 0 for p in PHASE_SHORT}
-        all_completed_durs: list[int] = []
-
-        for idx, (kind, state, start_step, dur) in enumerate(runs):
-            if kind != "GREEN":
-                continue
-            phase_name = phase_map[j_id].get(state)
-            if phase_name is None:
-                continue
-
-            end_step = start_step + dur - 1
-            overlap = max(0, min(end_step, len(states)) - max(start_step, warmup_s + 1) + 1)
-            green_secs[phase_name] += overlap
-
-            if start_step > warmup_s:
-                picks[phase_name] += 1
-                if idx < len(runs) - 1:
-                    durs[phase_name].append(dur)
-                    all_completed_durs.append(dur)
-
-        total_picks = sum(picks.values())
-        total_green_secs = sum(green_secs.values())
-        overall_avg_green = (sum(all_completed_durs) / len(all_completed_durs)) if all_completed_durs else 0.0
-        j_max_wait = float(max(veh_j_wait[j_id].values(), default=0))
-
-        for phase_name in PHASE_SHORT:
-            p_durs = durs[phase_name]
-            rows.append(
-                {
-                    "controller": controller_name,
-                    "scenario": scenario,
-                    "seed": seed,
-                    "junction_id": j_id,
-                    "phase": phase_name,
-                    "picks": picks[phase_name],
-                    "pick_pct": round(100.0 * picks[phase_name] / total_picks, 2) if total_picks else 0.0,
-                    "avg_green_s": round(sum(p_durs) / len(p_durs), 2) if p_durs else float("nan"),
-                    "completed_greens": len(p_durs),
-                    "green_time_s": green_secs[phase_name],
-                    "green_time_pct": round(100.0 * green_secs[phase_name] / total_green_secs, 2)
-                    if total_green_secs
-                    else 0.0,
-                    "junction_overall_avg_green_s": round(overall_avg_green, 2),
-                    "junction_total_switches": total_picks,
-                    "junction_max_wait_s": round(j_max_wait, 2),
-                }
-            )
-    return rows
 
 
 def evaluate_ppo_episode(
@@ -268,6 +173,8 @@ def evaluate_ppo_episode(
             fairness_threshold_s=float(exp_cfg.get("fairness_threshold_s", 90.0)),
             fairness_weight=float(exp_cfg.get("fairness_weight", 0.0)),
             guard_max_red_wait=int(exp_cfg.get("guard_max_red_wait", 0)),
+            obs_include_max_wait=bool(exp_cfg.get("obs_include_max_wait", False)),
+            obs_max_wait_norm_s=float(exp_cfg.get("obs_max_wait_norm_s", 180.0)),
             add_system_info=False,
             add_per_agent_info=False,
             step_callback=on_step,
@@ -489,7 +396,7 @@ def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Pat
 
 
 def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path) -> None:
-    """Plot baselines + Stage A + Experiment A/B side by side, marking teleport-disqualified controllers."""
+    """Plot baselines + RL experiments side by side, marking teleport-disqualified controllers."""
     palette = [
         ("fixed_time", "Fixed-Time 60s", "#e66101"),
         ("coordinated_fixed_time", "Coordinated FT 60s", "#2b83ba"),
@@ -497,6 +404,8 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
         ("stage_a_ppo", "Stage A PPO", "#7570b3"),
         ("exp_a_fairness_reward", "Exp A (Fair Reward)", "#e7298a"),
         ("exp_b_hard_guard", "Exp B (90s Guard)", "#17becf"),
+        ("exp_c_fairness_obs", "Exp C (Obs+Fair)", "#bcbd22"),
+        ("exp_d_fairness_obs_guard", "Exp D (Obs+Fair+Guard)", "#8c564b"),
     ]
     present = [item for item in palette if item[0] in set(comp_summary["controller"])]
     metrics = [
@@ -508,7 +417,7 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
         ("teleports", "Avg Teleports / Run (must be 0 to win)", "Teleports (Reported Separately)"),
     ]
 
-    fig, axes = plt.subplots(2, 3, figsize=(16, 8.6))
+    fig, axes = plt.subplots(2, 3, figsize=(16.5, 8.8))
     x = list(range(len(SCENARIOS)))
     n_bars = len(present)
     width = 0.80 / max(1, n_bars)
@@ -537,16 +446,196 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
         ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=min(6, len(present)), fontsize=9)
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=min(4, len(present)), fontsize=9)
     fig.suptitle(
-        "Stage A, Exp A, Exp B vs 60s Baselines (5 Unseen Test Seeds; hatched bars = teleports > 0, ineligible to win)",
+        "Exp B, C, D & Stage A vs 60s Baselines (5 Unseen Test Seeds; hatched bars = teleports > 0, ineligible to win)",
         fontsize=12.5,
         y=0.985,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    fig.tight_layout(rect=[0, 0, 1, 0.89])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
+
+
+def plot_guard_overrides_comparison(comp_summary: pd.DataFrame, out_path: Path) -> None:
+    """Plot 90s anti-starvation guard overrides per run across Max-Pressure, Exp B, Exp C, and Exp D."""
+    candidates = [
+        ("max_pressure", "Max-Pressure 60s", "#1b7837"),
+        ("exp_b_hard_guard", "Exp B (90s Guard)", "#17becf"),
+        ("exp_c_fairness_obs", "Exp C (No Guard)", "#bcbd22"),
+        ("exp_d_fairness_obs_guard", "Exp D (Obs+Fair+Guard)", "#8c564b"),
+    ]
+    present = [c for c in candidates if c[0] in set(comp_summary["controller"]) and "guard_overrides_mean" in comp_summary.columns]
+    if not present:
+        return
+
+    fig, ax = plt.subplots(figsize=(10.5, 4.8))
+    x = list(range(len(SCENARIOS)))
+    n_bars = len(present)
+    width = 0.72 / max(1, n_bars)
+
+    for idx, (ctrl, label, color) in enumerate(present):
+        means, stds = [], []
+        for sc in SCENARIOS:
+            row = comp_summary[(comp_summary["controller"] == ctrl) & (comp_summary["scenario"] == sc)]
+            means.append(float(row["guard_overrides_mean"].iloc[0]))
+            stds.append(float(row["guard_overrides_std"].iloc[0]) if "guard_overrides_std" in row else 0.0)
+        offset = (idx - (n_bars - 1) / 2.0) * width
+        xs = [pos + offset for pos in x]
+        ax.bar(xs, means, width, yerr=stds, capsize=3, label=label, color=color, edgecolor="black", linewidth=0.5)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
+    ax.set_ylabel("90s Guard Overrides / Run (3900s episode)")
+    ax.set_title("Reliance on the 90s Anti-Starvation Hand Rule (Lower = Less Hand-Holding)")
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    ax.legend(ncol=len(present), fontsize=9)
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def build_paired_comparison(
+    all_runs: pd.DataFrame,
+    baseline_ctrl: str = "max_pressure",
+    rl_order: Optional[list[str]] = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare each RL controller against Max-Pressure seed by seed on identical scenarios & seeds."""
+    mp_df = all_runs[all_runs["controller"] == baseline_ctrl].copy()
+    if mp_df.empty:
+        return pd.DataFrame(), pd.DataFrame()
+
+    if "guard_overrides" not in mp_df.columns:
+        mp_df["guard_overrides"] = 0
+
+    default_order = [
+        "stage_a_ppo",
+        "exp_a_fairness_reward",
+        "exp_b_hard_guard",
+        "exp_c_fairness_obs",
+        "exp_d_fairness_obs_guard",
+    ]
+    present_rl = [c for c in (rl_order or default_order) if c in set(all_runs["controller"])]
+    sc_rank = {name: i for i, name in enumerate(SCENARIOS)}
+
+    pair_rows: list[dict] = []
+    for ctrl in present_rl:
+        rl_df = all_runs[all_runs["controller"] == ctrl].copy()
+        if "guard_overrides" not in rl_df.columns:
+            rl_df["guard_overrides"] = 0
+
+        merged = rl_df.merge(
+            mp_df[
+                [
+                    "scenario",
+                    "seed",
+                    "avg_waiting_time_s",
+                    "avg_travel_time_s",
+                    "max_waiting_time_s",
+                    "throughput_per_hour",
+                    "guard_overrides",
+                    "teleports",
+                ]
+            ],
+            on=["scenario", "seed"],
+            suffixes=("_rl", "_mp"),
+        )
+        for row in merged.itertuples(index=False):
+            wait_diff = round(float(row.avg_waiting_time_s_rl) - float(row.avg_waiting_time_s_mp), 3)
+            mp_wait = float(row.avg_waiting_time_s_mp)
+            wait_diff_pct = round(100.0 * wait_diff / mp_wait, 2) if mp_wait > 0 else 0.0
+            rl_tel = int(row.teleports_rl)
+            mp_tel = int(row.teleports_mp)
+
+            # Respect strict 0-teleport winner eligibility even on individual seeds.
+            if rl_tel > 0 and mp_tel == 0:
+                winner = baseline_ctrl
+            elif mp_tel > 0 and rl_tel == 0:
+                winner = "rl"
+            elif abs(wait_diff) <= 1e-6:
+                winner = "tie"
+            elif wait_diff < 0:
+                winner = "rl"
+            else:
+                winner = baseline_ctrl
+
+            pair_rows.append(
+                {
+                    "controller": ctrl,
+                    "scenario": row.scenario,
+                    "seed": int(row.seed),
+                    "rl_avg_wait_s": round(float(row.avg_waiting_time_s_rl), 2),
+                    "mp_avg_wait_s": round(mp_wait, 2),
+                    "wait_diff_s": wait_diff,
+                    "wait_diff_pct": wait_diff_pct,
+                    "rl_avg_travel_s": round(float(row.avg_travel_time_s_rl), 2),
+                    "mp_avg_travel_s": round(float(row.avg_travel_time_s_mp), 2),
+                    "travel_diff_s": round(float(row.avg_travel_time_s_rl) - float(row.avg_travel_time_s_mp), 3),
+                    "rl_max_wait_s": round(float(row.max_waiting_time_s_rl), 2),
+                    "mp_max_wait_s": round(float(row.max_waiting_time_s_mp), 2),
+                    "max_wait_diff_s": round(float(row.max_waiting_time_s_rl) - float(row.max_waiting_time_s_mp), 2),
+                    "rl_throughput_per_hour": round(float(row.throughput_per_hour_rl), 1),
+                    "mp_throughput_per_hour": round(float(row.throughput_per_hour_mp), 1),
+                    "throughput_diff": round(float(row.throughput_per_hour_rl) - float(row.throughput_per_hour_mp), 1),
+                    "rl_guard_overrides": int(row.guard_overrides_rl),
+                    "mp_guard_overrides": int(row.guard_overrides_mp),
+                    "overrides_diff": int(row.guard_overrides_rl) - int(row.guard_overrides_mp),
+                    "rl_teleports": rl_tel,
+                    "mp_teleports": mp_tel,
+                    "pair_winner": winner,
+                }
+            )
+
+    if not pair_rows:
+        return pd.DataFrame(), pd.DataFrame()
+
+    ctrl_rank = {name: i for i, name in enumerate(default_order)}
+    runs_out = (
+        pd.DataFrame(pair_rows)
+        .sort_values(
+            by=["controller", "scenario", "seed"],
+            key=lambda c: c.map(ctrl_rank) if c.name == "controller" else c.map(sc_rank) if c.name == "scenario" else c,
+        )
+        .reset_index(drop=True)
+    )
+
+    sum_rows: list[dict] = []
+    for (ctrl, sc), grp in runs_out.groupby(["controller", "scenario"], sort=False):
+        sum_rows.append(
+            {
+                "controller": ctrl,
+                "scenario": sc,
+                "seeds_total": len(grp),
+                "rl_wins": int((grp["pair_winner"] == "rl").sum()),
+                "mp_wins": int((grp["pair_winner"] == baseline_ctrl).sum()),
+                "ties": int((grp["pair_winner"] == "tie").sum()),
+                "wait_diff_mean_s": round(float(grp["wait_diff_s"].mean()), 3),
+                "wait_diff_std_s": round(float(grp["wait_diff_s"].std(ddof=1)) if len(grp) > 1 else 0.0, 3),
+                "wait_diff_min_s": round(float(grp["wait_diff_s"].min()), 3),
+                "wait_diff_max_s": round(float(grp["wait_diff_s"].max()), 3),
+                "wait_diff_pct_mean": round(float(grp["wait_diff_pct"].mean()), 2),
+                "travel_diff_mean_s": round(float(grp["travel_diff_s"].mean()), 3),
+                "travel_diff_std_s": round(float(grp["travel_diff_s"].std(ddof=1)) if len(grp) > 1 else 0.0, 3),
+                "max_wait_diff_mean_s": round(float(grp["max_wait_diff_s"].mean()), 2),
+                "rl_overrides_mean": round(float(grp["rl_guard_overrides"].mean()), 2),
+                "mp_overrides_mean": round(float(grp["mp_guard_overrides"].mean()), 2),
+                "overrides_diff_mean": round(float(grp["overrides_diff"].mean()), 2),
+                "rl_teleports_total": int(grp["rl_teleports"].sum()),
+                "mp_teleports_total": int(grp["mp_teleports"].sum()),
+            }
+        )
+
+    summary_out = (
+        pd.DataFrame(sum_rows)
+        .sort_values(
+            by=["controller", "scenario"],
+            key=lambda c: c.map(ctrl_rank) if c.name == "controller" else c.map(sc_rank),
+        )
+        .reset_index(drop=True)
+    )
+    return runs_out, summary_out
 
 
 def select_best_checkpoint(val_summary: pd.DataFrame) -> tuple[Optional[pd.Series], str]:
@@ -783,7 +872,7 @@ def run_test(
 
 
 def compare_all_controllers() -> None:
-    """Build combined Stage A, Exp A, Exp B vs 60s baselines comparison tables and charts."""
+    """Build combined baselines + RL comparison tables (including paired vs Max-Pressure) and charts."""
     cfg = load_config()
     out_dir = ROOT / "results" / "phase7"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -793,20 +882,34 @@ def compare_all_controllers() -> None:
         "avg_travel_time_s", "avg_waiting_time_s", "max_waiting_time_s",
         "avg_queue_length", "avg_waiting_to_enter", "max_waiting_to_enter",
         "avg_depart_delay_s", "throughput_per_hour", "num_phase_switches",
-        "safety_violations", "teleports",
+        "avg_green_length_s", "guard_overrides", "safety_violations", "teleports",
     ]
     frames: list[pd.DataFrame] = []
-    base_path = ROOT / cfg["baselines"]["results_dir"] / "runs_60s.csv"
+    base_dir = ROOT / cfg["baselines"]["results_dir"]
+    base_path = base_dir / "runs_60s.csv"
     if base_path.exists():
-        frames.append(pd.read_csv(base_path)[common_cols])
+        bdf = pd.read_csv(base_path)
+        if "guard_overrides" not in bdf.columns:
+            bdf["guard_overrides"] = 0
+        if "avg_green_length_s" not in bdf.columns:
+            bdf["avg_green_length_s"] = float("nan")
+        frames.append(bdf[common_cols])
 
     j_frames: list[pd.DataFrame] = []
+    base_j_path = base_dir / "junction_summary_60s.csv"
+    if base_j_path.exists():
+        j_frames.append(pd.read_csv(base_j_path))
+
     for exp_key, ctrl_name in EXPERIMENT_CONTROLLER_NAMES.items():
         exp_dir = ROOT / cfg["training"][exp_key]["results_dir"]
         runs_path = exp_dir / "test_runs.csv"
         if runs_path.exists():
             df = pd.read_csv(runs_path)
             df["controller"] = ctrl_name
+            if "guard_overrides" not in df.columns:
+                df["guard_overrides"] = 0
+            if "avg_green_length_s" not in df.columns:
+                df["avg_green_length_s"] = float("nan")
             frames.append(df[common_cols])
         j_sum_path = exp_dir / "test_junction_summary.csv"
         if j_sum_path.exists():
@@ -831,6 +934,8 @@ def compare_all_controllers() -> None:
         "stage_a_ppo": 3,
         "exp_a_fairness_reward": 4,
         "exp_b_hard_guard": 5,
+        "exp_c_fairness_obs": 6,
+        "exp_d_fairness_obs_guard": 7,
     }
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
     summary = summary.sort_values(
@@ -840,11 +945,22 @@ def compare_all_controllers() -> None:
 
     summary.to_csv(out_dir / "comparison_all_60s.csv", index=False)
     plot_multi_controller_comparison(summary, out_dir / "comparison_all_60s.png")
+    plot_guard_overrides_comparison(summary, out_dir / "guard_overrides_comparison.png")
+
+    paired_runs, paired_summary = build_paired_comparison(all_runs, baseline_ctrl="max_pressure")
+    if not paired_runs.empty:
+        paired_runs.to_csv(out_dir / "paired_vs_max_pressure_runs.csv", index=False)
+        paired_summary.to_csv(out_dir / "paired_vs_max_pressure_summary.csv", index=False)
 
     if j_frames:
-        pd.concat(j_frames, ignore_index=True).to_csv(out_dir / "junction_phases_all.csv", index=False)
+        j_all = pd.concat(j_frames, ignore_index=True)
+        j_all = j_all.sort_values(
+            by=["scenario", "controller", "junction_id", "phase"],
+            key=lambda c: c.map(sc_order) if c.name == "scenario" else c.map(ctrl_order) if c.name == "controller" else c,
+        ).reset_index(drop=True)
+        j_all.to_csv(out_dir / "junction_phases_all.csv", index=False)
 
-    print(f"Saved combined comparison CSV and chart to {out_dir}", flush=True)
+    print(f"Saved combined comparison CSVs, paired tables, and charts to {out_dir}", flush=True)
 
 
 def main() -> None:
