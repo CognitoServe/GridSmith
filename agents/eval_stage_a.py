@@ -1,4 +1,4 @@
-"""Deterministic validation checkpoint selection and test evaluation for Stage A PPO."""
+"""Deterministic validation checkpoint selection, test evaluation, and cross-controller comparison."""
 
 import argparse
 import json
@@ -32,6 +32,11 @@ from demand.generate_demand import generate_scenario_file
 from envs.safe_env import SafeSumoEnvironment, load_config, load_network_foes
 
 PHASE_SHORT = ("P1", "P2", "P3", "P4")
+EXPERIMENT_CONTROLLER_NAMES = {
+    "stage_a": "stage_a_ppo",
+    "exp_a": "exp_a_fairness_reward",
+    "exp_b": "exp_b_hard_guard",
+}
 _MODEL_CACHE: dict[str, PPO] = {}
 
 
@@ -41,6 +46,11 @@ def _get_cached_model(model_path: str) -> PPO:
         torch.set_num_threads(1)
         _MODEL_CACHE[model_path] = PPO.load(model_path, device="cpu")
     return _MODEL_CACHE[model_path]
+
+
+def _best_model_filename(exp_name: str) -> str:
+    """Return consistent winning checkpoint filename for the experiment."""
+    return "best_stage_a_ppo.zip" if exp_name == "stage_a" else f"best_{exp_name}_ppo.zip"
 
 
 def load_phase_state_map(tll_file: Path, junction_ids: list[str]) -> dict[str, dict[str, str]]:
@@ -62,12 +72,12 @@ def load_phase_state_map(tll_file: Path, junction_ids: list[str]) -> dict[str, d
     return state_map
 
 
-def validate_seed_separation(cfg: dict) -> tuple[list[int], list[int]]:
+def validate_seed_separation(cfg: dict, exp_name: str = "stage_a") -> tuple[list[int], list[int]]:
     """Ensure training, validation, and test seeds are strictly disjoint."""
-    stage_cfg = cfg["training"]["stage_a"]
+    exp_cfg = cfg["training"][exp_name]
     test_seeds = [int(s) for s in cfg["demand"]["seeds"]]
-    val_seeds = [int(s) for s in stage_cfg["val_seeds"]]
-    train_seed_start = int(stage_cfg["train_seed_start"])
+    val_seeds = [int(s) for s in exp_cfg["val_seeds"]]
+    train_seed_start = int(exp_cfg["train_seed_start"])
 
     overlap = set(test_seeds) & set(val_seeds)
     if overlap:
@@ -77,10 +87,10 @@ def validate_seed_separation(cfg: dict) -> tuple[list[int], list[int]]:
     return val_seeds, test_seeds
 
 
-def generate_validation_demand(cfg: dict) -> Path:
+def generate_validation_demand(cfg: dict, exp_name: str = "stage_a") -> Path:
     """Create the held-out 1-hour + 5-min warmup validation route files in demand/val/."""
-    val_seeds, _ = validate_seed_separation(cfg)
-    val_dir = ROOT / cfg["training"]["stage_a"]["val_demand_dir"]
+    val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name)
+    val_dir = ROOT / cfg["training"][exp_name]["val_demand_dir"]
     val_dir.mkdir(parents=True, exist_ok=True)
     for scenario in SCENARIOS:
         for seed in val_seeds:
@@ -110,6 +120,7 @@ def summarize_junction_metrics(
     warmup_s: int,
     scenario: str,
     seed: int,
+    controller_name: str = "stage_a_ppo",
 ) -> list[dict]:
     """Compute per-junction P1-P4 pick counts, avg green durations, and max wait."""
     rows: list[dict] = []
@@ -147,6 +158,7 @@ def summarize_junction_metrics(
             p_durs = durs[phase_name]
             rows.append(
                 {
+                    "controller": controller_name,
                     "scenario": scenario,
                     "seed": seed,
                     "junction_id": j_id,
@@ -179,8 +191,11 @@ def evaluate_ppo_episode(
     foes: dict[str, list[set[int]]],
     phase_map: dict[str, dict[str, str]],
     collect_junction_stats: bool = False,
+    exp_name: str = "stage_a",
 ) -> tuple[dict, list[dict]]:
-    """Run one deterministic PPO episode and return run metrics + optional junction stats."""
+    """Run one deterministic PPO episode under experiment settings and collect metrics."""
+    exp_cfg = cfg["training"][exp_name]
+    ctrl_name = EXPERIMENT_CONTROLLER_NAMES.get(exp_name, f"{exp_name}_ppo")
     demand_cfg = cfg["demand"]
     timings = cfg["signal_timings"]
     max_green_s = int(timings["max_green"])
@@ -249,6 +264,10 @@ def evaluate_ppo_episode(
             num_seconds=total_s,
             fixed_ts=False,
             single_agent=False,
+            reward_fn=str(exp_cfg["reward_fn"]),
+            fairness_threshold_s=float(exp_cfg.get("fairness_threshold_s", 90.0)),
+            fairness_weight=float(exp_cfg.get("fairness_weight", 0.0)),
+            guard_max_red_wait=int(exp_cfg.get("guard_max_red_wait", 0)),
             add_system_info=False,
             add_per_agent_info=False,
             step_callback=on_step,
@@ -269,6 +288,7 @@ def evaluate_ppo_episode(
                 actions, _ = model.predict(obs_arr, deterministic=True)
                 action_dict = {j_id: int(actions[i]) for i, j_id in enumerate(j_ids)}
                 obs_dict, _rews, done, _infos = env.step(action_dict)
+            guard_overrides = int(env.guard_override_count)
         finally:
             env.close()
 
@@ -291,7 +311,7 @@ def evaluate_ppo_episode(
     avg_green_all = float("nan")
     if collect_junction_stats:
         junction_rows = summarize_junction_metrics(
-            trace, veh_j_wait, phase_map, j_ids, warmup_s, scenario, seed
+            trace, veh_j_wait, phase_map, j_ids, warmup_s, scenario, seed, controller_name=ctrl_name
         )
         completed_greens = [r["junction_overall_avg_green_s"] for r in junction_rows[:: len(PHASE_SHORT)]]
         avg_green_all = round(sum(completed_greens) / len(completed_greens), 2) if completed_greens else float("nan")
@@ -301,7 +321,7 @@ def evaluate_ppo_episode(
         "checkpoint": ckpt_label,
         "step": ckpt_step,
         "max_green_s": max_green_s,
-        "controller": "stage_a_ppo",
+        "controller": ctrl_name,
         "scenario": scenario,
         "seed": seed,
         "avg_travel_time_s": round(avg_travel, 2),
@@ -314,6 +334,7 @@ def evaluate_ppo_episode(
         "throughput_per_hour": round(throughput, 1),
         "num_phase_switches": phase_switches,
         "avg_green_length_s": avg_green_all,
+        "guard_overrides": guard_overrides,
         "safety_violations": safety_violations,
         "teleports": teleports,
     }
@@ -322,7 +343,7 @@ def evaluate_ppo_episode(
 
 def _eval_worker(task: tuple) -> tuple[dict, list[dict]]:
     """Worker wrapper for parallel deterministic evaluation."""
-    ckpt_label, ckpt_step, ckpt_path, split_name, scenario, seed, route_dir_str, collect_j = task
+    ckpt_label, ckpt_step, ckpt_path, split_name, scenario, seed, route_dir_str, collect_j, exp_name = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -339,12 +360,13 @@ def _eval_worker(task: tuple) -> tuple[dict, list[dict]]:
         foes=foes,
         phase_map=phase_map,
         collect_junction_stats=collect_j,
+        exp_name=exp_name,
     )
 
 
-def discover_checkpoints(stage_dir: Path) -> list[tuple[str, int, Path]]:
-    """Return sorted [(label, step, path)] from results/stage_a/checkpoints/ckpt_*.zip."""
-    ckpt_dir = stage_dir / "checkpoints"
+def discover_checkpoints(exp_dir: Path) -> list[tuple[str, int, Path]]:
+    """Return sorted [(label, step, path)] from <exp_dir>/checkpoints/ckpt_*.zip."""
+    ckpt_dir = exp_dir / "checkpoints"
     ckpts: list[tuple[str, int, Path]] = []
     for p in sorted(ckpt_dir.glob("ckpt_*.zip")):
         stem = p.stem
@@ -358,87 +380,56 @@ def discover_checkpoints(stage_dir: Path) -> list[tuple[str, int, Path]]:
     return sorted(ckpts, key=lambda x: x[1])
 
 
-def plot_validation_curve(val_summary_df: pd.DataFrame, best_ckpt: str, out_path: Path) -> None:
-    """Plot validation waiting time and max wait across training checkpoints."""
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
+def plot_validation_curve(
+    val_summary_df: pd.DataFrame,
+    best_ckpt: Optional[str],
+    out_path: Path,
+    exp_name: str,
+) -> None:
+    """Plot validation waiting time and teleports across training checkpoints."""
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.3))
     df = val_summary_df.sort_values("step").reset_index(drop=True)
-    best_row = df[df["checkpoint"] == best_ckpt].iloc[0]
 
     axes[0].plot(df["step"], df["avg_waiting_time_s_mean"], marker="o", color="#1f77b4", linewidth=2)
-    axes[0].scatter([best_row["step"]], [best_row["avg_waiting_time_s_mean"]], s=140, color="#d62728", zorder=5, label=f"Best ({best_ckpt})")
-    axes[0].set_title("Validation Mean Waiting Time (3 scenarios x 5 val seeds)")
+    axes[0].set_title("Validation Mean Waiting Time")
     axes[0].set_xlabel("Training Timesteps")
     axes[0].set_ylabel("Avg Waiting Time (s)")
     axes[0].grid(True, linestyle="--", alpha=0.4)
-    axes[0].legend()
 
     axes[1].plot(df["step"], df["max_waiting_time_s_mean"], marker="s", color="#d95f02", linewidth=2)
-    axes[1].scatter([best_row["step"]], [best_row["max_waiting_time_s_mean"]], s=140, color="#d62728", zorder=5, label=f"Best ({best_ckpt})")
-    axes[1].set_title("Validation Mean Max-Wait (Trip Total)")
+    axes[1].set_title("Validation Mean Max-Wait")
     axes[1].set_xlabel("Training Timesteps")
     axes[1].set_ylabel("Max Waiting Time (s)")
     axes[1].grid(True, linestyle="--", alpha=0.4)
-    axes[1].legend()
 
-    fig.suptitle("Stage A Checkpoint Selection on Held-Out Validation Seeds (Deterministic PPO)", fontsize=12)
+    axes[2].plot(df["step"], df["teleports_sum"], marker="^", color="#7f0000", linewidth=2)
+    axes[2].axhline(0, color="green", linestyle=":", linewidth=1.2, label="0-teleport rule")
+    axes[2].set_title("Total Validation Teleports (15 runs)")
+    axes[2].set_xlabel("Training Timesteps")
+    axes[2].set_ylabel("Total Teleports")
+    axes[2].grid(True, linestyle="--", alpha=0.4)
+    axes[2].legend(fontsize=8.5)
+
+    if best_ckpt is not None:
+        best_row = df[df["checkpoint"] == best_ckpt].iloc[0]
+        for ax, col in [
+            (axes[0], "avg_waiting_time_s_mean"),
+            (axes[1], "max_waiting_time_s_mean"),
+            (axes[2], "teleports_sum"),
+        ]:
+            ax.scatter([best_row["step"]], [best_row[col]], s=140, color="#2ca02c", zorder=5, label=f"Best ({best_ckpt})")
+            ax.legend(fontsize=8.5)
+        subtitle = f"{exp_name}: Selected {best_ckpt} (0 validation teleports)"
+    else:
+        subtitle = f"{exp_name}: NO QUALIFYING CHECKPOINT (all checkpoints had validation teleports > 0)"
+
+    fig.suptitle(subtitle, fontsize=12)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
 
 
-def plot_baseline_comparison(comp_summary_df: pd.DataFrame, out_path: Path) -> None:
-    """Plot Stage A PPO vs Fixed-Time, Coordinated FT, and Max-Pressure at 60s."""
-    series = [
-        ("fixed_time", "Fixed-Time 60s", "#e66101"),
-        ("coordinated_fixed_time", "Coordinated FT 60s", "#2b83ba"),
-        ("max_pressure", "Max-Pressure 60s", "#1b7837"),
-        ("stage_a_ppo", "Stage A PPO 60s", "#7570b3"),
-    ]
-    metrics = [
-        ("avg_travel_time_s", "Seconds", "Average Travel Time"),
-        ("avg_waiting_time_s", "Seconds", "Average Waiting Time"),
-        ("max_waiting_time_s", "Seconds", "Max Waiting Time (Trip Total)"),
-        ("avg_queue_length", "Stopped Cars (J1+J2+J3)", "Average Queue Length"),
-        ("throughput_per_hour", "Vehicles / Hour", "Throughput per Hour"),
-        ("num_phase_switches", "Switches / Hour (J1+J2+J3)", "Phase Switches"),
-    ]
-
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8.2))
-    x = list(range(len(SCENARIOS)))
-    width = 0.19
-
-    for ax, (col, ylabel, title) in zip(axes.flat, metrics):
-        for idx, (ctrl, label, color) in enumerate(series):
-            means, stds = [], []
-            for sc in SCENARIOS:
-                row = comp_summary_df[
-                    (comp_summary_df["controller"] == ctrl) & (comp_summary_df["scenario"] == sc)
-                ]
-                means.append(float(row[f"{col}_mean"].iloc[0]))
-                stds.append(float(row[f"{col}_std"].iloc[0]))
-            offset = (idx - (len(series) - 1) / 2.0) * width
-            xs = [pos + offset for pos in x]
-            ax.bar(xs, means, width, yerr=stds, capsize=2.5, label=label, color=color, edgecolor="black", linewidth=0.4)
-
-        ax.set_xticks(x)
-        ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
-        ax.set_ylabel(ylabel)
-        ax.set_title(title)
-        ax.grid(axis="y", linestyle="--", alpha=0.4)
-
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=4, fontsize=9.5)
-    fig.suptitle(
-        "Stage A PPO vs 60s Baselines (Fixed-Time, Coordinated FT, Max-Pressure) -- 5 Unseen Test Seeds",
-        fontsize=13,
-        y=0.985,
-    )
-    fig.tight_layout(rect=[0, 0, 1, 0.90])
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
-
-
-def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Path) -> None:
+def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Path, title_label: str) -> None:
     """Plot per-junction P1-P4 pick share (%) and average green length (s)."""
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8))
     phase_colors = {"P1": "#1f77b4", "P2": "#ff7f0e", "P3": "#2ca02c", "P4": "#d62728"}
@@ -491,73 +482,136 @@ def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Pat
     axes[1].legend(ncol=3, fontsize=8)
     axes[1].grid(axis="y", linestyle="--", alpha=0.4)
 
-    fig.suptitle("Stage A PPO Test Policy Behaviour per Junction (5 Unseen Test Seeds)", fontsize=12.5)
+    fig.suptitle(f"{title_label} Policy Behaviour per Junction (5 Unseen Test Seeds)", fontsize=12.5)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
 
 
-def select_best_checkpoint(val_summary: pd.DataFrame) -> tuple[pd.Series, str]:
-    """Select best checkpoint strictly from validation (0 violations; prefer 0 teleports)."""
-    no_viol = val_summary[val_summary["safety_violations_sum"] == 0]
-    if no_viol.empty:
-        raise RuntimeError("No validation checkpoint achieved 0 safety violations!")
+def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path) -> None:
+    """Plot baselines + Stage A + Experiment A/B side by side, marking teleport-disqualified controllers."""
+    palette = [
+        ("fixed_time", "Fixed-Time 60s", "#e66101"),
+        ("coordinated_fixed_time", "Coordinated FT 60s", "#2b83ba"),
+        ("max_pressure", "Max-Pressure 60s", "#1b7837"),
+        ("stage_a_ppo", "Stage A PPO", "#7570b3"),
+        ("exp_a_fairness_reward", "Exp A (Fair Reward)", "#e7298a"),
+        ("exp_b_hard_guard", "Exp B (90s Guard)", "#17becf"),
+    ]
+    present = [item for item in palette if item[0] in set(comp_summary["controller"])]
+    metrics = [
+        ("avg_travel_time_s", "Seconds", "Average Travel Time"),
+        ("avg_waiting_time_s", "Seconds", "Average Waiting Time"),
+        ("max_waiting_time_s", "Seconds", "Max Waiting Time (Trip Total)"),
+        ("avg_queue_length", "Stopped Cars (J1+J2+J3)", "Average Queue Length"),
+        ("throughput_per_hour", "Vehicles / Hour", "Throughput per Hour"),
+        ("teleports", "Avg Teleports / Run (must be 0 to win)", "Teleports (Reported Separately)"),
+    ]
 
-    zero_tel = no_viol[no_viol["teleports_sum"] == 0]
-    if not zero_tel.empty:
-        best_row = zero_tel.sort_values(
-            ["avg_waiting_time_s_mean", "avg_travel_time_s_mean", "max_waiting_time_s_mean"]
-        ).iloc[0]
-        criterion = "min validation mean avg_waiting_time_s among checkpoints with 0 safety_violations and 0 teleports"
-    else:
-        best_row = no_viol.sort_values(
-            ["teleports_sum", "avg_waiting_time_s_mean", "avg_travel_time_s_mean", "max_waiting_time_s_mean"]
-        ).iloc[0]
-        criterion = (
-            "no checkpoint achieved 0 teleports; chose min validation teleports_sum "
-            "then min avg_waiting_time_s among checkpoints with 0 safety_violations"
+    fig, axes = plt.subplots(2, 3, figsize=(16, 8.6))
+    x = list(range(len(SCENARIOS)))
+    n_bars = len(present)
+    width = 0.80 / max(1, n_bars)
+
+    for ax, (col, ylabel, title) in zip(axes.flat, metrics):
+        for idx, (ctrl, label, color) in enumerate(present):
+            means, stds, disq = [], [], []
+            for sc in SCENARIOS:
+                row = comp_summary[(comp_summary["controller"] == ctrl) & (comp_summary["scenario"] == sc)]
+                means.append(float(row[f"{col}_mean"].iloc[0]))
+                stds.append(float(row[f"{col}_std"].iloc[0]))
+                disq.append(float(row["teleports_total"].iloc[0]) > 0)
+
+            offset = (idx - (n_bars - 1) / 2.0) * width
+            xs = [pos + offset for pos in x]
+            bars = ax.bar(xs, means, width, yerr=stds, capsize=2, label=label, color=color, edgecolor="black", linewidth=0.4)
+            for bar, is_disq in zip(bars, disq):
+                if is_disq:
+                    bar.set_hatch("//")
+                    bar.set_alpha(0.72)
+
+        ax.set_xticks(x)
+        ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=min(6, len(present)), fontsize=9)
+    fig.suptitle(
+        "Stage A, Exp A, Exp B vs 60s Baselines (5 Unseen Test Seeds; hatched bars = teleports > 0, ineligible to win)",
+        fontsize=12.5,
+        y=0.985,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def select_best_checkpoint(val_summary: pd.DataFrame) -> tuple[Optional[pd.Series], str]:
+    """Fixed selection rule: lowest validation avg wait among checkpoints with 0 teleports & 0 violations."""
+    qualifying = val_summary[
+        (val_summary["safety_violations_sum"] == 0) & (val_summary["teleports_sum"] == 0)
+    ]
+    if qualifying.empty:
+        return (
+            None,
+            "NO_QUALIFYING_CHECKPOINT: no checkpoint achieved 0 validation teleports and 0 safety violations",
         )
-    return best_row, criterion
+    best_row = qualifying.sort_values(
+        ["avg_waiting_time_s_mean", "avg_travel_time_s_mean", "max_waiting_time_s_mean"]
+    ).iloc[0]
+    return (
+        best_row,
+        "lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports and 0 safety violations",
+    )
 
 
-def run_validation(workers: int, scenarios: Optional[list[str]] = None, seeds: Optional[list[int]] = None, ckpt_filter: Optional[list[str]] = None) -> Path:
-    """Evaluate all checkpoints on held-out validation seeds and copy best model."""
+def run_validation(
+    workers: int,
+    exp_name: str = "stage_a",
+    scenarios: Optional[list[str]] = None,
+    seeds: Optional[list[int]] = None,
+    ckpt_filter: Optional[list[str]] = None,
+) -> Optional[Path]:
+    """Evaluate all checkpoints on held-out validation seeds under strict 0-teleport rule."""
     cfg = load_config()
-    stage_cfg = cfg["training"]["stage_a"]
-    stage_dir = ROOT / stage_cfg["results_dir"]
-    val_dir = generate_validation_demand(cfg)
-    val_seeds, _ = validate_seed_separation(cfg)
+    exp_cfg = cfg["training"][exp_name]
+    exp_dir = ROOT / exp_cfg["results_dir"]
+    val_dir = generate_validation_demand(cfg, exp_name=exp_name)
+    val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name)
 
     use_scenarios = scenarios or list(SCENARIOS)
     use_seeds = seeds or val_seeds
-    ckpts = discover_checkpoints(stage_dir)
+    ckpts = discover_checkpoints(exp_dir)
     if ckpt_filter:
         ckpts = [c for c in ckpts if c[0] in set(ckpt_filter)]
 
     tasks = [
-        (label, step, str(path), "val", sc, seed, str(val_dir), False)
+        (label, step, str(path), "val", sc, seed, str(val_dir), False, exp_name)
         for label, step, path in ckpts
         for sc in use_scenarios
         for seed in use_seeds
     ]
-    print(f"Running validation: {len(ckpts)} checkpoints x {len(use_scenarios)} scenarios x {len(use_seeds)} val seeds = {len(tasks)} runs", flush=True)
+    print(f"[{exp_name}] Running validation: {len(ckpts)} ckpts x {len(use_scenarios)} scenarios x {len(use_seeds)} seeds = {len(tasks)} runs", flush=True)
 
     rows: list[dict] = []
     if workers <= 1 or len(tasks) <= 1:
         for t in tasks:
             r, _ = _eval_worker(t)
             rows.append(r)
-            print(f"VAL | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+            print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | ov={r['guard_overrides']:2d} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
     else:
         with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
             futures = [pool.submit(_eval_worker, t) for t in tasks]
             for fut in as_completed(futures):
                 r, _ = fut.result()
                 rows.append(r)
-                print(f"VAL | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+                print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | ov={r['guard_overrides']:2d} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
 
     val_df = pd.DataFrame(rows).sort_values(["step", "scenario", "seed"]).reset_index(drop=True)
-    val_df.to_csv(stage_dir / "validation_runs.csv", index=False)
+    val_df.to_csv(exp_dir / "validation_runs.csv", index=False)
 
     val_summary = (
         val_df.groupby(["checkpoint", "step"], as_index=False)
@@ -570,6 +624,7 @@ def run_validation(workers: int, scenarios: Optional[list[str]] = None, seeds: O
             avg_queue_length_mean=("avg_queue_length", "mean"),
             throughput_per_hour_mean=("throughput_per_hour", "mean"),
             num_phase_switches_mean=("num_phase_switches", "mean"),
+            guard_overrides_mean=("guard_overrides", "mean"),
             safety_violations_sum=("safety_violations", "sum"),
             teleports_sum=("teleports", "sum"),
         )
@@ -578,16 +633,36 @@ def run_validation(workers: int, scenarios: Optional[list[str]] = None, seeds: O
     )
 
     best_row, criterion = select_best_checkpoint(val_summary)
+    best_dest = exp_dir / _best_model_filename(exp_name)
+
+    if best_row is None:
+        val_summary["is_best"] = False
+        val_summary.to_csv(exp_dir / "validation_summary.csv", index=False)
+        if best_dest.exists():
+            best_dest.unlink()
+        selection_meta = {
+            "status": "NO_QUALIFYING_CHECKPOINT",
+            "exp": exp_name,
+            "best_checkpoint": None,
+            "best_step": None,
+            "selection_criterion": criterion,
+            "val_seeds": [int(s) for s in use_seeds],
+        }
+        with open(exp_dir / "validation_selected.json", "w", encoding="utf-8") as f:
+            json.dump(selection_meta, f, indent=2)
+        plot_validation_curve(val_summary, None, exp_dir / "validation_curve.png", exp_name)
+        print(f"[{exp_name}] {criterion}", flush=True)
+        return None
+
     best_ckpt = str(best_row["checkpoint"])
     best_path = next(p for lbl, _st, p in ckpts if lbl == best_ckpt)
-
     val_summary["is_best"] = val_summary["checkpoint"] == best_ckpt
-    val_summary.to_csv(stage_dir / "validation_summary.csv", index=False)
-
-    best_dest = stage_dir / "best_stage_a_ppo.zip"
+    val_summary.to_csv(exp_dir / "validation_summary.csv", index=False)
     shutil.copy2(best_path, best_dest)
 
     selection_meta = {
+        "status": "QUALIFIED",
+        "exp": exp_name,
         "best_checkpoint": best_ckpt,
         "best_step": int(best_row["step"]),
         "source_path": str(best_path),
@@ -599,40 +674,52 @@ def run_validation(workers: int, scenarios: Optional[list[str]] = None, seeds: O
         "val_max_waiting_time_s": round(float(best_row["max_waiting_time_s_mean"]), 3),
         "val_teleports_sum": int(best_row["teleports_sum"]),
     }
-    with open(stage_dir / "validation_selected.json", "w", encoding="utf-8") as f:
+    with open(exp_dir / "validation_selected.json", "w", encoding="utf-8") as f:
         json.dump(selection_meta, f, indent=2)
 
-    plot_validation_curve(val_summary, best_ckpt, stage_dir / "validation_curve.png")
-    print(f"Selected best checkpoint strictly from validation: {best_ckpt} (step={best_row['step']}, val_avg_wait={best_row['avg_waiting_time_s_mean']:.2f}s) -> {best_dest}", flush=True)
+    plot_validation_curve(val_summary, best_ckpt, exp_dir / "validation_curve.png", exp_name)
+    print(
+        f"[{exp_name}] Selected best checkpoint: {best_ckpt} "
+        f"(step={best_row['step']}, val_avg_wait={best_row['avg_waiting_time_s_mean']:.2f}s, val_tel=0) -> {best_dest}",
+        flush=True,
+    )
     return best_dest
 
 
-def run_test(workers: int, model_path: Optional[Path] = None, scenarios: Optional[list[str]] = None, seeds: Optional[list[int]] = None) -> None:
-    """Evaluate the chosen Stage A model ONCE on held-out test seeds and compare vs 60s baselines."""
+def run_test(
+    workers: int,
+    exp_name: str = "stage_a",
+    model_path: Optional[Path] = None,
+    scenarios: Optional[list[str]] = None,
+    seeds: Optional[list[int]] = None,
+) -> None:
+    """Evaluate the chosen experiment model ONCE on held-out test seeds and save metrics + plots."""
     cfg = load_config()
-    stage_cfg = cfg["training"]["stage_a"]
-    stage_dir = ROOT / stage_cfg["results_dir"]
+    exp_cfg = cfg["training"][exp_name]
+    exp_dir = ROOT / exp_cfg["results_dir"]
     demand_dir = ROOT / cfg["demand"]["output_dir"]
-    _, test_seeds = validate_seed_separation(cfg)
+    _, test_seeds = validate_seed_separation(cfg, exp_name=exp_name)
 
     use_scenarios = scenarios or list(SCENARIOS)
     use_seeds = seeds or test_seeds
-    chosen_model = model_path or (stage_dir / "best_stage_a_ppo.zip")
+    chosen_model = model_path or (exp_dir / _best_model_filename(exp_name))
     if not chosen_model.exists():
-        raise FileNotFoundError(f"Chosen model not found at {chosen_model}; run validation first.")
+        raise FileNotFoundError(f"No qualifying model at {chosen_model}; cannot evaluate on test seeds.")
 
-    ckpt_step = int(stage_cfg["long_train_timesteps"])
-    sel_json = stage_dir / "validation_selected.json"
+    ckpt_step = int(exp_cfg["long_train_timesteps"])
+    sel_json = exp_dir / "validation_selected.json"
     if sel_json.exists() and model_path is None:
         meta = json.loads(sel_json.read_text(encoding="utf-8"))
+        if meta.get("status") == "NO_QUALIFYING_CHECKPOINT":
+            raise RuntimeError(f"Experiment {exp_name} has no qualifying 0-teleport checkpoint; skipping test.")
         ckpt_step = int(meta["best_step"])
 
     tasks = [
-        (chosen_model.stem, ckpt_step, str(chosen_model), "test", sc, seed, str(demand_dir), True)
+        (chosen_model.stem, ckpt_step, str(chosen_model), "test", sc, seed, str(demand_dir), True, exp_name)
         for sc in use_scenarios
         for seed in use_seeds
     ]
-    print(f"Running final test evaluation on {chosen_model.name}: {len(tasks)} runs (seeds={use_seeds})", flush=True)
+    print(f"[{exp_name}] Final test evaluation on {chosen_model.name}: {len(tasks)} runs (seeds={use_seeds})", flush=True)
 
     run_rows: list[dict] = []
     junction_rows: list[dict] = []
@@ -641,7 +728,7 @@ def run_test(workers: int, model_path: Optional[Path] = None, scenarios: Optiona
             r, j_rows = _eval_worker(t)
             run_rows.append(r)
             junction_rows.extend(j_rows)
-            print(f"TEST | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+            print(f"TEST[{exp_name}] | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | ov={r['guard_overrides']:2d} | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
     else:
         with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
             futures = [pool.submit(_eval_worker, t) for t in tasks]
@@ -649,26 +736,32 @@ def run_test(workers: int, model_path: Optional[Path] = None, scenarios: Optiona
                 r, j_rows = fut.result()
                 run_rows.append(r)
                 junction_rows.extend(j_rows)
-                print(f"TEST | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+                print(f"TEST[{exp_name}] | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | ov={r['guard_overrides']:2d} | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
 
     test_df = pd.DataFrame(run_rows).sort_values(["scenario", "seed"]).reset_index(drop=True)
-    test_df.to_csv(stage_dir / "test_runs.csv", index=False)
+    test_df.to_csv(exp_dir / "test_runs.csv", index=False)
 
     test_summary = build_summary(test_df)
-    avg_green_summary = test_df.groupby(
+    extra_summary = test_df.groupby(
         ["max_green_s", "controller", "scenario"], as_index=False
     ).agg(
         avg_green_length_s_mean=("avg_green_length_s", "mean"),
         avg_green_length_s_std=("avg_green_length_s", "std"),
+        guard_overrides_mean=("guard_overrides", "mean"),
+        teleports_total=("teleports", "sum"),
+        safety_violations_total=("safety_violations", "sum"),
     )
-    test_summary = test_summary.merge(avg_green_summary, on=["max_green_s", "controller", "scenario"], how="left")
-    test_summary.to_csv(stage_dir / "test_summary.csv", index=False)
+    extra_summary["winner_eligible"] = (
+        (extra_summary["teleports_total"] == 0) & (extra_summary["safety_violations_total"] == 0)
+    )
+    test_summary = test_summary.merge(extra_summary, on=["max_green_s", "controller", "scenario"], how="left")
+    test_summary.to_csv(exp_dir / "test_summary.csv", index=False)
 
     j_df = pd.DataFrame(junction_rows).sort_values(["scenario", "seed", "junction_id", "phase"]).reset_index(drop=True)
-    j_df.to_csv(stage_dir / "test_junction_phases.csv", index=False)
+    j_df.to_csv(exp_dir / "test_junction_phases.csv", index=False)
 
     j_summary = (
-        j_df.groupby(["scenario", "junction_id", "phase"], as_index=False)
+        j_df.groupby(["controller", "scenario", "junction_id", "phase"], as_index=False)
         .agg(
             picks_mean=("picks", "mean"),
             picks_std=("picks", "std"),
@@ -681,39 +774,84 @@ def run_test(workers: int, model_path: Optional[Path] = None, scenarios: Optiona
             junction_max_wait_s_worst=("junction_max_wait_s", "max"),
         )
     )
-    j_summary.to_csv(stage_dir / "test_junction_summary.csv", index=False)
-
-    baselines_60_path = ROOT / cfg["baselines"]["results_dir"] / "runs_60s.csv"
-    if baselines_60_path.exists() and set(use_scenarios) == set(SCENARIOS):
-        base_df = pd.read_csv(baselines_60_path)
-        common_cols = [
-            "max_green_s", "controller", "scenario", "seed",
-            "avg_travel_time_s", "avg_waiting_time_s", "max_waiting_time_s",
-            "avg_queue_length", "avg_waiting_to_enter", "max_waiting_to_enter",
-            "avg_depart_delay_s", "throughput_per_hour", "num_phase_switches",
-            "safety_violations", "teleports",
-        ]
-        comp_runs = pd.concat([base_df[common_cols], test_df[common_cols]], ignore_index=True)
-        comp_summary = build_summary(comp_runs)
-        ctrl_order = {"fixed_time": 0, "coordinated_fixed_time": 1, "max_pressure": 2, "stage_a_ppo": 3}
-        sc_order = {name: i for i, name in enumerate(SCENARIOS)}
-        comp_summary = comp_summary.sort_values(
-            by=["scenario", "controller"],
-            key=lambda c: c.map(sc_order) if c.name == "scenario" else c.map(ctrl_order),
-        ).reset_index(drop=True)
-        comp_summary.to_csv(stage_dir / "comparison_vs_baselines_60s.csv", index=False)
-        plot_baseline_comparison(comp_summary, stage_dir / "comparison_vs_baselines_60s.png")
+    j_summary.to_csv(exp_dir / "test_junction_summary.csv", index=False)
 
     if set(use_scenarios) == set(SCENARIOS):
-        plot_phase_usage(j_summary, list(cfg["network"]["junction_ids"]), stage_dir / "phase_usage_chart.png")
+        plot_phase_usage(j_summary, list(cfg["network"]["junction_ids"]), exp_dir / "phase_usage_chart.png", exp_name.upper())
 
-    print(f"Saved test evaluation CSVs and charts to {stage_dir}", flush=True)
+    print(f"[{exp_name}] Saved test CSVs and phase chart to {exp_dir}", flush=True)
+
+
+def compare_all_controllers() -> None:
+    """Build combined Stage A, Exp A, Exp B vs 60s baselines comparison tables and charts."""
+    cfg = load_config()
+    out_dir = ROOT / "results" / "phase7"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    common_cols = [
+        "max_green_s", "controller", "scenario", "seed",
+        "avg_travel_time_s", "avg_waiting_time_s", "max_waiting_time_s",
+        "avg_queue_length", "avg_waiting_to_enter", "max_waiting_to_enter",
+        "avg_depart_delay_s", "throughput_per_hour", "num_phase_switches",
+        "safety_violations", "teleports",
+    ]
+    frames: list[pd.DataFrame] = []
+    base_path = ROOT / cfg["baselines"]["results_dir"] / "runs_60s.csv"
+    if base_path.exists():
+        frames.append(pd.read_csv(base_path)[common_cols])
+
+    j_frames: list[pd.DataFrame] = []
+    for exp_key, ctrl_name in EXPERIMENT_CONTROLLER_NAMES.items():
+        exp_dir = ROOT / cfg["training"][exp_key]["results_dir"]
+        runs_path = exp_dir / "test_runs.csv"
+        if runs_path.exists():
+            df = pd.read_csv(runs_path)
+            df["controller"] = ctrl_name
+            frames.append(df[common_cols])
+        j_sum_path = exp_dir / "test_junction_summary.csv"
+        if j_sum_path.exists():
+            j_df = pd.read_csv(j_sum_path)
+            if "controller" not in j_df.columns:
+                j_df.insert(0, "controller", ctrl_name)
+            j_frames.append(j_df)
+
+    all_runs = pd.concat(frames, ignore_index=True)
+    summary = build_summary(all_runs)
+    tel_totals = all_runs.groupby(["max_green_s", "controller", "scenario"], as_index=False).agg(
+        teleports_total=("teleports", "sum"),
+        safety_violations_total=("safety_violations", "sum"),
+    )
+    tel_totals["winner_eligible"] = (tel_totals["teleports_total"] == 0) & (tel_totals["safety_violations_total"] == 0)
+    summary = summary.merge(tel_totals, on=["max_green_s", "controller", "scenario"], how="left")
+
+    ctrl_order = {
+        "fixed_time": 0,
+        "coordinated_fixed_time": 1,
+        "max_pressure": 2,
+        "stage_a_ppo": 3,
+        "exp_a_fairness_reward": 4,
+        "exp_b_hard_guard": 5,
+    }
+    sc_order = {name: i for i, name in enumerate(SCENARIOS)}
+    summary = summary.sort_values(
+        by=["scenario", "controller"],
+        key=lambda c: c.map(sc_order) if c.name == "scenario" else c.map(ctrl_order),
+    ).reset_index(drop=True)
+
+    summary.to_csv(out_dir / "comparison_all_60s.csv", index=False)
+    plot_multi_controller_comparison(summary, out_dir / "comparison_all_60s.png")
+
+    if j_frames:
+        pd.concat(j_frames, ignore_index=True).to_csv(out_dir / "junction_phases_all.csv", index=False)
+
+    print(f"Saved combined comparison CSV and chart to {out_dir}", flush=True)
 
 
 def main() -> None:
-    """CLI entrypoint for validation checkpoint selection and final test evaluation."""
-    parser = argparse.ArgumentParser(description="Validate checkpoints and evaluate Stage A PPO.")
-    parser.add_argument("--mode", choices=["validate", "test", "all"], default="all")
+    """CLI entrypoint for validation checkpoint selection, final test eval, and comparison."""
+    parser = argparse.ArgumentParser(description="Validate checkpoints and evaluate RL controllers.")
+    parser.add_argument("--exp", default="stage_a", help="Experiment key under [training.<exp>].")
+    parser.add_argument("--mode", choices=["validate", "test", "all", "compare-all"], default="all")
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--model", type=str, default=None)
     parser.add_argument("--scenarios", nargs="+", default=None)
@@ -721,20 +859,28 @@ def main() -> None:
     parser.add_argument("--ckpts", nargs="+", default=None)
     args = parser.parse_args()
 
+    if args.mode == "compare-all":
+        compare_all_controllers()
+        return
+
+    best_model: Optional[Path] = Path(args.model) if args.model else None
     if args.mode in ("validate", "all"):
         best_model = run_validation(
             workers=args.workers,
+            exp_name=args.exp,
             scenarios=args.scenarios,
             seeds=args.seeds,
             ckpt_filter=args.ckpts,
         )
-    else:
-        best_model = Path(args.model) if args.model else None
 
     if args.mode in ("test", "all"):
+        if args.mode == "all" and best_model is None:
+            print(f"[{args.exp}] Skipping test evaluation because no checkpoint qualified (0 validation teleports required).", flush=True)
+            return
         run_test(
             workers=args.workers,
-            model_path=best_model if args.mode == "validate" else (Path(args.model) if args.model else None),
+            exp_name=args.exp,
+            model_path=Path(args.model) if args.model else None,
             scenarios=args.scenarios,
             seeds=args.seeds,
         )

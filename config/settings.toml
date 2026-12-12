@@ -96,3 +96,53 @@ checkpoint_freq_steps = 50000 # Save PPO checkpoint every 50k timesteps during l
 short_test_timesteps = 57600  # 20 PPO updates (80 mixed 20-min episodes) for short test run
 long_train_timesteps = 360000 # 125 PPO updates (500 mixed 20-min episodes) for full run
 results_dir = "results/stage_a"
+
+[training.exp_a]
+# Experiment A: Stage A + fairness penalty in reward only (threshold 90s, weight in config).
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_a_fairness_reward"
+
+[training.exp_b]
+# Experiment B: Stage A reward unchanged + same 90s anti-starvation guard as Max-Pressure.
+algorithm = "PPO"
+reward_fn = "diff-waiting-time"
+fairness_threshold_s = 90.0
+fairness_weight = 0.0
+guard_max_red_wait = 90
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_b_hard_guard"

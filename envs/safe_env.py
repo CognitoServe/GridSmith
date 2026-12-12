@@ -93,14 +93,20 @@ class SafeTrafficSignal(TrafficSignal):
         begin_time: int,
         reward_fn: Union[str, Callable],
         sumo,
+        fairness_threshold_s: float = 90.0,
+        fairness_weight: float = 0.0,
     ) -> None:
-        """Initialize signal with hard safety transition state."""
+        """Initialize signal with hard safety transition state and reward tracking."""
         self.all_red_time = all_red_time
+        self.fairness_threshold_s = float(fairness_threshold_s)
+        self.fairness_weight = float(fairness_weight)
+        self.last_reward_parts = {"wait_reward": 0.0, "fairness_penalty": 0.0, "total_reward": 0.0}
         self.phase_state = "GREEN"
         self.green_elapsed = 0
         self.clearance_elapsed = 0
         self.target_green_phase = 0
         self.all_red_state = ""
+        resolved_reward = self._diff_waiting_time_plus_fairness_reward if reward_fn == "diff_waiting_time_plus_fairness" else reward_fn
         super().__init__(
             env=env,
             ts_id=ts_id,
@@ -109,9 +115,35 @@ class SafeTrafficSignal(TrafficSignal):
             min_green=min_green,
             max_green=max_green,
             begin_time=begin_time,
-            reward_fn=reward_fn,
+            reward_fn=resolved_reward,
             sumo=sumo,
         )
+
+    def _diff_waiting_time_reward(self):
+        """Step 1 waiting-time reduction reward while recording separate reward parts."""
+        wait_r = float(super()._diff_waiting_time_reward())
+        self.last_reward_parts = {"wait_reward": wait_r, "fairness_penalty": 0.0, "total_reward": wait_r}
+        return wait_r
+
+    def _diff_waiting_time_plus_fairness_reward(self, _ts=None) -> float:
+        """Reward Step 2: diff-waiting-time minus growing penalty for waits > threshold."""
+        wait_r = float(super()._diff_waiting_time_reward())
+        excess_100s = 0.0
+        for lane in self.lanes:
+            if self.sumo.lane.getLastStepHaltingNumber(lane) <= 0:
+                continue
+            for veh_id in self.sumo.lane.getLastStepVehicleIDs(lane):
+                veh_wait = float(self.sumo.vehicle.getWaitingTime(veh_id))
+                if veh_wait > self.fairness_threshold_s:
+                    excess_100s += (veh_wait - self.fairness_threshold_s) / 100.0
+        fairness_p = -self.fairness_weight * excess_100s
+        total_r = wait_r + fairness_p
+        self.last_reward_parts = {
+            "wait_reward": wait_r,
+            "fairness_penalty": fairness_p,
+            "total_reward": total_r,
+        }
+        return total_r
 
     def _build_phases(self) -> None:
         """Load safe green phases (ignoring yellow/all-red) and build transition states."""
@@ -225,7 +257,13 @@ class SafeSumoEnvironment(SumoEnvironment):
         timings = cfg["signal_timings"]
 
         self.all_red_time = int(kwargs.pop("all_red_time", timings["all_red_time"]))
+        self.fairness_threshold_s = float(kwargs.pop("fairness_threshold_s", 90.0))
+        self.fairness_weight = float(kwargs.pop("fairness_weight", 0.0))
+        self.guard_max_red_wait = int(kwargs.pop("guard_max_red_wait", 0))
         self.step_callback = step_callback
+        self.guard_phase_in_lanes: dict[str, list[list[str]]] = {}
+        self.guard_red_wait: dict[str, list[int]] = {}
+        self.guard_override_count = 0
 
         resolved_net = net_file or str(ROOT / cfg["network"]["net_file"])
         kwargs.setdefault("delta_time", int(timings["delta_time"]))
@@ -235,7 +273,12 @@ class SafeSumoEnvironment(SumoEnvironment):
         kwargs.setdefault("time_to_teleport", int(timings.get("time_to_teleport", 300)))
         kwargs.setdefault("observation_class", SafeObservationFunction)
 
+        raw_reward_fn = kwargs.get("reward_fn", "diff-waiting-time")
+        if raw_reward_fn == "diff_waiting_time_plus_fairness":
+            kwargs["reward_fn"] = "diff-waiting-time"
+
         super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
+        self.reward_fn = raw_reward_fn
 
     def reset(self, seed: Optional[int] = None, **kwargs):
         """Reset simulation and attach SafeTrafficSignal controllers."""
@@ -256,6 +299,7 @@ class SafeSumoEnvironment(SumoEnvironment):
                 ts: SafeTrafficSignal(
                     self, ts, self.delta_time, self.yellow_time, self.all_red_time,
                     self.min_green, self.max_green, self.begin_time, self.reward_fn[ts], self.sumo,
+                    fairness_threshold_s=self.fairness_threshold_s, fairness_weight=self.fairness_weight,
                 )
                 for ts in self.ts_ids
             }
@@ -264,15 +308,71 @@ class SafeSumoEnvironment(SumoEnvironment):
                 ts: SafeTrafficSignal(
                     self, ts, self.delta_time, self.yellow_time, self.all_red_time,
                     self.min_green, self.max_green, self.begin_time, self.reward_fn, self.sumo,
+                    fairness_threshold_s=self.fairness_threshold_s, fairness_weight=self.fairness_weight,
                 )
                 for ts in self.ts_ids
             }
+
+        self.guard_override_count = 0
+        self.guard_phase_in_lanes = {}
+        self.guard_red_wait = {}
+        if self.guard_max_red_wait > 0 and not self.fixed_ts:
+            for ts_id, ts in self.traffic_signals.items():
+                links = self.sumo.trafficlight.getControlledLinks(ts_id)
+                phase_lanes: list[list[str]] = []
+                for green_phase in ts.green_phases:
+                    seen: list[str] = []
+                    for link_idx, ch in enumerate(green_phase.state):
+                        if ch not in ("G", "g"):
+                            continue
+                        for in_lane, _out, _via in links[link_idx]:
+                            if in_lane not in seen:
+                                seen.append(in_lane)
+                    phase_lanes.append(seen)
+                self.guard_phase_in_lanes[ts_id] = phase_lanes
+                self.guard_red_wait[ts_id] = [0] * ts.num_green_phases
 
         self.vehicles = dict()
         obs = self._compute_observations()
         if self.single_agent:
             return obs[self.ts_ids[0]], self._compute_info()
         return obs
+
+    def _apply_actions(self, actions) -> None:
+        """Apply chosen actions, enforcing the 90s anti-starvation guard if configured."""
+        if self.guard_max_red_wait <= 0 or self.fixed_ts:
+            super()._apply_actions(actions)
+            return
+
+        guarded = dict(actions)
+        for ts_id, ts in self.traffic_signals.items():
+            if ts.time_to_act:
+                phase_lanes = self.guard_phase_in_lanes[ts_id]
+                in_queues = [
+                    sum(int(self.sumo.lane.getLastStepHaltingNumber(l)) for l in lanes)
+                    for lanes in phase_lanes
+                ]
+                red_waits = self.guard_red_wait[ts_id]
+                for p_idx in range(ts.num_green_phases):
+                    if p_idx == ts.green_phase and ts.phase_state == "GREEN":
+                        red_waits[p_idx] = 0
+                    elif in_queues[p_idx] > 0:
+                        red_waits[p_idx] += ts.delta_time
+                    else:
+                        red_waits[p_idx] = 0
+
+                starved = [
+                    (red_waits[p_idx], p_idx)
+                    for p_idx in range(ts.num_green_phases)
+                    if in_queues[p_idx] > 0 and red_waits[p_idx] >= self.guard_max_red_wait
+                ]
+                if starved:
+                    forced_phase = max(starved)[1]
+                    if forced_phase != int(guarded[ts_id]) and ts.phase_state == "GREEN" and ts.green_elapsed >= ts.min_green:
+                        self.guard_override_count += 1
+                    guarded[ts_id] = forced_phase
+
+        super()._apply_actions(guarded)
 
     def _sumo_step(self) -> None:
         """Advance SUMO by 1 second and optionally report live signal states."""

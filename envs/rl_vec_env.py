@@ -1,4 +1,4 @@
-"""Vectorized multi-agent SUMO-RL environment for Stage A independent PPO training."""
+"""Vectorized multi-agent SUMO-RL environment for Stage A / Phase 7 PPO training."""
 
 import copy
 import multiprocessing as mp
@@ -22,9 +22,13 @@ def _worker_loop(
     conn,
     worker_id: int,
     config_path: Optional[str],
+    exp_name: str,
     train_seed_start: int,
     chunk_seconds: int,
     reward_fn: str,
+    fairness_threshold_s: float,
+    fairness_weight: float,
+    guard_max_red_wait: int,
     test_seeds: set[int],
 ) -> None:
     """Run one SUMO instance per worker process, stepping J1, J2, and J3 together."""
@@ -55,6 +59,9 @@ def _worker_loop(
             num_seconds=int(chunk_seconds),
             single_agent=False,
             reward_fn=reward_fn,
+            fairness_threshold_s=fairness_threshold_s,
+            fairness_weight=fairness_weight,
+            guard_max_red_wait=guard_max_red_wait,
             add_system_info=False,
             add_per_agent_info=False,
             sumo_warnings=False,
@@ -63,6 +70,8 @@ def _worker_loop(
         all_in_lanes = sorted({lane for ts in env.traffic_signals.values() for lane in ts.lanes})
 
         ep_rewards = np.zeros(len(j_ids), dtype=np.float64)
+        ep_wait_rewards = np.zeros(len(j_ids), dtype=np.float64)
+        ep_fairness_penalties = np.zeros(len(j_ids), dtype=np.float64)
         ep_steps = 0
         ep_queue_sum = 0.0
         ep_start_time = time.perf_counter()
@@ -73,6 +82,8 @@ def _worker_loop(
                 if cmd == "reset":
                     obs_dict = env.reset(seed=current_seed)
                     ep_rewards.fill(0.0)
+                    ep_wait_rewards.fill(0.0)
+                    ep_fairness_penalties.fill(0.0)
                     ep_steps = 0
                     ep_queue_sum = 0.0
                     ep_start_time = time.perf_counter()
@@ -84,9 +95,19 @@ def _worker_loop(
 
                     obs_arr = np.stack([obs_dict[j] for j in j_ids], axis=0).astype(np.float32)
                     rew_arr = np.array([float(rew_dict[j]) for j in j_ids], dtype=np.float32)
+                    wait_arr = np.array(
+                        [float(env.traffic_signals[j].last_reward_parts["wait_reward"]) for j in j_ids],
+                        dtype=np.float64,
+                    )
+                    fair_arr = np.array(
+                        [float(env.traffic_signals[j].last_reward_parts["fairness_penalty"]) for j in j_ids],
+                        dtype=np.float64,
+                    )
                     done_flag = bool(done_dict["__all__"])
 
                     ep_rewards += rew_arr
+                    ep_wait_rewards += wait_arr
+                    ep_fairness_penalties += fair_arr
                     ep_steps += 1
                     halting = sum(int(env.sumo.lane.getLastStepHaltingNumber(l)) for l in all_in_lanes)
                     ep_queue_sum += halting
@@ -97,10 +118,14 @@ def _worker_loop(
                     if done_flag:
                         elapsed = time.perf_counter() - ep_start_time
                         ep_summary = {
+                            "exp": exp_name,
                             "scenario": current_scenario,
                             "seed": current_seed,
                             "mean_ep_reward": float(ep_rewards.mean()),
+                            "mean_ep_wait_reward": float(ep_wait_rewards.mean()),
+                            "mean_ep_fairness_penalty": float(ep_fairness_penalties.mean()),
                             "mean_ep_queue": float(ep_queue_sum / max(1, ep_steps)),
+                            "ep_guard_overrides": int(env.guard_override_count),
                         }
                         for idx in range(len(j_ids)):
                             infos[idx]["terminal_observation"] = obs_arr[idx].copy()
@@ -116,6 +141,8 @@ def _worker_loop(
                         next_obs_dict = env.reset(seed=current_seed)
                         obs_arr = np.stack([next_obs_dict[j] for j in j_ids], axis=0).astype(np.float32)
                         ep_rewards.fill(0.0)
+                        ep_wait_rewards.fill(0.0)
+                        ep_fairness_penalties.fill(0.0)
                         ep_steps = 0
                         ep_queue_sum = 0.0
                         ep_start_time = time.perf_counter()
@@ -140,17 +167,23 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self,
         n_workers: int,
         config_path: Optional[str] = None,
+        exp_name: str = "stage_a",
     ) -> None:
-        """Spawn worker processes and validate disjoint training seeds."""
+        """Spawn worker processes for the given training experiment config section."""
         cfg = load_config(config_path)
-        stage_cfg = cfg["training"]["stage_a"]
+        exp_cfg = cfg["training"][exp_name]
+        self.exp_name = exp_name
         self.n_workers = int(n_workers)
         self.j_ids = list(cfg["network"]["junction_ids"])
         self.n_agents = len(self.j_ids)
-        self.chunk_seconds = int(stage_cfg["chunk_seconds"])
-        self.reward_fn = str(stage_cfg["reward_fn"])
-        self.train_seed_start = int(stage_cfg["train_seed_start"])
-        val_seeds = {int(s) for s in stage_cfg.get("val_seeds", [])}
+        self.chunk_seconds = int(exp_cfg["chunk_seconds"])
+        self.reward_fn = str(exp_cfg["reward_fn"])
+        self.fairness_threshold_s = float(exp_cfg.get("fairness_threshold_s", 90.0))
+        self.fairness_weight = float(exp_cfg.get("fairness_weight", 0.0))
+        self.guard_max_red_wait = int(exp_cfg.get("guard_max_red_wait", 0))
+        self.train_seed_start = int(exp_cfg["train_seed_start"])
+
+        val_seeds = {int(s) for s in exp_cfg.get("val_seeds", [])}
         raw_test_seeds = {int(s) for s in cfg["demand"]["seeds"]}
         if val_seeds & raw_test_seeds:
             raise ValueError(f"Validation and test seeds overlap: {sorted(val_seeds & raw_test_seeds)}")
@@ -161,7 +194,6 @@ class MultiJunctionSumoVecEnv(VecEnv):
                 f"train_seed_start ({self.train_seed_start}) must exceed all val/test seeds {sorted(self.test_seeds)}"
             )
 
-        # Inspect obs/action space once on a lightweight env without starting a long sim.
         root_dir = Path(__file__).resolve().parent.parent
         sample_route = str(root_dir / cfg["demand"]["output_dir"] / "demo.rou.xml")
         probe_env = SafeSumoEnvironment(
@@ -189,9 +221,13 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     child_conn,
                     wid,
                     config_path,
+                    self.exp_name,
                     self.train_seed_start,
                     self.chunk_seconds,
                     self.reward_fn,
+                    self.fairness_threshold_s,
+                    self.fairness_weight,
+                    self.guard_max_red_wait,
                     self.test_seeds,
                 ),
                 daemon=True,
@@ -267,5 +303,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
 
     def env_is_wrapped(self, wrapper_class: type, indices: VecEnvIndices = None) -> list[bool]:
         """Report unwrapped status required by SB3 VecEnv."""
-        target = self._get_indices(indices)
-        return [False for _ in target]
+        return [False for _ in self._get_indices(indices)]
+
+    def seed(self, seed: Optional[int] = None) -> list[None]:
+        """Seeds are managed per worker episode from train_seed_start."""
+        return [None for _ in range(self.num_envs)]

@@ -1,0 +1,14 @@
+{
+  "status": "NO_QUALIFYING_CHECKPOINT",
+  "exp": "exp_a",
+  "best_checkpoint": null,
+  "best_step": null,
+  "selection_criterion": "NO_QUALIFYING_CHECKPOINT: no checkpoint achieved 0 validation teleports and 0 safety violations",
+  "val_seeds": [
+    501,
+    602,
+    703,
+    804,
+    905
+  ]
+}

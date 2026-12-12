@@ -79,10 +79,10 @@ Any code change that weakens these rules must be flagged loudly and needs the ow
 
 Add **one part at a time**, and measure each change against the previous version. Never jump straight to the full formula.
 
-* **Step 1:** change in total waiting time since the last step (less waiting = positive reward)
-* **Step 2:** add **pressure** (cars coming in minus cars going out), to encourage teamwork
-* **Step 3:** add a **fairness penalty**: a large penalty if any single vehicle waits longer than a limit (default 120 s). This stops lanes being starved.
-* **Step 4:** add a small **switching penalty**, to stop flickering between phases
+* **Step 1 (Stage A baseline):** change in total waiting time since the last step (less waiting = positive reward)
+* **Step 2 (Fairness penalty — moved before switching/pressure):** penalty grows when any single vehicle waits longer than a limit (default `90 s`, matching Max-Pressure's guard). *Reason for reordering:* Stage A already showed `diff-waiting-time` lowers average wait at the cost of starving minor right-turn lanes; fairness must be solved before adding coordination or anti-flicker terms.
+* **Step 3 (Switching penalty — was Step 4):** add a small **switching penalty**, to stop flickering between phases
+* **Moved to Stage B/C — Pressure (was Step 2):** cars coming in minus cars going out. *Reason for moving:* pressure depends directly on downstream neighbours' queues, so it is a multi-agent neighbour-coordination signal rather than a single-junction Stage A reward.
 
 All weights and limits live in a config file, not hard-coded. Log each reward part separately so we can see what is driving behaviour.
 
@@ -105,6 +105,12 @@ Report for every controller, per scenario (morning / evening / off-peak):
 * throughput (vehicles that got through per hour)
 * number of phase switches
 * safety violations (must always be 0)
+* **teleports** (reported separately in every table)
+
+Evaluation & checkpoint selection rules:
+
+* **Disqualification for teleports:** Any controller with `teleports > 0` cannot be called a winner. Report teleported cars separately in every table.
+* **Checkpoint selection (fixed in advance):** Pick the checkpoint with the lowest validation average waiting time among those with **`0` validation teleports** (and `0` safety violations). If none qualify, say so directly — do not pick the least bad one.
 
 Run each test with at least 5 different seeds. Report the average and the spread, not one lucky run. Save results as CSV and produce comparison charts.
 
@@ -116,8 +122,8 @@ Run each test with at least 5 different seeds. Report the average and the spread
 4. **Demand:** create the morning / evening / off-peak route files
 5. **Baselines:** run fixed-time and max-pressure, save results
 6. **RL Stage A:** independent agents, reward Step 1
-7. **Reward steps 2–4,** one at a time, comparing each
-8. **RL Stages B and C:** neighbour-aware, then shared goal
+7. **Fairness & switching penalties (Reward Steps 2–3),** one at a time, comparing each
+8. **RL Stages B and C:** neighbour-aware, then shared goal (with pressure)
 9. **Final report:** charts, tables, what worked, what didn't, honest limitations
 
 ## 10\. Suggested folder layout

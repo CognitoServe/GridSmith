@@ -103,3 +103,52 @@ All `15` test runs had **`0` safety violations**. Notice in off-peak `Fixed-Time
 - **Wins:** Beats Fixed-Time (`-34%` to `-36%` wait), Coordinated FT (`-26%` to `-30%` wait), AND Max-Pressure (`-12%` to `-19%` wait) in both peak scenarios on average wait, travel time, and queue length; matches Max-Pressure in off-peak (`35.2 s` vs `51.4 s` plain FT) with `0` safety violations.
 - **Loses:** Peak `maxWait` (`353–355 s` vs `209–213 s` Max-Pressure) and peak teleports (`2.4–2.6/run` vs `0` for all baselines), caused by starving occasional low-volume right turns (`P4` picked only `8.9–11.5%`) and rapid `19 s` phase cycling.
 - **Next (Phase 7 — Reward Steps 2–4, one at a time):** Add **fairness penalty** (`Step 3`, or test pressure `Step 2` then `Step 3` in order) and **switching penalty** (`Step 4`) so Stage A retains its `~44 s` average wait while eliminating minor-lane teleports (`0` teleports) and extending green phases naturally when warranted.
+
+---
+
+## 2026-12-12 — Keep-vs-Switch Check, Reordered Rules, & Phase 7 Experiments A and B
+
+### 1. Why Stage A Always Had `~19 s` Greens (Agent Choice vs Environment Limit)
+- Inspected [envs/safe_env.py](file:///d:/Traffic_Management/envs/safe_env.py) and logged every `ready == 1` (`GREEN` and `green_elapsed >= 15 s`) decision of `Stage A PPO` (`ckpt_150000`) on seed `42`:
+  - `morning`: **`KEEP = 1`, `SWITCH = 432`** | `evening`: **`KEEP = 3`, `SWITCH = 431`** | `offpeak`: **`KEEP = 0`, `SWITCH = 432`**
+- **Conclusion:** **Agent's choice, not an environment limitation.** `SafeTrafficSignal` lets the agent keep its current phase in `5 s` steps up to `60 s` (and Stage A did pick `KEEP` 1 time in morning and 3 times in evening). Without a switching penalty (`Step 3`), Stage A learned to rotate at the shortest green permitted (`19 s`, caused by `4s yellow + 2s all-red = 6s` shifting `5 s` steps onto `4, 9, 14, 19`).
+
+### 2. Rule & Reward-Order Updates (`AGENTS.md`)
+- Any controller with `teleports > 0` cannot be called a winner; teleports reported separately in every table.
+- Fixed validation selection rule: lowest validation `avg_waiting_time_s` among checkpoints with **`0` validation teleports** and `0` safety violations (if none qualify, report honestly — do not pick a least-bad checkpoint).
+- Reordered reward steps in [AGENTS.md](file:///d:/Traffic_Management/AGENTS.md): **Step 2 = Fairness Penalty** (`90 s` threshold), **Step 3 = Switching Penalty**; **Pressure** moved to **Stage B/C** (since it depends on downstream neighbours).
+
+### 3. Experiment A (`exp_a_fairness_reward`: Fairness Penalty in Reward ONLY, weight `4.0`, `>90 s`)
+- Trained `360,000` steps (`2472.9 s` wall-clock). Separate reward logs show the `>90 s` fairness penalty fell monotonically from **`-2240.37` → `-58.08`** per episode while mean queue dropped **`75.57` → `32.42`**.
+- **Strict Validation ([results/exp_a_fairness_reward/validation_summary.csv](file:///d:/Traffic_Management/results/exp_a_fairness_reward/validation_summary.csv)):** Teleports dropped dramatically across training (`1064` at 50k → `958` → `753` → `24` → `4` → `5` → `3` at 350k → **`2` total teleports** across 15 runs at 360k; `val_avg_wait = 55.60 s`, `maxWait = 273.1 s`), **but `0` checkpoints reached `0` validation teleports**.
+- Under the fixed rule (`NO_QUALIFYING_CHECKPOINT`), Exp A was **not** evaluated on test seeds or promoted as a candidate winner. *Why:* PPO's 25-dim local observation sees current lane queue density, not how many seconds each car has been waiting past `90 s`.
+
+### 4. Experiment B (`exp_b_hard_guard`: Unchanged Reward + Same `90 s` Hard Anti-Starvation Guard as Max-Pressure)
+- Trained `360,000` steps (`2059.0 s`), rolling reward `-46.14` → `-3.14`, queue `60.24` → `27.12` (`~38` guard overrides per 20-min episode).
+- **Strict Validation ([results/exp_b_hard_guard/validation_summary.csv](file:///d:/Traffic_Management/results/exp_b_hard_guard/validation_summary.csv)):** **Every checkpoint (`50k`–`360k`) achieved `0` safety violations and `0` teleports**. Selected **`ckpt_350000`** (`val_avg_wait = 46.72 s`, `val_travel = 156.52 s`, `val_max_wait = 229.6 s`, `0` val teleports).
+- **Final Test Evaluation (`ckpt_350000`, deterministic, 5 unseen test seeds `[42..404]`):** `0` safety violations and **`0` teleports on all 15 test runs (`winner_eligible = True`)**.
+
+### 5. Combined Test Comparison ([results/phase7/comparison_all_60s.csv](file:///d:/Traffic_Management/results/phase7/comparison_all_60s.csv))
+| Scenario | Controller (`60 s`) | Eligible (`0` tel)? | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Queue | Throughput (/h) | Switches | Avg Green (s) | Teleports (`/run` / `total`) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Morning | Fixed-Time 60s | Yes | 180.1 ± 4.4 | 68.6 ± 3.7 | 299.4 ± 26.6 | 52.5 | 2721.6 | 336.0 | — | 0.0 / 0 |
+| Morning | Coordinated FT 60s | Yes | 171.5 ± 4.0 | 61.0 ± 3.4 | 305.0 ± 35.6 | 46.7 | 2717.4 | 334.0 | — | 0.0 / 0 |
+| Morning | Max-Pressure 60s | Yes | 165.5 ± 5.6 | 51.4 ± 4.1 | **208.8 ± 13.9** | 39.2 | **2725.4** | 430.8 | — | 0.0 / 0 |
+| Morning | Stage A PPO 60s *(disqualified)* | **No** | *158.1 ± 2.7* | *45.4 ± 1.9* | *353.2 ± 17.9* | *34.6* | *2726.4* | 431.2 | 19.01 | **2.6 / 13** |
+| Morning | **Exp B (PPO + 90s Guard)** | **Yes** | **162.9 ± 1.8** | **50.3 ± 1.2** | 225.6 ± 20.7 | **38.3** | 2724.0 | 397.8 | 21.17 | **0.0 / 0** |
+| Evening | Fixed-Time 60s | Yes | 180.1 ± 2.4 | 68.6 ± 2.0 | 319.0 ± 68.4 | 52.4 | **2726.2** | 336.0 | — | 0.0 / 0 |
+| Evening | Coordinated FT 60s | Yes | 172.7 ± 2.2 | 62.0 ± 2.0 | 327.0 ± 55.0 | 47.4 | 2719.4 | 334.0 | — | 0.0 / 0 |
+| Evening | Max-Pressure 60s | Yes | 168.9 ± 3.0 | 53.8 ± 1.7 | **213.4 ± 12.1** | 41.1 | 2715.0 | 431.2 | — | 0.0 / 0 |
+| Evening | Stage A PPO 60s *(disqualified)* | **No** | *156.0 ± 1.2* | *43.7 ± 1.6* | *355.2 ± 34.5* | *33.3* | *2729.4* | 431.2 | 19.03 | **2.4 / 12** |
+| Evening | **Exp B (PPO + 90s Guard)** | **Yes** | **162.7 ± 1.1** | **50.2 ± 0.8** | 220.4 ± 17.2 | **38.4** | 2722.0 | 404.4 | 20.74 | **0.0 / 0** |
+| Off-peak | Fixed-Time 60s *(fairer FT)* | Yes | 154.4 ± 2.5 | 51.4 ± 1.4 | **175.2 ± 13.0** | 16.2 | 1136.4 | 336.0 | — | 0.0 / 0 |
+| Off-peak | Coordinated FT 60s *(1-way wave)* | Yes | 155.7 ± 2.8 | 52.3 ± 2.0 | 200.6 ± 13.4 | 16.5 | 1134.2 | 334.0 | — | 0.0 / 0 |
+| Off-peak | **Max-Pressure 60s** | **Yes** | **138.6 ± 1.1** | **34.6 ± 1.1** | 183.8 ± 10.5 | **11.0** | 1135.6 | 425.6 | — | 0.0 / 0 |
+| Off-peak | Stage A PPO 60s | Yes | 139.2 ± 2.5 | 35.2 ± 1.6 | 221.6 ± 53.1 | 11.1 | 1138.2 | 432.0 | 19.00 | 0.0 / 0 |
+| Off-peak | **Exp B (PPO + 90s Guard)** | **Yes** | 143.2 ± 1.5 | 39.8 ± 1.3 | 208.8 ± 12.3 | 12.6 | **1138.8** | 397.0 | 21.22 | **0.0 / 0** |
+
+*Note: Experiment A (`exp_a_fairness_reward`) did not qualify under the `0`-validation-teleport rule (`2` val teleports min at `ckpt_360000`, `val_avg_wait = 55.60 s`) and therefore has no test-seed row.*
+
+### 6. Exp B Per-Junction Behaviour ([results/phase7/junction_phases_all.csv](file:///d:/Traffic_Management/results/phase7/junction_phases_all.csv))
+- Unlike Stage A (`~19.0 s` on everything), `Exp B` extends main-road `P1` greens cleanly (**`22.5–25.8 s`** in peak, `23.7–24.6 s` off-peak) while keeping `P2/P3/P4` at `~19.0 s`, cuts switches (`397–404/h`), lifts peak `P4` share (`13.4–14.4%` vs `8.9–11.5%` in Stage A), relies on `150–152` guard overrides/h in peak (`109.8` off-peak), and slashes single-junction `maxWait` to **`129.2–154.8 s` mean (`130–194 s` worst)**.
+- **Next:** Either test **Reward Step 2 + age-in-observation** (so PPO itself can see cars approaching `90 s`) or add **Reward Step 3 (switching penalty)** on top of Exp B before moving to Stage B (neighbour awareness).
