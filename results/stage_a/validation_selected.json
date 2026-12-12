@@ -1,0 +1,18 @@
+{
+  "best_checkpoint": "ckpt_150000",
+  "best_step": 150000,
+  "source_path": "D:\\Traffic_Management\\results\\stage_a\\checkpoints\\ckpt_150000.zip",
+  "best_model_path": "D:\\Traffic_Management\\results\\stage_a\\best_stage_a_ppo.zip",
+  "selection_criterion": "no checkpoint achieved 0 teleports; chose min validation teleports_sum then min avg_waiting_time_s among checkpoints with 0 safety_violations",
+  "val_seeds": [
+    501,
+    602,
+    703,
+    804,
+    905
+  ],
+  "val_avg_waiting_time_s": 41.909,
+  "val_avg_travel_time_s": 152.164,
+  "val_max_waiting_time_s": 327.2,
+  "val_teleports_sum": 19
+}

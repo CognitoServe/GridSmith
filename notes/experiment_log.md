@@ -52,3 +52,54 @@ Verified directly against SUMO (`--tripinfo-output` + `--tripinfo-output.write-u
 * **Coordinated green wave works:** `Coordinated FT 30 s` cuts wait time by `18–29%` vs uncoordinated `Fixed-Time 30 s` across all 3 scenarios, while `Max-Pressure` still leads overall.
 * **`30 s` vs `60 s` trade-off:** `60 s` helps fixed-time peak throughput/wait (at the cost of higher peak `maxWait` `305–327 s` and noticeably worse off-peak `Coordinated FT` wait `41.3 -> 52.3 s`), while `Max-Pressure` is almost unchanged (`~51–54 s` peak, `~35 s` off-peak).
 * **Next:** Decide whether to keep `max_green = 30 s` or switch to `60 s` in `config/settings.toml`, then begin **Phase 6 (RL Stage A)**.
+
+---
+
+## 2026-12-12 — Coordinated FT Off-Peak Check & Phase 6 (RL Stage A: Independent Shared PPO, Reward Step 1)
+
+### 1. Coordinated Fixed-Time `60 s` Off-Peak Check (`52.3 s` vs Plain FT `51.4 s`)
+- **Finding: NOT a bug — asymmetric one-way green wave effect on balanced traffic.**
+  - Cycle is `129 s` (`[60, 15, 15, 15]` green + `6 s` clearance per phase). Offsets `[0, 36, 72] s` match `500 m / 13.89 m/s = 36 s`.
+  - Measured directly on `offpeak_seed42.rou.xml`: Eastbound wait drops (`35.8 s` vs `52.0 s` plain FT), **but** Westbound cars leaving `J2` during `[36, 96)` arrive at `J1` during `[72, 132) mod 129` right as `J1` turns red for `69 s`, pushing WB wait from `45.9 s` to `68.1 s`. Under balanced 50/50 off-peak demand, the opposing penalty slightly outweighs the one-way wave gain.
+- Updated `max_green = 60` in [config/settings.toml](file:///d:/Traffic_Management/config/settings.toml) and [AGENTS.md](file:///d:/Traffic_Management/AGENTS.md) Section 13; re-ran `coordinated_fixed_time` at `60 s` cleanly (`0` violations, `0` teleports).
+
+### 2. Stage A Training & Held-Out Validation Selection
+- **Setup:** [envs/rl_vec_env.py](file:///d:/Traffic_Management/envs/rl_vec_env.py) and [agents/train_stage_a.py](file:///d:/Traffic_Management/agents/train_stage_a.py) train **1 shared PPO policy** (`MlpPolicy`, `device="cpu"`, `diff-waiting-time` reward ONLY, local junction observation & reward) across `10` CPU workers (`30` streams, `n_steps = 96`, `rollout_batch = 2880` matching `6 × 3 × 160`, `batch_size = 96`) on `20`-minute (`1200 s`) chunks mixing `morning`, `evening`, and `offpeak`.
+- **Disjoint seed splits:** Train `>= 1000` (`1000..91049`), Validation `[501, 602, 703, 804, 905]` (`demand/val/`), Test `[42, 101, 202, 303, 404]` (used ONCE on final chosen model).
+- **Short test (`57,600` steps / `80` eps):** Finished in `285.5 s`; rolling reward `-30.57 -> -5.50`, rolling queue `71.07 -> 33.26`.
+- **Long run (`360,000` steps / `500` eps):** Finished in `1438.6 s` (~24 min); rolling reward `-30.57 -> -2.85`, rolling queue `71.07 -> 23.00`. Checkpoints saved every `50k` steps (`ckpt_050000`..`ckpt_350000` + final `ckpt_360000`).
+- **Validation (`8` checkpoints × `3` scenarios × `5` val seeds = `120` deterministic runs, [results/stage_a/validation_summary.csv](file:///d:/Traffic_Management/results/stage_a/validation_summary.csv)):**
+  - `ckpt_050000`: wait `67.72 s`, maxWait `1678.5 s`, `933` tel | `ckpt_100000`: wait `42.64 s`, maxWait `427.7 s`, `118` tel
+  - **`ckpt_150000` (SELECTED -> `best_stage_a_ppo.zip`)**: wait **`41.91 s`**, maxWait **`327.2 s`**, `0` viol, **`19` tel**
+  - `ckpt_200000`: `40.91 s`, `23` tel | `ckpt_250000`: `41.27 s`, `31` tel | `ckpt_300000`: `40.55 s`, `37` tel | `ckpt_350000`: `40.81 s`, `35` tel | `ckpt_360000`: `40.59 s`, `36` tel
+  - *Insight:* No Stage A checkpoint reached `0` teleports because Reward Step 1 (`diff-waiting-time` only) has no fairness penalty (`Step 3`): after `150k`, PPO squeezed average wait down another `~1.3 s` at the cost of nearly doubling minor-movement teleports (`19 -> 37`).
+
+### 3. Final Test Results (`ckpt_150000`, `deterministic=True`, 5 Unseen Test Seeds `[42, 101, 202, 303, 404]`)
+All `15` test runs had **`0` safety violations**. Notice in off-peak `Fixed-Time 60s` is the fairer fixed baseline than `Coordinated FT 60s` (one-way green wave).
+
+| Scenario | Controller (60s) | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Avg Queue | Throughput (/h) | Switches | Avg Green (s) | Teleports (/run) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Morning | Fixed-Time 60s | 180.1 ± 4.4 | 68.6 ± 3.7 | 299.4 ± 26.6 | 52.5 ± 2.9 | 2721.6 | 336.0 | — | 0.0 |
+| Morning | Coordinated FT 60s | 171.5 ± 4.0 | 61.0 ± 3.4 | 305.0 ± 35.6 | 46.7 ± 2.6 | 2717.4 | 334.0 | — | 0.0 |
+| Morning | Max-Pressure 60s | 165.5 ± 5.6 | 51.4 ± 4.1 | **208.8 ± 13.9** | 39.2 ± 3.1 | 2725.4 | 430.8 | — | 0.0 |
+| Morning | **Stage A PPO 60s** | **158.1 ± 2.7** | **45.4 ± 1.9** | 353.2 ± 17.9 | **34.6 ± 1.5** | **2726.4** | 431.2 | 19.01 | 2.6 |
+| Evening | Fixed-Time 60s | 180.1 ± 2.4 | 68.6 ± 2.0 | 319.0 ± 68.4 | 52.4 ± 1.8 | 2726.2 | 336.0 | — | 0.0 |
+| Evening | Coordinated FT 60s | 172.7 ± 2.2 | 62.0 ± 2.0 | 327.0 ± 55.0 | 47.4 ± 1.8 | 2719.4 | 334.0 | — | 0.0 |
+| Evening | Max-Pressure 60s | 168.9 ± 3.0 | 53.8 ± 1.7 | **213.4 ± 12.1** | 41.1 ± 1.6 | 2715.0 | 431.2 | — | 0.0 |
+| Evening | **Stage A PPO 60s** | **156.0 ± 1.2** | **43.7 ± 1.6** | 355.2 ± 34.5 | **33.3 ± 1.1** | **2729.4** | 431.2 | 19.03 | 2.4 |
+| Off-peak | Fixed-Time 60s *(fairer FT)* | 154.4 ± 2.5 | 51.4 ± 1.4 | **175.2 ± 13.0** | 16.2 ± 0.3 | 1136.4 | 336.0 | — | 0.0 |
+| Off-peak | Coordinated FT 60s | 155.7 ± 2.8 | 52.3 ± 2.0 | 200.6 ± 13.4 | 16.5 ± 0.4 | 1134.2 | 334.0 | — | 0.0 |
+| Off-peak | Max-Pressure 60s | **138.6 ± 1.1** | **34.6 ± 1.1** | 183.8 ± 10.5 | **11.0 ± 0.7** | 1135.6 | 425.6 | — | 0.0 |
+| Off-peak | **Stage A PPO 60s** | 139.2 ± 2.5 | 35.2 ± 1.6 | 221.6 ± 53.1 | 11.1 ± 0.7 | **1138.2** | 432.0 | 19.00 | 0.0 |
+
+### 4. Per-Junction Phase Usage & Max Wait (`results/stage_a/test_junction_summary.csv`)
+- **Average green length (`P1–P4`):** Nearly fixed at **`19.00–19.14 s`** everywhere (`~431–432` switches/h) — PPO rotates at the fastest interval allowed (`min_green = 15 s` + `5 s` step offset from `6 s` clearance = `19 s`), never staying longer because there is no switching penalty (`Step 4`).
+- **Phase picks (`P1 / P2 / P3 / P4`) & Junction Max Wait (`mean / worst` single car stopped at junction):**
+  - **Morning:** `J1`: `44.6% / 23.3% / 23.2% / 8.9%` (`maxWait 315.4 / 377.0 s`); `J2`: `41.7% / 21.0% / 26.1% / 11.3%` (`236.0 / 276.0 s`); `J3`: `39.7% / 21.1% / 27.8% / 11.4%` (`265.2 / 300.0 s`).
+  - **Evening:** `J1`: `40.1% / 21.9% / 26.4% / 11.5%` (`maxWait 307.4 / 412.0 s`); `J2`: `41.7% / 21.4% / 25.7% / 11.3%` (`283.2 / 300.0 s`); `J3`: `45.3% / 23.5% / 21.4% / 9.9%` (`284.6 / 300.0 s`).
+  - **Off-peak:** `J1`: `38.5% / 23.6% / 25.6% / 12.4%` (`167.8 / 216.0 s`); `J2`: `38.2% / 22.8% / 26.2% / 12.8%` (`161.0 / 188.0 s`); `J3`: `38.8% / 22.8% / 25.8% / 12.6%` (`164.8 / 196.0 s`).
+
+### 5. Where AI Wins, Where It Loses, & What To Try Next
+- **Wins:** Beats Fixed-Time (`-34%` to `-36%` wait), Coordinated FT (`-26%` to `-30%` wait), AND Max-Pressure (`-12%` to `-19%` wait) in both peak scenarios on average wait, travel time, and queue length; matches Max-Pressure in off-peak (`35.2 s` vs `51.4 s` plain FT) with `0` safety violations.
+- **Loses:** Peak `maxWait` (`353–355 s` vs `209–213 s` Max-Pressure) and peak teleports (`2.4–2.6/run` vs `0` for all baselines), caused by starving occasional low-volume right turns (`P4` picked only `8.9–11.5%`) and rapid `19 s` phase cycling.
+- **Next (Phase 7 — Reward Steps 2–4, one at a time):** Add **fairness penalty** (`Step 3`, or test pressure `Step 2` then `Step 3` in order) and **switching penalty** (`Step 4`) so Stage A retains its `~44 s` average wait while eliminating minor-lane teleports (`0` teleports) and extending green phases naturally when warranted.

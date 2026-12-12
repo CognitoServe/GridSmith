@@ -338,15 +338,17 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    """Run all baseline evaluations, save 30s/60s/combined CSVs, and render comparison chart."""
+    """Run baseline evaluations, save 30s/60s/combined CSVs, and render comparison chart."""
     parser = argparse.ArgumentParser(description="Run Phase 5 baseline evaluations.")
+    parser.add_argument("--controllers", nargs="+", default=None, choices=CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--max-greens", nargs="+", type=int, default=[30, 60])
-    parser.add_argument("--workers", type=int, default=min(14, os.cpu_count() or 1))
+    parser.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 1))
     args = parser.parse_args()
 
     cfg = load_config()
+    controllers = args.controllers or CONTROLLERS
     scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
     seeds = args.seeds or [int(s) for s in cfg["demand"]["seeds"]]
     max_greens = [int(m) for m in args.max_greens]
@@ -356,7 +358,7 @@ def main() -> None:
         for mg in max_greens
         for sc in scenarios
         for seed in seeds
-        for ctrl in CONTROLLERS
+        for ctrl in controllers
     ]
     rows: list[dict] = []
 
@@ -373,36 +375,48 @@ def main() -> None:
                 rows.append(res)
                 print(_format_row(res), flush=True)
 
-    sc_order = {name: i for i, name in enumerate(scenarios)}
-    ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
-    rows.sort(
-        key=lambda r: (
-            r["max_green_s"],
-            sc_order[r["scenario"]],
-            r["seed"],
-            ctrl_order[r["controller"]],
-        )
-    )
-
-    df = pd.DataFrame(rows)
     out_dir = ROOT / cfg["baselines"]["results_dir"]
     out_dir.mkdir(parents=True, exist_ok=True)
+    runs_path = out_dir / "runs.csv"
 
-    df.to_csv(out_dir / "runs.csv", index=False)
+    new_df = pd.DataFrame(rows)
+    if (controllers != CONTROLLERS or set(max_greens) != {30, 60}) and runs_path.exists():
+        old_df = pd.read_csv(runs_path)
+        keys = set(zip(new_df["max_green_s"], new_df["controller"], new_df["scenario"], new_df["seed"]))
+        keep_mask = [
+            (r.max_green_s, r.controller, r.scenario, r.seed) not in keys
+            for r in old_df.itertuples(index=False)
+        ]
+        df = pd.concat([old_df[keep_mask], new_df], ignore_index=True)
+    else:
+        df = new_df
+
+    sc_order = {name: i for i, name in enumerate(SCENARIOS)}
+    ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
+    df = df.sort_values(
+        by=["max_green_s", "scenario", "seed", "controller"],
+        key=lambda col: (
+            col.map(sc_order) if col.name == "scenario"
+            else col.map(ctrl_order) if col.name == "controller"
+            else col
+        ),
+    ).reset_index(drop=True)
+
+    df.to_csv(runs_path, index=False)
     summary = build_summary(df)
     summary.to_csv(out_dir / "summary.csv", index=False)
 
-    for mg in max_greens:
+    for mg in sorted(df["max_green_s"].unique()):
         sub = df[df["max_green_s"] == mg]
-        sub.to_csv(out_dir / f"runs_{mg}s.csv", index=False)
-        build_summary(sub).to_csv(out_dir / f"summary_{mg}s.csv", index=False)
+        sub.to_csv(out_dir / f"runs_{int(mg)}s.csv", index=False)
+        build_summary(sub).to_csv(out_dir / f"summary_{int(mg)}s.csv", index=False)
 
-    if set(max_greens) >= {30, 60} and set(scenarios) == set(SCENARIOS):
+    if set(df["max_green_s"].unique()) >= {30, 60} and set(df["scenario"].unique()) == set(SCENARIOS):
         chart_path = out_dir / "comparison.png"
         make_comparison_chart(summary, chart_path)
         print(f"Saved chart: {chart_path}")
 
-    print(f"Saved {len(df)} runs to {out_dir}")
+    print(f"Saved {len(df)} total rows ({len(new_df)} newly run) to {out_dir}")
 
 
 if __name__ == "__main__":

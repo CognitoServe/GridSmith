@@ -18,7 +18,7 @@ delta_time = 5                # Agent decision step in seconds
 yellow_time = 4               # Yellow clearance duration in seconds
 all_red_time = 2              # All-red clearance duration in seconds
 min_green = 15                # Minimum green time in seconds
-max_green = 30                # Maximum green time in seconds (hard enforced)
+max_green = 60                # Maximum green time in seconds (hard enforced)
 time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
 
 [phases]
@@ -65,8 +65,8 @@ cross_arm_vehs_per_hour = 90  # Light cross-road approaches (each N/S arm)
 results_dir = "results/baselines"
 
 [baselines.fixed_time]
-# Sensible 4-phase plan: max 30s green for main E-W straight+left (P1), 15s for P2/P3/P4
-green_durations = [30, 15, 15, 15]
+# Sensible 4-phase plan: max 60s green for main E-W straight+left (P1), 15s for P2/P3/P4
+green_durations = [60, 15, 15, 15]
 
 [baselines.coordinated_fixed_time]
 # Same phases & durations as fixed_time, with peak-direction green-wave offsets
@@ -74,3 +74,25 @@ offset_mode = "peak_direction"  # Eastbound (0,36,72) in morning/offpeak, Westbo
 
 [baselines.max_pressure]
 max_red_wait = 90             # Anti-starvation cap in seconds when a phase has waiting cars
+
+[training.stage_a]
+algorithm = "PPO"
+reward_fn = "diff-waiting-time"
+shared_policy = true          # One shared PPO policy for J1, J2, J3 (local obs & local reward only)
+n_workers = 10                # 10 CPU SUMO workers (no GUI)
+target_rollout_size = 2880    # Same total rollout batch size as 6 workers (6*3*160 = 10*3*96 = 2880)
+batch_size = 96               # Divides 2880 into 30 minibatches cleanly
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200          # 20-minute training episodes mixing morning, evening, and off-peak
+train_seed_start = 1000       # Disjoint from val [501..905] and test [42..404]
+val_seeds = [501, 602, 703, 804, 905]  # Held-out validation seeds for checkpoint selection
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000 # Save PPO checkpoint every 50k timesteps during long run
+short_test_timesteps = 57600  # 20 PPO updates (80 mixed 20-min episodes) for short test run
+long_train_timesteps = 360000 # 125 PPO updates (500 mixed 20-min episodes) for full run
+results_dir = "results/stage_a"

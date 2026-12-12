@@ -158,6 +158,6 @@ project-root/
 ## 13\. Open decisions
 
 * Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
-* Timings: yellow 4s, all-red 2s, min green 15s, max green 30s (rough, tune later)
+* Timings: yellow 4s, all-red 2s, min green 15s, max green 60s (chosen after 30s vs 60s baseline test)
 * Stage A algorithm: PPO
 

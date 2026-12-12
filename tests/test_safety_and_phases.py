@@ -167,13 +167,15 @@ class TestNetworkAndSafety(unittest.TestCase):
 
     def test_base_sumo_rl_ignores_max_green(self) -> None:
         """Prove stock sumo-rl does not force a phase change after max_green."""
+        steps_past_max = int(self.timings["max_green"]) // int(self.timings["delta_time"]) + 3
+        sim_seconds = (steps_past_max + 2) * int(self.timings["delta_time"])
         with tempfile.TemporaryDirectory() as tmp:
             route_file = Path(tmp) / "test.rou.xml"
             write_test_routes(route_file)
             env = SumoEnvironment(
                 net_file=str(self.net_file),
                 route_file=str(route_file),
-                num_seconds=60,
+                num_seconds=sim_seconds,
                 delta_time=self.timings["delta_time"],
                 yellow_time=self.timings["yellow_time"],
                 min_green=self.timings["min_green"],
@@ -183,9 +185,9 @@ class TestNetworkAndSafety(unittest.TestCase):
             )
             try:
                 env.reset(seed=42)
-                for _ in range(9):  # 9 * 5s = 45s (> max_green 30s)
+                for _ in range(steps_past_max):
                     env.step({ts: 0 for ts in env.ts_ids})
-                # Stock sumo-rl leaves J1 in phase 0 even after 45 seconds.
+                # Stock sumo-rl leaves J1 in phase 0 even past max_green.
                 self.assertEqual(env.traffic_signals["J1"].green_phase, 0)
                 self.assertGreater(
                     env.traffic_signals["J1"].time_since_last_phase_change,
@@ -234,7 +236,13 @@ class TestNetworkAndSafety(unittest.TestCase):
                     )
 
     def test_safe_env_enforces_max_green_and_min_green(self) -> None:
-        """Hold action=0 for 120s (force switches) and spam switches for 120s (enforce min_green)."""
+        """Hold action=0 (force switches at max_green) and spam switches (enforce min_green)."""
+        max_green_s = int(self.timings["max_green"])
+        cycle_step = max_green_s + int(self.timings["yellow_time"]) + int(self.timings["all_red_time"])
+        # Run long enough for at least 2 forced max_green transitions (7+ state runs).
+        hold_steps = (2 * cycle_step) // int(self.timings["delta_time"]) + 3
+        hold_seconds = hold_steps * int(self.timings["delta_time"])
+
         with tempfile.TemporaryDirectory() as tmp:
             route_file = Path(tmp) / "test.rou.xml"
             write_test_routes(route_file)
@@ -246,15 +254,15 @@ class TestNetworkAndSafety(unittest.TestCase):
 
             env = SafeSumoEnvironment(
                 route_file=str(route_file),
-                num_seconds=120,
+                num_seconds=hold_seconds,
                 step_callback=record,
                 sumo_warnings=False,
                 sumo_seed=7,
             )
             try:
                 env.reset(seed=7)
-                # Hold phase 0 every step: max_green MUST force phase transitions at 30s.
-                for _ in range(24):
+                # Hold phase 0 every step: max_green MUST force phase transitions.
+                for _ in range(hold_steps):
                     env.step({ts: 0 for ts in env.ts_ids})
                 self._assert_trace_safe(trace)
                 self.assertGreaterEqual(len(extract_runs(trace["J1"])), 7)
