@@ -68,5 +68,9 @@ results_dir = "results/baselines"
 # Sensible 4-phase plan: max 30s green for main E-W straight+left (P1), 15s for P2/P3/P4
 green_durations = [30, 15, 15, 15]
 
+[baselines.coordinated_fixed_time]
+# Same phases & durations as fixed_time, with peak-direction green-wave offsets
+offset_mode = "peak_direction"  # Eastbound (0,36,72) in morning/offpeak, Westbound (72,36,0) in evening
+
 [baselines.max_pressure]
 max_red_wait = 90             # Anti-starvation cap in seconds when a phase has waiting cars

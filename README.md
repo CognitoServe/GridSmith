@@ -104,15 +104,15 @@ python demand/generate_demand.py
 
 Creates 1 hour (`3600 s`) + 5-minute warm-up (`300 s`) files in `demand/` (`morning`, `evening`, `offpeak`) with ~70% straight, 15% left, and 15% right turns.
 
-### Run Fixed-Time and Max-Pressure baselines
+### Run Fixed-Time, Coordinated Fixed-Time, and Max-Pressure baselines
 
 ```powershell
 python baselines/run_baselines.py
 ```
 
-Runs all 30 evaluations (2 controllers x 3 scenarios x 5 seeds), excludes the 5-minute warm-up from metrics, checks safety violations and teleports across the full run, and writes:
-- `results/baselines/runs.csv`
-- `results/baselines/summary.csv`
+Runs all 90 evaluations (3 controllers × 3 scenarios × 5 seeds × `max_green` `30 s` and `60 s`), excludes the 5-minute warm-up from metrics, checks safety violations and teleports across the full run, and writes:
+- `results/baselines/runs_30s.csv`, `runs_60s.csv`, `runs.csv`
+- `results/baselines/summary_30s.csv`, `summary_60s.csv`, `summary.csv`
 - `results/baselines/comparison.png`
 
 ## Current Files
@@ -128,10 +128,11 @@ Runs all 30 evaluations (2 controllers x 3 scenarios x 5 seeds), excludes the 5-
 - `demo.sumocfg` — SUMO config linking the network, demo routes, and 4-phase safe traffic signals
 - `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
 - `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
-- `baselines/fixed_time.py` — Fixed-Time baseline (`30 s` P1, `15 s` P2/P3/P4)
+- `baselines/fixed_time.py` — Uncoordinated Fixed-Time baseline (`30 s` or `60 s` P1, `15 s` P2/P3/P4)
+- `baselines/coordinated_fixed_time.py` — Coordinated Fixed-Time green-wave baseline (`36 s` inter-junction lag)
 - `baselines/max_pressure.py` — Max-Pressure baseline (halting-queue pressure + anti-starvation)
 - `baselines/run_baselines.py` — runs all baseline evaluations and generates CSVs + comparison chart
-- `results/baselines/` — baseline per-run CSV, summary CSV, and `comparison.png`
-- `notes/experiment_log.md` — experiment notes and tuning observations
+- `results/baselines/` — baseline per-run CSVs, summary CSVs, and `comparison.png`
+- `notes/experiment_log.md` — experiment notes, `max wait` definition, and tuning observations
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
 - `tests/test_safety_and_phases.py` — automated conflict, clearance, and max-green tests

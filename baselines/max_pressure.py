@@ -1,5 +1,7 @@
 """Max-Pressure rule-based controller obeying all SafeSumoEnvironment phase rules."""
 
+from typing import Optional
+
 from envs.safe_env import SafeSumoEnvironment, load_config
 
 
@@ -102,10 +104,15 @@ def run_episode(
     tripinfo_file: str,
     config_path=None,
     on_start=None,
+    max_green_override: Optional[int] = None,
+    scenario: Optional[str] = None,
 ) -> dict:
     """Run one Max-Pressure episode and return simulation info."""
     cfg = load_config(config_path)
     max_red_wait = int(cfg["baselines"]["max_pressure"]["max_red_wait"])
+    env_kwargs = {}
+    if max_green_override is not None:
+        env_kwargs["max_green"] = int(max_green_override)
 
     env = SafeSumoEnvironment(
         route_file=route_file,
@@ -117,7 +124,12 @@ def run_episode(
         step_callback=step_callback,
         sumo_warnings=False,
         sumo_seed=seed,
-        additional_sumo_cmd=f"--tripinfo-output {tripinfo_file} --tripinfo-output.write-unfinished",
+        additional_sumo_cmd=(
+            f"--tripinfo-output {tripinfo_file} "
+            "--tripinfo-output.write-unfinished "
+            "--tripinfo-output.write-undeparted"
+        ),
+        **env_kwargs,
     )
     try:
         env.reset(seed=seed)
