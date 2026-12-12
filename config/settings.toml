@@ -1,4 +1,4 @@
-# Project settings for Chandigarh AI Traffic Signals (Phases 2 & 3)
+# Project settings for Chandigarh AI Traffic Signals (Phases 2-5)
 
 [network]
 name = "synthetic_3j"
@@ -19,6 +19,7 @@ yellow_time = 4               # Yellow clearance duration in seconds
 all_red_time = 2              # All-red clearance duration in seconds
 min_green = 15                # Minimum green time in seconds
 max_green = 30                # Maximum green time in seconds (hard enforced)
+time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
 
 [phases]
 names = [
@@ -33,3 +34,39 @@ descriptions = [
   "North-south straight + left turns, both directions",
   "North-south right turns only, both directions",
 ]
+
+[demand]
+output_dir = "demand"
+warmup_seconds = 300          # 5 minutes warm-up (not measured)
+measure_seconds = 3600        # 1 hour measured simulation
+seeds = [42, 101, 202, 303, 404]
+
+[demand.turn_probs]
+straight = 0.70
+left = 0.15
+right = 0.15
+
+[demand.scenarios.morning]
+ew_entry_vehs_per_hour = 1250 # Heavy eastbound on main road
+we_entry_vehs_per_hour = 400  # Lighter westbound on main road
+cross_arm_vehs_per_hour = 180 # Lighter cross-road approaches (each N/S arm)
+
+[demand.scenarios.evening]
+ew_entry_vehs_per_hour = 400  # Lighter eastbound on main road
+we_entry_vehs_per_hour = 1250 # Heavy westbound on main road
+cross_arm_vehs_per_hour = 180 # Lighter cross-road approaches (each N/S arm)
+
+[demand.scenarios.offpeak]
+ew_entry_vehs_per_hour = 300  # Light, balanced eastbound
+we_entry_vehs_per_hour = 300  # Light, balanced westbound
+cross_arm_vehs_per_hour = 90  # Light cross-road approaches (each N/S arm)
+
+[baselines]
+results_dir = "results/baselines"
+
+[baselines.fixed_time]
+# Sensible 4-phase plan: max 30s green for main E-W straight+left (P1), 15s for P2/P3/P4
+green_durations = [30, 15, 15, 15]
+
+[baselines.max_pressure]
+max_red_wait = 90             # Anti-starvation cap in seconds when a phase has waiting cars

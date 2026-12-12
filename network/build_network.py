@@ -144,14 +144,14 @@ def write_tllogic(cfg: dict, path: Path) -> None:
     all_red_s = str(timings["all_red_time"])
     min_green_s = str(timings["min_green"])
     max_green_s = str(timings["max_green"])
-    default_green = str((timings["min_green"] + timings["max_green"]) // 2)
+    green_durations = cfg["baselines"]["fixed_time"]["green_durations"]
     all_red_state = "r" * len(SAFE_GREEN_STATES[0])
 
     root = ET.Element("tlLogics")
     for j_id in cfg["network"]["junction_ids"]:
         tl = ET.SubElement(root, "tlLogic", id=j_id, type="static", programID="0", offset="0")
         for idx, green_state in enumerate(SAFE_GREEN_STATES):
-            dur = default_green if idx in (0, 2) else min_green_s
+            dur = str(green_durations[idx])
             ET.SubElement(
                 tl, "phase", duration=dur, minDur=min_green_s, maxDur=max_green_s, state=green_state
             )

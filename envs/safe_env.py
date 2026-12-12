@@ -232,6 +232,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         kwargs.setdefault("yellow_time", int(timings["yellow_time"]))
         kwargs.setdefault("min_green", int(timings["min_green"]))
         kwargs.setdefault("max_green", int(timings["max_green"]))
+        kwargs.setdefault("time_to_teleport", int(timings.get("time_to_teleport", 300)))
         kwargs.setdefault("observation_class", SafeObservationFunction)
 
         super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)

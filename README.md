@@ -94,17 +94,44 @@ This verifies:
 - Zero conflicting green movements (no right turn green alongside oncoming straight traffic)
 - Base `sumo-rl` ignores `max_green`, while `SafeSumoEnvironment` in `envs/safe_env.py` strictly enforces `yellow` (4 s), `all-red` (2 s), `min_green` (15 s), and `max_green` (30 s)
 
+## Phase 4 & 5: Traffic Demand & Baselines
+
+### Generate the 15 scenario route files (3 scenarios x 5 seeds)
+
+```powershell
+python demand/generate_demand.py
+```
+
+Creates 1 hour (`3600 s`) + 5-minute warm-up (`300 s`) files in `demand/` (`morning`, `evening`, `offpeak`) with ~70% straight, 15% left, and 15% right turns.
+
+### Run Fixed-Time and Max-Pressure baselines
+
+```powershell
+python baselines/run_baselines.py
+```
+
+Runs all 30 evaluations (2 controllers x 3 scenarios x 5 seeds), excludes the 5-minute warm-up from metrics, checks safety violations and teleports across the full run, and writes:
+- `results/baselines/runs.csv`
+- `results/baselines/summary.csv`
+- `results/baselines/comparison.png`
+
 ## Current Files
 
 - `AGENTS.md` — project plan, safety rules, build phases, and design decisions
 - `README.md` — Windows installation and run guide
-- `requirements.txt` — pinned Python dependencies for Phase 1
-- `config/settings.toml` — network geometry and signal timings (`yellow`, `all_red`, `min_green`, `max_green`)
+- `requirements.txt` — pinned Python dependencies
+- `config/settings.toml` — network geometry, signal timings, demand profiles, seeds, and baseline settings
 - `network/build_network.py` — builds `network/synthetic_3j.net.xml` (`--lefthand true`) from config
 - `network/synthetic_3j.*` — SUMO node, edge, connection, signal logic, and compiled `.net.xml` files
-- `demand/demo.rou.xml` — 10-minute light traffic route file for visual checking only (Phase 4 adds real scenarios)
+- `demand/demo.rou.xml` — 10-minute light traffic route file for visual checking only
+- `demand/generate_demand.py` — generates the 15 seeded scenario route files (`morning`, `evening`, `offpeak`)
 - `demo.sumocfg` — SUMO config linking the network, demo routes, and 4-phase safe traffic signals
 - `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
 - `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
+- `baselines/fixed_time.py` — Fixed-Time baseline (`30 s` P1, `15 s` P2/P3/P4)
+- `baselines/max_pressure.py` — Max-Pressure baseline (halting-queue pressure + anti-starvation)
+- `baselines/run_baselines.py` — runs all baseline evaluations and generates CSVs + comparison chart
+- `results/baselines/` — baseline per-run CSV, summary CSV, and `comparison.png`
+- `notes/experiment_log.md` — experiment notes and tuning observations
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
 - `tests/test_safety_and_phases.py` — automated conflict, clearance, and max-green tests
