@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <input>
+        <!-- synthetic_3j.net.xml already embeds the 4 safe phases (from network/synthetic_3j.tll.xml). -->
+        <net-file value="network/synthetic_3j.net.xml"/>
+        <route-files value="demand/demo.rou.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="600"/>
+    </time>
+</configuration>

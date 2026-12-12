@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Visual demo demand only (light traffic for 10 minutes across J1, J2, J3). -->
+<!-- Real morning/evening/off-peak demand scenarios will be built in Phase 4. -->
+<routes>
+    <vType id="demo_car" accel="2.6" decel="4.5" length="4.5" maxSpeed="13.89" color="1,0.85,0.2"/>
+
+    <!-- Main East-West straight routes across all 3 junctions -->
+    <route id="ew_through" edges="W_to_J1 J1_to_J2 J2_to_J3 J3_to_E"/>
+    <route id="we_through" edges="E_to_J3 J3_to_J2 J2_to_J1 J1_to_W"/>
+
+    <!-- Eastbound turns at J1, J2, J3 -->
+    <route id="eb_left_j1"  edges="W_to_J1 J1_to_N1"/>
+    <route id="eb_right_j1" edges="W_to_J1 J1_to_S1"/>
+    <route id="eb_left_j2"  edges="W_to_J1 J1_to_J2 J2_to_N2"/>
+    <route id="eb_right_j2" edges="W_to_J1 J1_to_J2 J2_to_S2"/>
+    <route id="eb_left_j3"  edges="W_to_J1 J1_to_J2 J2_to_J3 J3_to_N3"/>
+    <route id="eb_right_j3" edges="W_to_J1 J1_to_J2 J2_to_J3 J3_to_S3"/>
+
+    <!-- Westbound turns at J1, J2, J3 -->
+    <route id="wb_left_j3"  edges="E_to_J3 J3_to_S3"/>
+    <route id="wb_right_j3" edges="E_to_J3 J3_to_N3"/>
+    <route id="wb_left_j2"  edges="E_to_J3 J3_to_J2 J2_to_S2"/>
+    <route id="wb_right_j2" edges="E_to_J3 J3_to_J2 J2_to_N2"/>
+    <route id="wb_left_j1"  edges="E_to_J3 J3_to_J2 J2_to_J1 J1_to_S1"/>
+    <route id="wb_right_j1" edges="E_to_J3 J3_to_J2 J2_to_J1 J1_to_N1"/>
+
+    <!-- Southbound (N -> J) straight, left, right at J1, J2, J3 -->
+    <route id="sb_straight_j1" edges="N1_to_J1 J1_to_S1"/>
+    <route id="sb_left_j1"     edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E"/>
+    <route id="sb_right_j1"    edges="N1_to_J1 J1_to_W"/>
+    <route id="sb_straight_j2" edges="N2_to_J2 J2_to_S2"/>
+    <route id="sb_left_j2"     edges="N2_to_J2 J2_to_J3 J3_to_E"/>
+    <route id="sb_right_j2"    edges="N2_to_J2 J2_to_J1 J1_to_W"/>
+    <route id="sb_straight_j3" edges="N3_to_J3 J3_to_S3"/>
+    <route id="sb_left_j3"     edges="N3_to_J3 J3_to_E"/>
+    <route id="sb_right_j3"    edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W"/>
+
+    <!-- Northbound (S -> J) straight, left, right at J1, J2, J3 -->
+    <route id="nb_straight_j1" edges="S1_to_J1 J1_to_N1"/>
+    <route id="nb_left_j1"     edges="S1_to_J1 J1_to_W"/>
+    <route id="nb_right_j1"    edges="S1_to_J1 J1_to_J2 J2_to_J3 J3_to_E"/>
+    <route id="nb_straight_j2" edges="S2_to_J2 J2_to_N2"/>
+    <route id="nb_left_j2"     edges="S2_to_J2 J2_to_J1 J1_to_W"/>
+    <route id="nb_right_j2"    edges="S2_to_J2 J2_to_J3 J3_to_E"/>
+    <route id="nb_straight_j3" edges="S3_to_J3 J3_to_N3"/>
+    <route id="nb_left_j3"     edges="S3_to_J3 J3_to_J2 J2_to_J1 J1_to_W"/>
+    <route id="nb_right_j3"    edges="S3_to_J3 J3_to_E"/>
+
+    <!-- Light traffic flows over 10 minutes (0 - 600 s), sorted by begin time for SUMO -->
+    <flow id="f_ew_through"     type="demo_car" route="ew_through"     begin="0"  end="600" vehsPerHour="180" departLane="best"/>
+    <flow id="f_sb_straight_j1" type="demo_car" route="sb_straight_j1" begin="1"  end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_we_through"     type="demo_car" route="we_through"     begin="2"  end="600" vehsPerHour="180" departLane="best"/>
+    <flow id="f_nb_straight_j1" type="demo_car" route="nb_straight_j1" begin="2"  end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_wb_left_j3"     type="demo_car" route="wb_left_j3"     begin="3"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_eb_left_j1"     type="demo_car" route="eb_left_j1"     begin="4"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_wb_right_j3"    type="demo_car" route="wb_right_j3"    begin="5"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_sb_straight_j2" type="demo_car" route="sb_straight_j2" begin="5"  end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_eb_right_j1"    type="demo_car" route="eb_right_j1"    begin="6"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_nb_straight_j2" type="demo_car" route="nb_straight_j2" begin="6"  end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_wb_left_j2"     type="demo_car" route="wb_left_j2"     begin="7"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_eb_left_j2"     type="demo_car" route="eb_left_j2"     begin="8"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_wb_right_j2"    type="demo_car" route="wb_right_j2"    begin="9"  end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_sb_straight_j3" type="demo_car" route="sb_straight_j3" begin="9"  end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_eb_right_j2"    type="demo_car" route="eb_right_j2"    begin="10" end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_nb_straight_j3" type="demo_car" route="nb_straight_j3" begin="10" end="600" vehsPerHour="90"  departLane="best"/>
+    <flow id="f_wb_left_j1"     type="demo_car" route="wb_left_j1"     begin="11" end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_eb_left_j3"     type="demo_car" route="eb_left_j3"     begin="12" end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_wb_right_j1"    type="demo_car" route="wb_right_j1"    begin="13" end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_eb_right_j3"    type="demo_car" route="eb_right_j3"    begin="14" end="600" vehsPerHour="60"  departLane="best"/>
+    <flow id="f_sb_left_j1"     type="demo_car" route="sb_left_j1"     begin="15" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_left_j1"     type="demo_car" route="nb_left_j1"     begin="16" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_sb_left_j2"     type="demo_car" route="sb_left_j2"     begin="18" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_left_j2"     type="demo_car" route="nb_left_j2"     begin="19" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_sb_right_j1"    type="demo_car" route="sb_right_j1"    begin="20" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_right_j1"    type="demo_car" route="nb_right_j1"    begin="21" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_sb_left_j3"     type="demo_car" route="sb_left_j3"     begin="22" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_left_j3"     type="demo_car" route="nb_left_j3"     begin="23" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_sb_right_j2"    type="demo_car" route="sb_right_j2"    begin="24" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_right_j2"    type="demo_car" route="nb_right_j2"    begin="25" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_sb_right_j3"    type="demo_car" route="sb_right_j3"    begin="28" end="600" vehsPerHour="45"  departLane="best"/>
+    <flow id="f_nb_right_j3"    type="demo_car" route="nb_right_j3"    begin="29" end="600" vehsPerHour="45"  departLane="best"/>
+</routes>

@@ -67,11 +67,15 @@ sumo-gui -c .\.venv\Lib\site-packages\sumo_rl\nets\RESCO\cologne3\cologne3.sumoc
 
 ## Phase 2 & 3: Synthetic Left-Hand Road & Safe Phases
 
-### Open the 3-junction map in `sumo-gui`
+### Open the 3-junction visual demo in `sumo-gui`
+
+To watch 10 minutes of light traffic (all 4 directions, straight/left/right turns) under the 4 safe phases:
 
 ```powershell
-sumo-gui -n network/synthetic_3j.net.xml --start
+sumo-gui -c demo.sumocfg --start --delay 150
 ```
+
+You can also run `sumo-gui` and open `demo.sumocfg` via **File -> Open Simulation...**. If you only want to inspect the empty road geometry without vehicles, run `sumo-gui -n network/synthetic_3j.net.xml`.
 
 If you need to rebuild the network from [config/settings.toml](config/settings.toml):
 
@@ -98,6 +102,8 @@ This verifies:
 - `config/settings.toml` — network geometry and signal timings (`yellow`, `all_red`, `min_green`, `max_green`)
 - `network/build_network.py` — builds `network/synthetic_3j.net.xml` (`--lefthand true`) from config
 - `network/synthetic_3j.*` — SUMO node, edge, connection, signal logic, and compiled `.net.xml` files
+- `demand/demo.rou.xml` — 10-minute light traffic route file for visual checking only (Phase 4 adds real scenarios)
+- `demo.sumocfg` — SUMO config linking the network, demo routes, and 4-phase safe traffic signals
 - `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
 - `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
