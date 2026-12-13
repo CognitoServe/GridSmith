@@ -252,7 +252,7 @@ def train(
         f"rollout={actual_rollout}, batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
         f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, sw_w={exp_cfg.get('switch_penalty_weight', 0.0)}, "
         f"guard={exp_cfg.get('guard_max_red_wait', 0)}, obs_maxW={exp_cfg.get('obs_include_max_wait', False)}, "
-        f"total_timesteps={total_timesteps}, ckpt_freq={ckpt_freq}",
+        f"obs_nbr={exp_cfg.get('obs_include_neighbours', False)}, total_timesteps={total_timesteps}, ckpt_freq={ckpt_freq}",
         flush=True,
     )
 
@@ -325,9 +325,9 @@ def train(
 
 
 def main() -> None:
-    """CLI entrypoint for Stage A / Experiment A / Experiment B PPO training."""
+    """CLI entrypoint for shared-policy PPO training across Stage A and Stage B experiments."""
     parser = argparse.ArgumentParser(description="Train shared-policy PPO across signal experiments.")
-    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (stage_a, exp_a..exp_e_large).")
+    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (stage_a, exp_a..exp_e_large, stage_b).")
     parser.add_argument("--mode", choices=["short", "long"], default="long")
     parser.add_argument("--timesteps", type=int, default=None)
     parser.add_argument("--ckpt-freq", type=int, default=None)

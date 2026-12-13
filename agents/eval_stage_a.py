@@ -45,9 +45,10 @@ EXPERIMENT_CONTROLLER_NAMES = {
     "exp_e_small": "exp_e_small",
     "exp_e_medium": "exp_e_medium",
     "exp_e_large": "exp_e_large",
+    "stage_b": "stage_b_ppo",
 }
 EXP_E_VARIANTS = ("exp_e_small", "exp_e_medium", "exp_e_large")
-ACTIVE_COMPARE_EXPS = ("stage_a", "exp_b", "exp_c", "exp_e_small", "exp_e_medium", "exp_e_large")
+ACTIVE_COMPARE_EXPS = ("stage_a", "exp_b", "exp_c", "exp_e_small", "exp_e_medium", "exp_e_large", "stage_b")
 _MODEL_CACHE: dict[str, PPO] = {}
 
 
@@ -183,6 +184,7 @@ def evaluate_ppo_episode(
             guard_max_red_wait=int(exp_cfg.get("guard_max_red_wait", 0)),
             obs_include_max_wait=bool(exp_cfg.get("obs_include_max_wait", False)),
             obs_max_wait_norm_s=float(exp_cfg.get("obs_max_wait_norm_s", 180.0)),
+            obs_include_neighbours=bool(exp_cfg.get("obs_include_neighbours", False)),
             add_system_info=False,
             add_per_agent_info=False,
             step_callback=on_step,
@@ -422,6 +424,7 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
         ("exp_e_small", "Exp E (Switch w=0.2)", "#ff1493"),
         ("exp_e_medium", "Exp E (Switch w=0.5)", "#008080"),
         ("exp_e_large", "Exp E (Switch w=1.5)", "#800080"),
+        ("stage_b_ppo", "Stage B (Neighbour Obs)", "#111827"),
     ]
     present = [item for item in palette if item[0] in set(comp_summary["controller"])]
     metrics = [
@@ -463,8 +466,13 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=min(4, len(present)), fontsize=9)
+    title_prefix = (
+        "Stage B (Neighbour Obs) vs Exp C / Exp E / Stage A / 60s Baselines"
+        if "stage_b_ppo" in set(comp_summary["controller"])
+        else "Exp E (Switching Penalty) & Exp C Base vs Exp B / Stage A / 60s Baselines"
+    )
     fig.suptitle(
-        "Exp E (Switching Penalty) & Exp C Base vs Exp B / Stage A / 60s Baselines (5 Test Seeds; hatched = teleports > 0)",
+        f"{title_prefix} (5 Test Seeds; hatched = teleports > 0)",
         fontsize=12.5,
         y=0.985,
     )
@@ -537,6 +545,7 @@ def build_paired_comparison(
         "exp_e_small",
         "exp_e_medium",
         "exp_e_large",
+        "stage_b_ppo",
     ]
     present_rl = [
         c for c in (rl_order or default_order)
@@ -1102,6 +1111,7 @@ def plot_switches_and_lost_time(comp_summary: pd.DataFrame, out_path: Path) -> N
         ("exp_e_small", "Exp E (Switch w=0.2)", "#ff1493"),
         ("exp_e_medium", "Exp E (Switch w=0.5)", "#008080"),
         ("exp_e_large", "Exp E (Switch w=1.5)", "#800080"),
+        ("stage_b_ppo", "Stage B (Neighbour Obs)", "#111827"),
     ]
     present = [c for c in palette if c[0] in set(comp_summary["controller"])]
     valid_df = comp_summary.dropna(subset=["lost_time_total_s_mean"])
@@ -1140,10 +1150,10 @@ def plot_switches_and_lost_time(comp_summary: pd.DataFrame, out_path: Path) -> N
     plt.close(fig)
 
 
-def compare_all_controllers() -> None:
+def compare_all_controllers(compare_dir: Optional[Path] = None) -> None:
     """Build combined baselines + active RL comparison tables (paired vs Max-Pressure & vs Exp C) and charts."""
     cfg = load_config()
-    out_dir = ROOT / "results" / "phase7"
+    out_dir = compare_dir or (ROOT / "results" / "phase7")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     common_cols = [
@@ -1208,6 +1218,7 @@ def compare_all_controllers() -> None:
         "exp_e_small": 8,
         "exp_e_medium": 9,
         "exp_e_large": 10,
+        "stage_b_ppo": 11,
     }
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
     summary = summary.sort_values(
@@ -1255,10 +1266,15 @@ def main() -> None:
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--ckpts", nargs="+", default=None)
+    parser.add_argument("--compare-dir", type=str, default=None, help="Output folder for compare-all (default: results/phase7).")
     args = parser.parse_args()
 
+    compare_out = Path(args.compare_dir) if args.compare_dir else None
+    if compare_out is not None and not compare_out.is_absolute():
+        compare_out = ROOT / compare_out
+
     if args.mode == "compare-all":
-        compare_all_controllers()
+        compare_all_controllers(compare_dir=compare_out)
         return
 
     if args.mode in ("select-exp-e", "eval-exp-e-winner"):

@@ -32,6 +32,7 @@ def _worker_loop(
     guard_max_red_wait: int,
     obs_include_max_wait: bool,
     obs_max_wait_norm_s: float,
+    obs_include_neighbours: bool,
     test_seeds: set[int],
 ) -> None:
     """Run one SUMO instance per worker process, stepping J1, J2, and J3 together."""
@@ -68,6 +69,7 @@ def _worker_loop(
             guard_max_red_wait=guard_max_red_wait,
             obs_include_max_wait=obs_include_max_wait,
             obs_max_wait_norm_s=obs_max_wait_norm_s,
+            obs_include_neighbours=obs_include_neighbours,
             add_system_info=False,
             add_per_agent_info=False,
             sumo_warnings=False,
@@ -199,6 +201,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.guard_max_red_wait = int(exp_cfg.get("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(exp_cfg.get("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))
+        self.obs_include_neighbours = bool(exp_cfg.get("obs_include_neighbours", False))
         self.train_seed_start = int(exp_cfg["train_seed_start"])
 
         val_seeds = {int(s) for s in exp_cfg.get("val_seeds", [])}
@@ -221,6 +224,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
             single_agent=False,
             obs_include_max_wait=self.obs_include_max_wait,
             obs_max_wait_norm_s=self.obs_max_wait_norm_s,
+            obs_include_neighbours=self.obs_include_neighbours,
             sumo_warnings=False,
         )
         obs_space = probe_env.observation_spaces(self.j_ids[0])
@@ -251,6 +255,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     self.guard_max_red_wait,
                     self.obs_include_max_wait,
                     self.obs_max_wait_norm_s,
+                    self.obs_include_neighbours,
                     self.test_seeds,
                 ),
                 daemon=True,

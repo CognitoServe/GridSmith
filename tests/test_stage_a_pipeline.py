@@ -25,7 +25,7 @@ class TestStageAPipeline(unittest.TestCase):
 
     def test_seed_sets_are_disjoint(self) -> None:
         cfg = load_config()
-        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d", "exp_e_small", "exp_e_medium", "exp_e_large"):
+        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d", "exp_e_small", "exp_e_medium", "exp_e_large", "stage_b"):
             val_seeds, test_seeds = validate_seed_separation(cfg, exp_name=exp)
             train_start = int(cfg["training"][exp]["train_seed_start"])
             self.assertEqual(len(val_seeds), 5)
@@ -271,6 +271,84 @@ class TestStageAPipeline(unittest.TestCase):
         self.assertAlmostEqual(float(runs_df.iloc[0]["lost_time_diff_s"]), -276.0, places=2)
         self.assertEqual(int(sum_df.iloc[0]["base_wins"]), 0)
         self.assertEqual(int(sum_df.iloc[0]["rl_wins"]), 1)
+
+    def test_stage_b_neighbour_obs_position_and_exp_c_reward(self) -> None:
+        cfg = load_config()
+        b_cfg = cfg["training"]["stage_b"]
+        route = str(ROOT / cfg["demand"]["output_dir"] / "morning_seed42.rou.xml")
+        j_ids = list(cfg["network"]["junction_ids"])
+
+        # Stage B = exact Exp C reward/settings + obs_include_neighbours only.
+        self.assertEqual(b_cfg["reward_fn"], "diff_waiting_time_plus_fairness")
+        self.assertEqual(float(b_cfg["switch_penalty_weight"]), 0.0)
+        self.assertEqual(int(b_cfg["guard_max_red_wait"]), 0)
+        self.assertTrue(bool(b_cfg["obs_include_max_wait"]))
+        self.assertTrue(bool(b_cfg["obs_include_neighbours"]))
+
+        env = SafeSumoEnvironment(
+            route_file=route,
+            num_seconds=180,
+            single_agent=False,
+            reward_fn=str(b_cfg["reward_fn"]),
+            fairness_threshold_s=float(b_cfg["fairness_threshold_s"]),
+            fairness_weight=float(b_cfg["fairness_weight"]),
+            switch_penalty_weight=float(b_cfg["switch_penalty_weight"]),
+            guard_max_red_wait=int(b_cfg["guard_max_red_wait"]),
+            obs_include_max_wait=True,
+            obs_max_wait_norm_s=float(b_cfg["obs_max_wait_norm_s"]),
+            obs_include_neighbours=True,
+            sumo_warnings=False,
+            sumo_seed=42,
+        )
+        try:
+            obs = env.reset(seed=42)
+            for j in j_ids:
+                self.assertEqual(obs[j].shape, (52,))
+                self.assertEqual(env.observation_spaces(j).shape, (52,))
+            # Position one-hot [35:38] differentiates shared-policy junctions.
+            self.assertEqual(list(obs["J1"][35:38]), [1.0, 0.0, 0.0])
+            self.assertEqual(list(obs["J2"][35:38]), [0.0, 1.0, 0.0])
+            self.assertEqual(list(obs["J3"][35:38]), [0.0, 0.0, 1.0])
+            # Boundary missing-neighbour slots remain all zeros.
+            self.assertTrue((obs["J1"][38:45] == 0.0).all())
+            self.assertTrue((obs["J3"][45:52] == 0.0).all())
+
+            saw_link_activity = False
+            saw_clearance_reset = False
+            saw_positive_time = False
+            # Run 95s: hold J1=P0, J2=P0 initially, then switch J2 -> P1 at t=20s and observe J1 east slot & J2 timers.
+            for step_idx in range(25):
+                actions = {"J1": 0, "J2": 1 if step_idx >= 3 else 0, "J3": 0}
+                obs, _, done, _ = env.step(actions)
+                for j in j_ids:
+                    self.assertTrue((obs[j] >= 0.0).all() and (obs[j] <= 1.0).all())
+                # J1 west slot (missing) & J3 east slot (missing) stay 0 throughout.
+                self.assertTrue((obs["J1"][38:45] == 0.0).all())
+                self.assertTrue((obs["J3"][45:52] == 0.0).all())
+
+                # Verify J1 east slot (45:52) mirrors J2 phase + time_in_phase, and J2 slots mirror J1 & J3.
+                j2_state = env.traffic_signals["J2"]
+                self.assertEqual(obs["J1"][45 + j2_state.green_phase], 1.0)
+                if j2_state.phase_state != "GREEN":
+                    self.assertEqual(float(obs["J1"][49]), 0.0)
+                    saw_clearance_reset = True
+                else:
+                    if j2_state.green_elapsed > 0:
+                        self.assertAlmostEqual(float(obs["J1"][49]), j2_state.green_elapsed / float(j2_state.max_green), places=5)
+                        saw_positive_time = True
+
+                # Inbound moving flow or outgoing queue on J1<->J2 or J2<->J3 must light up as traffic crosses corridor.
+                if float(obs["J2"][43]) > 0.0 or float(obs["J1"][51]) > 0.0 or float(obs["J2"][50]) > 0.0:
+                    saw_link_activity = True
+                self.assertEqual(env.traffic_signals["J1"].last_reward_parts["switch_penalty"], 0.0)
+                if done["__all__"]:
+                    break
+
+            self.assertTrue(saw_clearance_reset)
+            self.assertTrue(saw_positive_time)
+            self.assertTrue(saw_link_activity)
+        finally:
+            env.close()
 
 
 if __name__ == "__main__":

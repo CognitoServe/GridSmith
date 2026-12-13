@@ -57,10 +57,97 @@ def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple
 
 
 class SafeObservationFunction(ObservationFunction):
-    """Observation with accurate min_green readiness and optional per-lane max stopped wait."""
+    """Observation with accurate min_green readiness, optional max wait, and optional neighbour state."""
+
+    def _neighbour_topology(self) -> tuple[list[str], list[tuple[Optional[str], list[str], list[str]]]]:
+        """Resolve ordered junction IDs and (neighbour_id, incoming_from_nbr, outgoing_to_nbr) slots."""
+        cached = getattr(self, "_cached_topology", None)
+        if cached is not None:
+            return cached
+
+        env = self.ts.env
+        corridor_ids = list(getattr(env, "corridor_junction_ids", env.ts_ids))
+        if self.ts.id not in corridor_ids:
+            corridor_ids = list(env.ts_ids)
+
+        idx = corridor_ids.index(self.ts.id)
+        nbr_candidates: list[Optional[str]] = [
+            corridor_ids[idx - 1] if idx > 0 else None,
+            corridor_ids[idx + 1] if idx + 1 < len(corridor_ids) else None,
+        ]
+
+        my_in_set = set(self.ts.lanes)
+        my_out_set = set(self.ts.out_lanes)
+        slots: list[tuple[Optional[str], list[str], list[str]]] = []
+        for nbr_id in nbr_candidates:
+            if nbr_id is None or nbr_id not in env.traffic_signals:
+                slots.append((None, [], []))
+                continue
+            nbr_ts = env.traffic_signals[nbr_id]
+            nbr_in_set = set(nbr_ts.lanes)
+            nbr_out_set = set(nbr_ts.out_lanes)
+            in_from_nbr = [lane for lane in self.ts.lanes if lane in nbr_out_set]
+            out_to_nbr = [lane for lane in self.ts.out_lanes if lane in nbr_in_set]
+            slots.append((nbr_id, in_from_nbr, out_to_nbr))
+
+        cached = (corridor_ids, slots)
+        self._cached_topology = cached
+        return cached
+
+    def _link_capacity(self, lanes: list[str]) -> float:
+        """Compute vehicle capacity across all lanes of a directional link using SUMO-RL spacing."""
+        sumo = self.ts.sumo
+        cap = 0.0
+        for lane in lanes:
+            length = self.ts.lanes_length.get(lane)
+            if length is None:
+                length = float(sumo.lane.getLength(lane))
+            mean_veh_len = float(sumo.lane.getLastStepLength(lane))
+            cap += float(length) / (self.ts.MIN_GAP + max(1.0, mean_veh_len))
+        return max(1.0, cap)
+
+    def _neighbour_features(self) -> list[float]:
+        """Build [position_one_hot, west_slot(7), east_slot(7)] with 0s for missing neighbours."""
+        env = self.ts.env
+        sumo = self.ts.sumo
+        corridor_ids, slots = self._neighbour_topology()
+        pos_one_hot = [1.0 if j_id == self.ts.id else 0.0 for j_id in corridor_ids]
+        slot_width = self.ts.num_green_phases + 3
+
+        feats: list[float] = list(pos_one_hot)
+        for nbr_id, in_from_nbr, out_to_nbr in slots:
+            if nbr_id is None:
+                feats.extend([0.0] * slot_width)
+                continue
+
+            nbr_ts = env.traffic_signals[nbr_id]
+            nbr_phase = [1.0 if nbr_ts.green_phase == i else 0.0 for i in range(self.ts.num_green_phases)]
+            if getattr(nbr_ts, "phase_state", "GREEN") == "GREEN":
+                nbr_elapsed = float(getattr(nbr_ts, "green_elapsed", 0))
+                nbr_time = min(1.0, nbr_elapsed / max(1.0, float(nbr_ts.max_green)))
+            else:
+                nbr_time = 0.0
+
+            if in_from_nbr:
+                moving = sum(
+                    max(0, int(sumo.lane.getLastStepVehicleNumber(l)) - int(sumo.lane.getLastStepHaltingNumber(l)))
+                    for l in in_from_nbr
+                )
+                in_moving_norm = min(1.0, moving / self._link_capacity(in_from_nbr))
+            else:
+                in_moving_norm = 0.0
+
+            if out_to_nbr:
+                out_halting = sum(int(sumo.lane.getLastStepHaltingNumber(l)) for l in out_to_nbr)
+                out_queue_norm = min(1.0, out_halting / self._link_capacity(out_to_nbr))
+            else:
+                out_queue_norm = 0.0
+
+            feats.extend(nbr_phase + [nbr_time, in_moving_norm, out_queue_norm])
+        return feats
 
     def __call__(self) -> np.ndarray:
-        """Return [phase_one_hot, min_green_ready, lane_densities, lane_queues(, lane_max_waits)]."""
+        """Return local obs plus optional per-lane max wait and Stage B neighbour features."""
         phase_id = [1 if self.ts.green_phase == i else 0 for i in range(self.ts.num_green_phases)]
         phase_state = getattr(self.ts, "phase_state", "GREEN")
         green_elapsed = getattr(self.ts, "green_elapsed", self.ts.time_since_last_phase_change)
@@ -71,12 +158,17 @@ class SafeObservationFunction(ObservationFunction):
         if getattr(self.ts.env, "obs_include_max_wait", False):
             norm_s = float(getattr(self.ts.env, "obs_max_wait_norm_s", 180.0))
             obs = obs + self.ts.get_lanes_max_wait(norm_s)
+        if getattr(self.ts.env, "obs_include_neighbours", False):
+            obs = obs + self._neighbour_features()
         return np.array(obs, dtype=np.float32)
 
     def observation_space(self) -> spaces.Box:
         """Return observation space bounds matching enabled features."""
         mult = 3 if getattr(self.ts.env, "obs_include_max_wait", False) else 2
         size = self.ts.num_green_phases + 1 + mult * len(self.ts.lanes)
+        if getattr(self.ts.env, "obs_include_neighbours", False):
+            n_corridor = len(getattr(self.ts.env, "corridor_junction_ids", self.ts.env.ts_ids))
+            size += n_corridor + 2 * (self.ts.num_green_phases + 3)
         return spaces.Box(
             low=np.zeros(size, dtype=np.float32),
             high=np.ones(size, dtype=np.float32),
@@ -315,6 +407,8 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.guard_max_red_wait = int(kwargs.pop("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(kwargs.pop("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(kwargs.pop("obs_max_wait_norm_s", 180.0))
+        self.obs_include_neighbours = bool(kwargs.pop("obs_include_neighbours", False))
+        self.corridor_junction_ids = list(cfg["network"]["junction_ids"])
         self.step_callback = step_callback
         self.guard_phase_in_lanes: dict[str, list[list[str]]] = {}
         self.guard_red_wait: dict[str, list[int]] = {}
