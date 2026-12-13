@@ -23,6 +23,25 @@ def load_config(config_path: Optional[Union[str, Path]] = None) -> dict:
         return tomllib.load(f)
 
 
+def resolve_exp_run_dir(
+    cfg: dict,
+    exp_name: str,
+    train_seed: Optional[int] = None,
+    results_dir: Optional[Union[str, Path]] = None,
+) -> Path:
+    """Resolve artifact directory for an experiment run (default seed keeps legacy folder)."""
+    if results_dir is not None:
+        out_path = Path(results_dir)
+        return out_path if out_path.is_absolute() else (ROOT / out_path)
+    exp_cfg = cfg["training"][exp_name]
+    default_seed = int(exp_cfg["train_seed_start"])
+    effective_seed = default_seed if train_seed is None else int(train_seed)
+    if effective_seed == default_seed:
+        return ROOT / exp_cfg["results_dir"]
+    rob_root = ROOT / cfg.get("robustness", {}).get("results_dir", "results/robustness")
+    return rob_root / exp_name / f"seed_{effective_seed}"
+
+
 def load_network_foes(net_file: Union[str, Path]) -> dict[str, list[set[int]]]:
     """Read SUMO's per-junction foe matrix from the .net.xml file."""
     tree = ET.parse(net_file)

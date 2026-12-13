@@ -315,7 +315,7 @@ long_train_timesteps = 360000
 results_dir = "results/stage_b"
 
 [training.stage_c1]
-# Stage C1: Stage B + pressure term (-w * |Q_in - Q_out_internal| / 100), NO guard, NO switch penalty.
+# Stage C1: Stage B + queue-balance penalty (-w * |Q_in - Q_out_internal| / 100), not standard PressLight pressure; NO guard, NO switch penalty.
 algorithm = "PPO"
 reward_fn = "diff_waiting_time_plus_fairness_plus_pressure"
 fairness_threshold_s = 90.0
@@ -375,3 +375,8 @@ val_demand_dir = "demand/val"
 checkpoint_freq_steps = 50000
 long_train_timesteps = 360000
 results_dir = "results/stage_c2_shared"
+
+[robustness]
+methods = ["exp_c", "stage_b", "stage_c1", "stage_c2"]
+train_seeds = [1000, 2000, 3000]
+results_dir = "results/robustness"

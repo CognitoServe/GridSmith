@@ -34,7 +34,7 @@ from baselines.run_baselines import (
     summarize_trace_lost_time,
 )
 from demand.generate_demand import generate_scenario_file
-from envs.safe_env import SafeSumoEnvironment, load_config, load_network_foes
+from envs.safe_env import SafeSumoEnvironment, load_config, load_network_foes, resolve_exp_run_dir
 
 EXPERIMENT_CONTROLLER_NAMES = {
     "stage_a": "stage_a_ppo",
@@ -67,12 +67,16 @@ def _best_model_filename(exp_name: str) -> str:
     return "best_stage_a_ppo.zip" if exp_name == "stage_a" else f"best_{exp_name}_ppo.zip"
 
 
-def validate_seed_separation(cfg: dict, exp_name: str = "stage_a") -> tuple[list[int], list[int]]:
+def validate_seed_separation(
+    cfg: dict, exp_name: str = "stage_a", train_seed_override: Optional[int] = None
+) -> tuple[list[int], list[int]]:
     """Ensure training, validation, and test seeds are strictly disjoint."""
     exp_cfg = cfg["training"][exp_name]
     test_seeds = [int(s) for s in cfg["demand"]["seeds"]]
     val_seeds = [int(s) for s in exp_cfg["val_seeds"]]
-    train_seed_start = int(exp_cfg["train_seed_start"])
+    train_seed_start = (
+        int(train_seed_override) if train_seed_override is not None else int(exp_cfg["train_seed_start"])
+    )
 
     overlap = set(test_seeds) & set(val_seeds)
     if overlap:
@@ -429,7 +433,7 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
         ("exp_e_medium", "Exp E (Switch w=0.5)", "#008080"),
         ("exp_e_large", "Exp E (Switch w=1.5)", "#800080"),
         ("stage_b_ppo", "Stage B (Neighbour Obs)", "#111827"),
-        ("stage_c1_pressure", "Stage C1 (Pressure Reward)", "#d62728"),
+        ("stage_c1_pressure", "Stage C1 (Queue-Balance)", "#d62728"),
         ("stage_c2_shared", "Stage C2 (Shared Reward)", "#008b8b"),
     ]
     present = [item for item in palette if item[0] in set(comp_summary["controller"])]
@@ -474,7 +478,7 @@ def plot_multi_controller_comparison(comp_summary: pd.DataFrame, out_path: Path)
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=min(4, len(present)), fontsize=9)
     present_set = set(comp_summary["controller"])
     if "stage_c1_pressure" in present_set or "stage_c2_shared" in present_set:
-        title_prefix = "Stage C (Shared/Pressure Reward) vs Stage B / Exp C / 60s Baselines"
+        title_prefix = "Stage C (Queue-Balance / Shared Reward) vs Stage B / Exp C / 60s Baselines"
     elif "stage_b_ppo" in present_set:
         title_prefix = "Stage B (Neighbour Obs) vs Exp C / Exp E / Stage A / 60s Baselines"
     else:
@@ -723,13 +727,16 @@ def run_validation(
     scenarios: Optional[list[str]] = None,
     seeds: Optional[list[int]] = None,
     ckpt_filter: Optional[list[str]] = None,
+    train_seed: Optional[int] = None,
+    results_dir: Optional[Path] = None,
 ) -> Optional[Path]:
     """Evaluate all checkpoints on held-out validation seeds under strict 0-teleport rule."""
     cfg = load_config()
     exp_cfg = cfg["training"][exp_name]
-    exp_dir = ROOT / exp_cfg["results_dir"]
+    effective_seed = int(train_seed) if train_seed is not None else int(exp_cfg["train_seed_start"])
+    exp_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=effective_seed, results_dir=results_dir)
     val_dir = generate_validation_demand(cfg, exp_name=exp_name)
-    val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name)
+    val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name, train_seed_override=effective_seed)
 
     use_scenarios = scenarios or list(SCENARIOS)
     use_seeds = seeds or val_seeds
@@ -796,6 +803,7 @@ def run_validation(
         selection_meta = {
             "status": "NO_QUALIFYING_CHECKPOINT",
             "exp": exp_name,
+            "train_seed": effective_seed,
             "best_checkpoint": None,
             "best_step": None,
             "selection_criterion": criterion,
@@ -816,6 +824,7 @@ def run_validation(
     selection_meta = {
         "status": "QUALIFIED",
         "exp": exp_name,
+        "train_seed": effective_seed,
         "best_checkpoint": best_ckpt,
         "best_step": int(best_row["step"]),
         "source_path": str(best_path),
@@ -845,13 +854,16 @@ def run_test(
     model_path: Optional[Path] = None,
     scenarios: Optional[list[str]] = None,
     seeds: Optional[list[int]] = None,
+    train_seed: Optional[int] = None,
+    results_dir: Optional[Path] = None,
 ) -> None:
     """Evaluate the chosen experiment model ONCE on held-out test seeds and save metrics + plots."""
     cfg = load_config()
     exp_cfg = cfg["training"][exp_name]
-    exp_dir = ROOT / exp_cfg["results_dir"]
+    effective_seed = int(train_seed) if train_seed is not None else int(exp_cfg["train_seed_start"])
+    exp_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=effective_seed, results_dir=results_dir)
     demand_dir = ROOT / cfg["demand"]["output_dir"]
-    _, test_seeds = validate_seed_separation(cfg, exp_name=exp_name)
+    _, test_seeds = validate_seed_separation(cfg, exp_name=exp_name, train_seed_override=effective_seed)
 
     use_scenarios = scenarios or list(SCENARIOS)
     use_seeds = seeds or test_seeds
@@ -1122,7 +1134,7 @@ def plot_switches_and_lost_time(comp_summary: pd.DataFrame, out_path: Path) -> N
         ("exp_e_medium", "Exp E (Switch w=0.5)", "#008080"),
         ("exp_e_large", "Exp E (Switch w=1.5)", "#800080"),
         ("stage_b_ppo", "Stage B (Neighbour Obs)", "#111827"),
-        ("stage_c1_pressure", "Stage C1 (Pressure Reward)", "#d62728"),
+        ("stage_c1_pressure", "Stage C1 (Queue-Balance)", "#d62728"),
         ("stage_c2_shared", "Stage C2 (Shared Reward)", "#008b8b"),
     ]
     present = [c for c in palette if c[0] in set(comp_summary["controller"])]
@@ -1285,8 +1297,14 @@ def main() -> None:
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--ckpts", nargs="+", default=None)
+    parser.add_argument("--train-seed", type=int, default=None, help="Training seed whose run directory should be validated/tested.")
+    parser.add_argument("--results-dir", type=str, default=None, help="Explicit run directory override for validate/test.")
     parser.add_argument("--compare-dir", type=str, default=None, help="Output folder for compare-all (default: results/phase7).")
     args = parser.parse_args()
+
+    run_dir_out = Path(args.results_dir) if args.results_dir else None
+    if run_dir_out is not None and not run_dir_out.is_absolute():
+        run_dir_out = ROOT / run_dir_out
 
     compare_out = Path(args.compare_dir) if args.compare_dir else None
     if compare_out is not None and not compare_out.is_absolute():
@@ -1320,6 +1338,8 @@ def main() -> None:
             scenarios=args.scenarios,
             seeds=args.seeds,
             ckpt_filter=args.ckpts,
+            train_seed=args.train_seed,
+            results_dir=run_dir_out,
         )
 
     if args.mode in ("test", "all"):
@@ -1332,6 +1352,8 @@ def main() -> None:
             model_path=Path(args.model) if args.model else None,
             scenarios=args.scenarios,
             seeds=args.seeds,
+            train_seed=args.train_seed,
+            results_dir=run_dir_out,
         )
 
 

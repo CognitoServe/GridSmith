@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from envs.rl_vec_env import MultiJunctionSumoVecEnv
-from envs.safe_env import load_config
+from envs.safe_env import load_config, resolve_exp_run_dir
 
 
 class StageALogCallback(BaseCallback):
@@ -238,8 +238,8 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
                 label=f"Pressure mean ({win} waves)",
             )
             ax_p.set_xlabel("Training Timesteps")
-            ax_p.set_ylabel("Pressure Penalty (-|Qin-Qout|/100)")
-            ax_p.set_title("Pressure Penalty Term (C1)")
+            ax_p.set_ylabel("Queue-Balance Penalty (-|Qin-Qout|/100)")
+            ax_p.set_title("Queue-Balance Penalty Term (C1)")
             ax_p.grid(True, linestyle="--", alpha=0.4)
             ax_p.legend(fontsize=8.5)
 
@@ -271,6 +271,8 @@ def train(
     mode: str,
     total_timesteps_override: int | None = None,
     ckpt_freq_override: int | None = None,
+    train_seed_override: int | None = None,
+    results_dir_override: Path | None = None,
 ) -> None:
     """Run short test training or full long training for the given experiment config."""
     cfg = load_config()
@@ -295,14 +297,15 @@ def train(
     else:
         ckpt_freq = 0
 
+    effective_seed = int(train_seed_override) if train_seed_override is not None else int(exp_cfg["train_seed_start"])
     total_updates = max(1, (total_timesteps + actual_rollout - 1) // actual_rollout)
-    out_dir = ROOT / exp_cfg["results_dir"]
+    out_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=effective_seed, results_dir=results_dir_override)
     out_dir.mkdir(parents=True, exist_ok=True)
     prefix = "short_test" if mode == "short" else "long_train"
     ckpt_dir = (out_dir / "checkpoints") if ckpt_freq > 0 else None
 
     print(
-        f"Starting {exp_name} PPO ({mode}): workers={n_workers}, n_steps={n_steps}, "
+        f"Starting {exp_name} PPO ({mode}, train_seed={effective_seed}): workers={n_workers}, n_steps={n_steps}, "
         f"rollout={actual_rollout}, batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
         f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, sw_w={exp_cfg.get('switch_penalty_weight', 0.0)}, "
         f"pr_w={exp_cfg.get('pressure_weight', 0.0)}, nbr_w={exp_cfg.get('neighbour_reward_weight', 0.0)}, "
@@ -311,7 +314,7 @@ def train(
         flush=True,
     )
 
-    vec_env = MultiJunctionSumoVecEnv(n_workers=n_workers, exp_name=exp_name)
+    vec_env = MultiJunctionSumoVecEnv(n_workers=n_workers, exp_name=exp_name, train_seed_override=effective_seed)
     callback = StageALogCallback(
         total_updates=total_updates,
         ckpt_dir=ckpt_dir,
@@ -332,7 +335,7 @@ def train(
             clip_range=float(exp_cfg["clip_range"]),
             ent_coef=float(exp_cfg["ent_coef"]),
             device="cpu",
-            seed=int(exp_cfg["train_seed_start"]),
+            seed=effective_seed,
             verbose=0,
         )
         model.learn(total_timesteps=total_timesteps, callback=callback)
@@ -364,7 +367,7 @@ def train(
     upd_df.to_csv(upd_csv, index=False)
     if ckpt_dir is not None and callback.checkpoint_rows:
         pd.DataFrame(callback.checkpoint_rows).to_csv(out_dir / f"{prefix}_checkpoints.csv", index=False)
-    plot_learning_curve(ep_df, curve_png, f"{exp_name} ({mode})")
+    plot_learning_curve(ep_df, curve_png, f"{exp_name} ({mode}, seed={effective_seed})")
 
     print(f"Training finished in {elapsed:.1f}s ({len(ep_df)} 20-min episodes completed).", flush=True)
     if len(upd_df) >= 2:
@@ -386,12 +389,16 @@ def main() -> None:
     parser.add_argument("--mode", choices=["short", "long"], default="long")
     parser.add_argument("--timesteps", type=int, default=None)
     parser.add_argument("--ckpt-freq", type=int, default=None)
+    parser.add_argument("--train-seed", type=int, default=None, help="Override train_seed_start (PPO + training traffic seed base).")
+    parser.add_argument("--results-dir", type=str, default=None, help="Override output results directory.")
     args = parser.parse_args()
     train(
         exp_name=args.exp,
         mode=args.mode,
         total_timesteps_override=args.timesteps,
         ckpt_freq_override=args.ckpt_freq,
+        train_seed_override=args.train_seed,
+        results_dir_override=Path(args.results_dir) if args.results_dir else None,
     )
 
 

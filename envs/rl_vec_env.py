@@ -207,6 +207,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
         n_workers: int,
         config_path: Optional[str] = None,
         exp_name: str = "stage_a",
+        train_seed_override: Optional[int] = None,
     ) -> None:
         """Spawn worker processes for the given training experiment config section."""
         cfg = load_config(config_path)
@@ -226,7 +227,9 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.obs_include_max_wait = bool(exp_cfg.get("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))
         self.obs_include_neighbours = bool(exp_cfg.get("obs_include_neighbours", False))
-        self.train_seed_start = int(exp_cfg["train_seed_start"])
+        self.train_seed_start = (
+            int(train_seed_override) if train_seed_override is not None else int(exp_cfg["train_seed_start"])
+        )
 
         val_seeds = {int(s) for s in exp_cfg.get("val_seeds", [])}
         raw_test_seeds = {int(s) for s in cfg["demand"]["seeds"]}

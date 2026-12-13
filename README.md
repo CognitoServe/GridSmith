@@ -115,12 +115,29 @@ Runs all 90 evaluations (3 controllers × 3 scenarios × 5 seeds × `max_green` 
 - `results/baselines/summary_30s.csv`, `summary_60s.csv`, `summary.csv`
 - `results/baselines/comparison.png`
 
+## Multi-Seed RL Training, Evaluation & Robustness Check
+
+Each RL method uses `Exp C` (standstill wait observations + fairness penalty above `90 s`, no hard guard, no switching penalty) as its base:
+- `exp_c` — local lane queues & max-wait observations + local waiting-time/fairness reward
+- `stage_b` — `exp_c` + corridor neighbour phases/timers/flows/queues + junction position tag
+- `stage_c1` — `stage_b` + **queue-balance penalty** (`-0.5 * |q_in - q_out_internal| / 100`, an unsigned imbalance penalty rather than standard PressLight signed pressure `q_in - q_out`)
+- `stage_c2` — `stage_b` + neighbour reward sharing (`own + 0.5 * mean(neighbour own rewards)`)
+
+```powershell
+# Train an extra seed (e.g., 2000 or 3000) and run strict 0-teleport validation + test eval
+python agents/train_stage_a.py --exp exp_c --mode long --train-seed 2000
+python agents/eval_stage_a.py --exp exp_c --mode all --workers 10 --train-seed 2000
+
+# Aggregate 3-seed robustness results (mean ± std across training seeds + spread check)
+python agents/robustness_eval.py
+```
+
 ## Watch Any Checkpoint or Baseline in `sumo-gui`
 
 Use [agents/watch_checkpoint.py](agents/watch_checkpoint.py) to watch any baseline (`fixed_time`, `coordinated_fixed_time`, `max_pressure`) or trained PPO model/checkpoint on any scenario and seed, with every car coloured live by its wait time (**Green** `0 s` moving -> **Yellow** `30 s` -> **Orange** `60 s` -> **Crimson Red** `>= 90 s`):
 
 ```powershell
-# Watch the best Stage C1 (pressure reward) or Stage C2 (shared reward) model
+# Watch the best Stage C1 (queue-balance penalty) or Stage C2 (shared reward) model
 python agents/watch_checkpoint.py --controller stage_c1 --scenario morning --seed 42
 python agents/watch_checkpoint.py --controller stage_c2 --scenario evening --seed 42
 
