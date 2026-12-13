@@ -256,3 +256,45 @@ All eligible controllers had `0` safety violations and `0` teleports (`Stage A P
 - **Per-junction behavior (`Exp E` `w=0.2`):** Average green length stayed cleanly above `15 s` and far below `60 s` — `P1` main straight/left averaged `19.96–20.45 s` (morning), `19.33–19.91 s` (evening), and `24.81–25.08 s` (off-peak), while `P2`/`P3`/`P4` stayed around `18.96–19.40 s`. Phase share stayed well-balanced (`P1 36–43%`, `P2 21–23%`, `P3 21–29%`, `P4 12–16%`).
 - **Conclusion (Negative Result):** Switching penalty cleanly reduced phase changes and yellow+all-red lost time while preserving `0` teleports, **but made average waiting time worse than `Exp C` across the board** (morning `0/5` seeds vs `Exp C`, `+4.24 s`; evening `+0.52 s`; off-peak `+0.93 s`). At single-junction Stage A without neighbour coordination, `Exp C`'s `~19 s` peak greens are responsive demand-following switching rather than wasteful flicker.
 - **Decision / Next:** **Keep `Exp C` as the base policy with `switch_penalty_weight = 0.0`**. Proceed to **Stage B (neighbour-aware observations)** on top of `Exp C` with no hard guard and no switching penalty.
+
+## 2026-12-13 — Stage B: Neighbour-Aware Observations (52-dim Obs, Exact Exp C Reward)
+
+- **Change tested (`Stage B` = exact `Exp C` + neighbour observation ONLY):**
+  - Expanded observation from `35` floats (`Exp C`) to `52` floats per junction: `35` local `Exp C` features + `3`-dim junction position one-hot (`J1`/`J2`/`J3`, since the PPO policy is shared) + two `7`-dim main-road neighbour slots (`[West neighbour, East neighbour]`; all zeros when missing: West of `J1`, East of `J3`).
+  - Each neighbour slot contains: neighbour's current phase (`4`-dim one-hot), normalized time in current green phase (`green_elapsed / max_green` while `GREEN`, `0.0` during yellow/all-red clearance), normalized moving vehicles on the link heading toward this junction, and normalized halting queue on this junction's outgoing link toward that neighbour.
+  - **Same reward & rules as `Exp C`:** `diff_waiting_time_plus_fairness` (`90 s` threshold, weight `4.0`), `switch_penalty_weight = 0.0`, no hard guard (`guard_max_red_wait = 0`), yellow `4 s`, all-red `2 s`, min green `15 s`, max green `60 s`.
+- **Training & strict validation (`360,000` steps, 10 workers, `2100.6 s`):**
+  - All `8/8` checkpoints (`50k–360k`) achieved **`0` validation teleports**, **`0` safety violations**, and `0` guard overrides.
+  - Strict `0`-teleport selection picked **`ckpt_300000`** (`300,000` steps): validation avg wait **`45.873 s`** (vs `Exp C`'s `45.626 s`), avg travel `156.939 s`, max wait `187.87 s`, `420.27` sw/h, lost time `2522.27 s/h` (`840.76 s`/junction), `0` teleports.
+
+### Test-Seed Evaluation (`best_stage_b_ppo` `ckpt_300000`, 5 unseen test seeds `[42, 101, 202, 303, 404]`)
+All eligible controllers had `0` safety violations and `0` teleports; `Stage A PPO` stays disqualified with `13` morning + `12` evening teleports. Also note for fair interpretation: **Max-Pressure already used downstream outgoing queue info from the start, whereas `Exp C` used only local incoming lanes.**
+
+| Scenario | Controller | Avg Wait (s) | Max Wait (s) | Switches / hr | Lost Time Total (`per Jct`) | Avg Green (s) | Guard Overrides | Teleports (sum/5) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Morning** | Fixed-Time 60s | `68.62 ± 3.70` | `299.4 ± 26.6` | `336.0` | `2016.0 s` (`672.0 s`) | `25.95` | `0.0` | **`0`** |
+| **Morning** | Coordinated FT 60s | `61.04 ± 3.38` | `305.0 ± 35.6` | `334.0` | `2010.0 s` (`670.0 s`) | `26.12` | `0.0` | **`0`** |
+| **Morning** | Max-Pressure 60s *(uses downstream)* | `51.38 ± 4.08` | `208.8 ± 13.9` | `430.8` | `2584.8 s` (`861.6 s`) | `19.05` | `71.2` | **`0`** |
+| **Morning** | `Exp C` *(local obs only)* | **`50.99 ± 3.02`** | `208.0 ± 16.3` | `429.2` | `2577.2 s` (`859.1 s`) | `19.14` | `0.0` | **`0`** |
+| **Morning** | **`Stage B` *(neighbour obs)* ** | `52.64 ± 3.33` | **`206.0 ± 27.0`** | `427.6` | `2567.6 s` (`855.9 s`) | `19.25` | `0.0` | **`0`** |
+| **Evening** | Fixed-Time 60s | `68.64 ± 2.02` | `319.0 ± 68.4` | `336.0` | `2016.0 s` (`672.0 s`) | `25.95` | `0.0` | **`0`** |
+| **Evening** | Coordinated FT 60s | `61.96 ± 2.00` | `327.0 ± 55.0` | `334.0` | `2010.0 s` (`670.0 s`) | `26.12` | `0.0` | **`0`** |
+| **Evening** | Max-Pressure 60s *(uses downstream)* | `53.82 ± 1.68` | `213.4 ± 12.1` | `431.2` | `2586.2 s` (`862.1 s`) | `19.05` | `68.4` | **`0`** |
+| **Evening** | `Exp C` *(local obs only)* | `51.13 ± 0.97` | **`190.8 ± 11.5`** | `429.6` | `2583.6 s` (`861.2 s`) | `19.10` | `0.0` | **`0`** |
+| **Evening** | **`Stage B` *(neighbour obs)* ** | **`49.12 ± 1.53`** | `194.6 ± 21.3` | `427.6` | `2564.6 s` (`854.9 s`) | `19.24` | `0.0` | **`0`** |
+| **Off-peak** | Fixed-Time 60s | `51.42 ± 1.42` | `175.2 ± 13.0` | `336.0` | `2016.0 s` (`672.0 s`) | `25.95` | `0.0` | **`0`** |
+| **Off-peak** | Coordinated FT 60s | `52.25 ± 1.96` | `200.6 ± 13.4` | `334.0` | `2010.0 s` (`670.0 s`) | `26.12` | `0.0` | **`0`** |
+| **Off-peak** | Max-Pressure 60s *(uses downstream)* | **`34.55 ± 1.07`** | `183.8 ± 10.5` | `425.6` | `2556.6 s` (`852.2 s`) | `19.34` | `26.4` | **`0`** |
+| **Off-peak** | `Exp C` *(local obs only)* | `36.39 ± 1.86` | `170.2 ± 17.3` | `409.2` | `2453.2 s` (`817.7 s`) | `20.41` | `0.0` | **`0`** |
+| **Off-peak** | **`Stage B` *(neighbour obs)* ** | `36.07 ± 1.35` | **`164.8 ± 25.7`** | `404.4` | `2428.4 s` (`809.5 s`) | `20.64` | `0.0` | **`0`** |
+
+- **Paired view (`Stage B` vs `Exp C`, same 5 test seeds):**
+  - Morning: **`1/5` RL wins** (`+1.65 ± 1.08 s` / `+3.23%`; `-2.0 s` max wait, `-1.6` sw/h, `-9.6 s/h` lost time). Only `seed 404` improved (`-0.09 s`).
+  - Evening: **`5/5` RL wins** (**`-2.01 ± 1.85 s` / `-3.90%`**; `+3.8 s` max wait, `-2.0` sw/h, `-19.0 s/h` lost time; seed diffs `-0.59, -3.34, -4.53, -1.31, -0.28 s`).
+  - Off-peak: **`3/5` RL wins** (`-0.32 ± 1.32 s` / `-0.78%`; `-5.4 s` max wait, `-4.8` sw/h, `-24.8 s/h` lost time).
+- **Paired view (`Stage B` vs Max-Pressure 60s, same 5 test seeds):**
+  - Morning: **`1/5` RL wins** (`+1.26 ± 2.80 s` / `+2.66%`; `-2.8 s` max wait, `-3.2` sw/h, `-17.2 s/h` lost time, `0.0` vs `71.2` overrides).
+  - Evening: **`5/5` RL wins** (**`-4.70 ± 1.97 s` / `-8.68%`**; `-18.8 s` max wait, `-3.6` sw/h, `-21.6 s/h` lost time, `0.0` vs `68.4` overrides; beats MP on all 5 seeds!).
+  - Off-peak: **`0/5` RL wins** (`+1.52 ± 1.04 s` / `+4.41%`; **`-19.0 s` max wait**, `-21.2` sw/h, `-128.2 s/h` lost time, `0.0` vs `26.4` overrides).
+- **Per-junction behavior (`Stage B`):** Clean balance across all phases and junctions (`~19.1–19.8 s` green in peaks, `~20.5–22.4 s` off-peak on main/cross straight, `P4` share `12.1–15.9%`), `0` starved lanes, `0` safety violations, `0` teleports.
+- **Takeaway & Next (`Stage C`):** Adding neighbour info while keeping `Exp C`'s local-only reward improved **evening (`5/5` wins vs both Exp C & MP)** and **off-peak (`3/5` wins vs Exp C)** with lower switching & lost time everywhere, while morning lagged `Exp C` slightly (`+1.65 s`) because local-only rewards do not yet penalize downstream spillover/flooding. Ready for **Stage C (shared / pressure-aware reward)** when approved.
