@@ -1,8 +1,11 @@
 """Tests for Phase 6/7 seed separation, phase telemetry, fairness reward, and 90s guard."""
 
+import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -349,6 +352,82 @@ class TestStageAPipeline(unittest.TestCase):
             self.assertTrue(saw_link_activity)
         finally:
             env.close()
+
+    def test_stage_b_east_vs_west_mirror_symmetry(self) -> None:
+        """Identical eastbound vs westbound traffic produces mirrored neighbour slots across J1, J2, J3."""
+        def _write_corridor_route(path: Path, edges: list[str], n_cars: int = 8) -> None:
+            root = ET.Element("routes")
+            ET.SubElement(
+                root, "vType", id="car", accel="2.6", decel="4.5", sigma="0.0", length="4.5", maxSpeed="13.89"
+            )
+            for idx in range(n_cars):
+                veh = ET.SubElement(
+                    root,
+                    "vehicle",
+                    id=f"c_{idx}",
+                    type="car",
+                    depart=f"{idx * 3:.1f}",
+                    departLane="1",
+                    departSpeed="max",
+                )
+                ET.SubElement(veh, "route", edges=" ".join(edges))
+            ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+        def _collect_snapshots(route_file: Path, mirror_junctions: bool) -> list[dict[str, np.ndarray]]:
+            env = SafeSumoEnvironment(
+                route_file=str(route_file),
+                num_seconds=120,
+                single_agent=False,
+                obs_include_max_wait=True,
+                obs_include_neighbours=True,
+                sumo_warnings=False,
+                sumo_seed=42,
+            )
+            snaps: list[dict[str, np.ndarray]] = []
+            try:
+                env.reset(seed=42)
+                for step_idx in range(18):
+                    acts = {"J1": 0, "J2": 2 if step_idx >= 3 else 0, "J3": 0}
+                    if mirror_junctions:
+                        acts = {"J1": acts["J3"], "J2": acts["J2"], "J3": acts["J1"]}
+                    obs, _, done, _ = env.step(acts)
+                    if step_idx in (8, 12, 16):
+                        snaps.append({j: obs[j].copy() for j in ("J1", "J2", "J3")})
+                    if done["__all__"]:
+                        break
+            finally:
+                env.close()
+            return snaps
+
+        with tempfile.TemporaryDirectory() as tmp:
+            east_rou = Path(tmp) / "east.rou.xml"
+            west_rou = Path(tmp) / "west.rou.xml"
+            _write_corridor_route(east_rou, ["W_to_J1", "J1_to_J2", "J2_to_J3", "J3_to_E"])
+            _write_corridor_route(west_rou, ["E_to_J3", "J3_to_J2", "J2_to_J1", "J1_to_W"])
+
+            east_snaps = _collect_snapshots(east_rou, mirror_junctions=False)
+            west_snaps = _collect_snapshots(west_rou, mirror_junctions=True)
+
+        self.assertEqual(len(east_snaps), 3)
+        saw_moving = False
+        saw_out_queue = False
+        for eo, wo in zip(east_snaps, west_snaps):
+            # Missing slots stay identically zero on opposite ends.
+            self.assertTrue(np.allclose(eo["J1"][38:45], 0.0))
+            self.assertTrue(np.allclose(wo["J3"][45:52], 0.0))
+            # J1 east slot (moving/queued toward/from J2) matches J3 west slot under West<->East mirror.
+            self.assertTrue(np.allclose(eo["J1"][45:52], wo["J3"][38:45], atol=1e-5))
+            self.assertTrue(np.allclose(eo["J3"][38:45], wo["J1"][45:52], atol=1e-5))
+            # J2 west slot (inbound moving from J1, outgoing queue to J1) matches J2 east slot in reverse flow.
+            self.assertTrue(np.allclose(eo["J2"][38:45], wo["J2"][45:52], atol=1e-5))
+            self.assertTrue(np.allclose(eo["J2"][45:52], wo["J2"][38:45], atol=1e-5))
+            if float(eo["J2"][43]) > 0.0 and float(wo["J2"][50]) > 0.0:
+                saw_moving = True
+            if float(eo["J1"][51]) > 0.0 and float(wo["J3"][44]) > 0.0:
+                saw_out_queue = True
+
+        self.assertTrue(saw_moving)
+        self.assertTrue(saw_out_queue)
 
 
 if __name__ == "__main__":
