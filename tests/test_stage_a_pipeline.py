@@ -13,6 +13,7 @@ from agents.eval_stage_a import (
     load_phase_state_map,
     select_best_checkpoint,
     summarize_junction_metrics,
+    summarize_trace_lost_time,
     validate_seed_separation,
 )
 from baselines.max_pressure import MaxPressureController
@@ -24,7 +25,7 @@ class TestStageAPipeline(unittest.TestCase):
 
     def test_seed_sets_are_disjoint(self) -> None:
         cfg = load_config()
-        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d"):
+        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d", "exp_e_small", "exp_e_medium", "exp_e_large"):
             val_seeds, test_seeds = validate_seed_separation(cfg, exp_name=exp)
             train_start = int(cfg["training"][exp]["train_seed_start"])
             self.assertEqual(len(val_seeds), 5)
@@ -56,6 +57,10 @@ class TestStageAPipeline(unittest.TestCase):
         self.assertTrue(by_jp[("J1", "P3")]["avg_green_s"] != by_jp[("J1", "P3")]["avg_green_s"])
         self.assertEqual(by_jp[("J1", "P1")]["junction_max_wait_s"], 42.0)
         self.assertEqual(by_jp[("J3", "P1")]["junction_max_wait_s"], 0.0)
+        self.assertEqual(by_jp[("J1", "P1")]["junction_yellow_s"], 4)
+        self.assertEqual(by_jp[("J1", "P1")]["junction_all_red_s"], 2)
+        self.assertEqual(by_jp[("J1", "P1")]["junction_lost_time_s"], 6)
+        self.assertEqual(summarize_trace_lost_time(trace, warmup_s=5), (12, 6, 18))
 
     def test_strict_zero_teleport_checkpoint_selection(self) -> None:
         df_with_zero = pd.DataFrame(
@@ -205,6 +210,67 @@ class TestStageAPipeline(unittest.TestCase):
         self.assertEqual(int(sum_df.iloc[0]["mp_wins"]), 1)
         self.assertEqual(int(sum_df.iloc[0]["rl_teleports_total"]), 1)
         self.assertAlmostEqual(float(sum_df.iloc[0]["overrides_diff_mean"]), 0.5, places=2)
+
+    def test_exp_e_switching_penalty_only_fires_on_real_switch(self) -> None:
+        cfg = load_config()
+        route = str(ROOT / cfg["demand"]["output_dir"] / "morning_seed42.rou.xml")
+        j_ids = list(cfg["network"]["junction_ids"])
+
+        env = SafeSumoEnvironment(
+            route_file=route,
+            num_seconds=120,
+            single_agent=False,
+            reward_fn="diff_waiting_time_plus_fairness_plus_switch",
+            fairness_threshold_s=90.0,
+            fairness_weight=4.0,
+            switch_penalty_weight=0.5,
+            obs_include_max_wait=True,
+            obs_max_wait_norm_s=180.0,
+            sumo_warnings=False,
+            sumo_seed=42,
+        )
+        try:
+            env.reset(seed=42)
+            # Step 1 (sim_step 0->5, green_elapsed < min_green=15): trying phase 1 must NOT switch or trigger switch_penalty.
+            env.step({j: 1 for j in j_ids})
+            parts_blocked = env.traffic_signals["J1"].last_reward_parts
+            self.assertEqual(parts_blocked["switch_penalty"], 0.0)
+
+            # Hold phase 0 until past min_green (step 2 -> sim_step 10, step 3 -> sim_step 15), then keep 0 on step 4 -> 0 penalty.
+            for _ in range(3):
+                env.step({j: 0 for j in j_ids})
+            self.assertEqual(env.traffic_signals["J1"].last_reward_parts["switch_penalty"], 0.0)
+
+            # Now green_elapsed >= 15 and phase is GREEN: switching to phase 1 MUST incur exact -0.5 switch_penalty once,
+            # followed by 0.0 on the immediately following YELLOW step.
+            env.step({j: 1 for j in j_ids})
+            parts_switched = env.traffic_signals["J1"].last_reward_parts
+            self.assertAlmostEqual(parts_switched["switch_penalty"], -0.5, places=6)
+            self.assertAlmostEqual(
+                parts_switched["total_reward"],
+                parts_switched["wait_reward"] + parts_switched["fairness_penalty"] + parts_switched["switch_penalty"],
+                places=6,
+            )
+
+            env.step({j: 2 for j in j_ids})
+            self.assertEqual(env.traffic_signals["J1"].last_reward_parts["switch_penalty"], 0.0)
+        finally:
+            env.close()
+
+    def test_paired_comparison_against_exp_c(self) -> None:
+        df = pd.DataFrame(
+            [
+                {"controller": "exp_c_fairness_obs", "scenario": "offpeak", "seed": 42, "avg_waiting_time_s": 35.0, "avg_travel_time_s": 140.0, "max_waiting_time_s": 170.0, "throughput_per_hour": 1100.0, "num_phase_switches": 406, "lost_time_total_s": 2436, "guard_overrides": 0, "teleports": 0},
+                {"controller": "exp_e_small", "scenario": "offpeak", "seed": 42, "avg_waiting_time_s": 34.0, "avg_travel_time_s": 139.0, "max_waiting_time_s": 165.0, "throughput_per_hour": 1100.0, "num_phase_switches": 360, "lost_time_total_s": 2160, "guard_overrides": 0, "teleports": 0},
+            ]
+        )
+        runs_df, sum_df = build_paired_comparison(df, baseline_ctrl="exp_c_fairness_obs")
+        self.assertEqual(len(runs_df), 1)
+        self.assertEqual(runs_df.iloc[0]["pair_winner"], "rl")
+        self.assertEqual(int(runs_df.iloc[0]["switches_diff"]), -46)
+        self.assertAlmostEqual(float(runs_df.iloc[0]["lost_time_diff_s"]), -276.0, places=2)
+        self.assertEqual(int(sum_df.iloc[0]["base_wins"]), 0)
+        self.assertEqual(int(sum_df.iloc[0]["rl_wins"]), 1)
 
 
 if __name__ == "__main__":

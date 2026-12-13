@@ -200,7 +200,59 @@ See [results/phase7/comparison_all_60s.csv](file:///d:/Traffic_Management/result
 
 ### 4. Paired Seed-by-Seed Comparison vs Max-Pressure 60s ([results/phase7/paired_vs_max_pressure_summary.csv](file:///d:/Traffic_Management/results/phase7/paired_vs_max_pressure_summary.csv))
 - **Exp B vs MP:** Morning **2/5 RL wins** (`-1.06 ± 3.77 s`), Evening **5/5 RL wins** (`-3.59 ± 1.71 s`), Off-peak **0/5 RL wins** (`+5.29 ± 0.79 s`). Relied on `+81 to +83` *more* guard overrides than Max-Pressure. Verdict: **on par overall**, noisy in morning, heavy guard reliance.
-- **Exp C vs MP (`0` guard overrides):** Morning **3/5 RL wins** (`-0.39 ± 3.33 s`), Evening **4/5 RL wins** (`-2.69 ± 2.48 s`, `maxWait -22.6 s`), Off-peak **1/5 RL wins** (`+1.84 ± 1.46 s`, `maxWait -13.6 s`). Solved starvation & teleports **completely via observation + fairness reward alone**.
+- **Exp C vs MP (`0` guard overrides):** Morning **3/5 RL wins** (`-0.39 ± 3.33 s`), Evening **4/5 RL wins** (`-2.69 ± 2.48 s`, `maxWait -22.6 s`), Off-peak **1/5 RL wins** (`+1.84 ± 1.46 s`, `maxWait -13.6 s`). Solved starvation & teleports **completely via observation + fairness reward alone**. *(Correction / precision check: Exp C morning `max_waiting_time_s` `208.0 s` ties Max-Pressure `208.8 s`; Exp C only clearly wins `maxWait` in evening and off-peak.)*
 - **Exp D vs MP (`90s` safety net):** Morning **4/5 RL wins** (`-0.91 ± 2.13 s`, `overrides -5.2` vs MP), Evening **5/5 RL wins** (`-2.95 ± 2.57 s`, `overrides -6.4` vs MP), Off-peak **0/5 RL wins** (`+3.00 ± 1.23 s`, `overrides +18.2` vs MP). Overrides dropped by **57–59%** vs Exp B (`66 / 62 / 44.6` vs `152.4 / 149.8 / 109.8`), though `45–66` episodes overrides are still frequent rather than rare.
 - **Phase Behaviour ([results/phase7/junction_phases_all.csv](file:///d:/Traffic_Management/results/phase7/junction_phases_all.csv)):** `Exp C` balances `P1` (`37.8–42.9%`) and naturally raises peak `P4` share to `14.4–15.4%` (`19.1 s` peaks, `20.4 s` off-peak, keeping single-junction `maxWait` to `100–150 s`) without any hard rule.
 - **Next:** Move to **Reward Step 3 (switching penalty)** or **Stage B (neighbour-aware observations)** now that starvation/teleports are solved cleanly by `Exp C` without hand-coded overrides.
+
+## 2026-12-13 — Exp E: Switching Penalty Sweep (Reward Step 3, 3 Weights, No Hard Guard)
+
+- **Change tested:** Exact **`Exp C` (`exp_c_fairness_obs`)** base policy (`diff_waiting_time_plus_fairness` + normalized per-lane max stopped wait in observation + **no hard guard**, `guard_max_red_wait = 0`) plus **one single change**: a per-switch penalty fired once each time an agent initiates a phase transition (`phase_state == "GREEN"`, `new_phase != green_phase`, `green_elapsed >= min_green`).
+- **Penalty weights swept (`config/settings.toml`):** `exp_e_small` (`0.2`), `exp_e_medium` (`0.5`), `exp_e_large` (`1.5`). Each trained identically to `Exp C` (`360,000` steps, 10 workers, checkpoints every `50k`, training seeds `[11, 22, 33, 44, 55]`).
+- **Infrastructure & lost-time accounting:** Added trace-level clearance lost-time tracking (`yellow_time_total_s`, `all_red_time_total_s`, `lost_time_total_s`, `lost_time_per_junction_s`) across `baselines/run_baselines.py` and `agents/eval_stage_a.py`, backfilled all `60 s` baselines and prior RL checkpoints on the test seeds, and added dual paired comparisons (`vs Max-Pressure 60s` and `vs Exp C`). Dropped `exp_d_fairness_obs_guard` from active reporting per decision.
+
+### Validation Sweep Across Penalty Weights (15 held-out validation runs per checkpoint: 3 scenarios x 5 seeds)
+All `8/8` checkpoints across all three Exp E weights achieved **`0` validation teleports** and **`0` safety violations** with `0` guard overrides (`guard_max_red_wait = 0`).
+
+| Controller | Weight `w` | Best Ckpt | Qualifying Ckpts | Val Avg Wait (s) | Val Max Wait (s) | Switches / hr (J1+J2+J3) | Lost Time / hr Total (per Jct) | Val Teleports |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp_c` (base) | `0.0` | `ckpt_300000` | `8 / 8` | `45.63` | `184.4` | `422.8` | `2536.8 s` (`845.6 s`) | **`0`** |
+| **`exp_e_small`** | **`0.2`** | **`ckpt_300000`** | `8 / 8` | **`46.53`** | **`181.5`** | `416.8` | `2503.8 s` (`834.6 s`) | **`0`** |
+| `exp_e_medium` | `0.5` | `ckpt_250000` | `8 / 8` | `47.33` | `189.9` | `393.8` | `2365.1 s` (`788.4 s`) | **`0`** |
+| `exp_e_large` | `1.5` | `ckpt_100000` | `8 / 8` | `49.47` | `208.2` | `382.2` | `2293.5 s` (`764.5 s`) | **`0`** |
+
+- **Fixed global selection rule:** Lowest validation average wait with `0` validation teleports across all `(weight, checkpoint)` pairs selected **`exp_e_small` (`w = 0.2`, `ckpt_300000`, val avg wait `46.525 s`)**.
+- **Weight trade-off across scenarios (validation):** Increasing `w` from `0.0 -> 0.2 -> 0.5 -> 1.5` monotonically cut phase switches (`422.8 -> 416.8 -> 393.8 -> 382.2 / hr`) and clearance lost time (`2536.8 -> 2503.8 -> 2365.1 -> 2293.5 s / hr`, reaching down to `349–353` switches/hr in later `exp_e_large` checkpoints), while validation average wait climbed (`45.63 -> 46.53 -> 47.33 -> 49.47 s`), especially off-peak (`36.23 -> 37.27 -> 39.95 -> 41.93 s`).
+
+### Test-Seed Evaluation (`exp_e_small` `ckpt_300000`, 3 scenarios x 5 unseen test seeds `[42, 101, 202, 303, 404]`)
+All eligible controllers had `0` safety violations and `0` teleports (`Stage A PPO` remains disqualified with `13` morning + `12` evening teleports):
+
+| Scenario | Controller | Avg Wait (s) | Max Wait (s) | Switches / hr | Lost Time (s/hr) | Avg Green (s) | Guard Overrides | Teleports (sum/5) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Morning** | Fixed-Time 60s | `68.62 ± 3.70` | `299.4 ± 26.6` | `336.0` | `2016.0` | `25.95` | `0.0` | **`0`** |
+| **Morning** | Coordinated FT 60s | `61.04 ± 3.38` | `305.0 ± 35.6` | `334.0` | `2010.0` | `26.12` | `0.0` | **`0`** |
+| **Morning** | Max-Pressure 60s | `51.38 ± 4.08` | `208.8 ± 13.9` | `430.8` | `2584.8` | `19.05` | `71.2` | **`0`** |
+| **Morning** | `Exp C` (base `w=0.0`) | **`50.99 ± 3.02`** | `208.0 ± 16.3` | `429.2` | `2577.2` | `19.14` | `0.0` | **`0`** |
+| **Morning** | **`Exp E` (`w=0.2`)** | `55.23 ± 3.75` | **`199.4 ± 15.0`** | `424.0` | `2546.0` | `19.45` | `0.0` | **`0`** |
+| **Evening** | Fixed-Time 60s | `68.64 ± 2.02` | `319.0 ± 68.4` | `336.0` | `2016.0` | `25.95` | `0.0` | **`0`** |
+| **Evening** | Coordinated FT 60s | `61.96 ± 2.00` | `327.0 ± 55.0` | `334.0` | `2010.0` | `26.12` | `0.0` | **`0`** |
+| **Evening** | Max-Pressure 60s | `53.82 ± 1.68` | `213.4 ± 12.1` | `431.2` | `2586.2` | `19.05` | `68.4` | **`0`** |
+| **Evening** | `Exp C` (base `w=0.0`) | **`51.13 ± 0.97`** | **`190.8 ± 11.5`** | `429.6` | `2583.6` | `19.10` | `0.0` | **`0`** |
+| **Evening** | **`Exp E` (`w=0.2`)** | `51.65 ± 1.28` | `191.2 ± 13.1` | `427.0` | `2565.0` | `19.27` | `0.0` | **`0`** |
+| **Off-peak** | Fixed-Time 60s | `51.42 ± 1.42` | `175.2 ± 13.0` | `336.0` | `2016.0` | `25.95` | `0.0` | **`0`** |
+| **Off-peak** | Coordinated FT 60s | `52.25 ± 1.96` | `200.6 ± 13.4` | `334.0` | `2010.0` | `26.12` | `0.0` | **`0`** |
+| **Off-peak** | Max-Pressure 60s | **`34.55 ± 1.07`** | `183.8 ± 10.5` | `425.6` | `2556.6` | `19.34` | `26.4` | **`0`** |
+| **Off-peak** | `Exp C` (base `w=0.0`) | `36.39 ± 1.86` | `170.2 ± 17.3` | `409.2` | `2453.2` | `20.41` | `0.0` | **`0`** |
+| **Off-peak** | **`Exp E` (`w=0.2`)** | `37.32 ± 0.92` | **`156.6 ± 14.1`** | `396.0` | `2375.0` | `21.24` | `0.0` | **`0`** |
+
+- **Paired view (`Exp E` vs Max-Pressure 60s, same 5 test seeds):**
+  - Morning: `Exp E` wins `1/5` seeds (`+3.84 ± 2.82 s` / `+7.67%` wait diff), trims switches `-6.8/h` and lost time `-38.8 s/h`, reduces max wait `-9.4 s`.
+  - Evening: `Exp E` wins `4/5` seeds (`-2.17 ± 2.15 s` / `-3.96%` wait diff), trims switches `-4.2/h` and lost time `-21.2 s/h`, cuts max wait `-22.2 s`.
+  - Off-peak: `Exp E` wins `0/5` seeds (`+2.77 ± 0.91 s` / `+8.06%` wait diff), cuts switches `-29.6/h` and lost time `-181.6 s/h`, cuts max wait `-27.2 s`.
+- **Paired view (`Exp E` vs `Exp C` base, same 5 test seeds):**
+  - Morning: `0/5` wins (`+4.24 ± 2.42 s` / `+8.35%` wait diff, `-5.2` sw/h, `-31.2 s` lost time, `-8.6 s` max wait).
+  - Evening: `2/5` wins (`+0.52 ± 1.15 s` / `+1.02%` wait diff, `-2.6` sw/h, `-18.6 s` lost time, `+0.4 s` max wait).
+  - Off-peak: `1/5` wins (`+0.93 ± 0.95 s` / `+2.67%` wait diff, `-13.2` sw/h, `-78.2 s` lost time, `-13.6 s` max wait).
+- **Per-junction behavior (`Exp E` `w=0.2`):** Average green length stayed cleanly above `15 s` and far below `60 s` — `P1` main straight/left averaged `19.96–20.45 s` (morning), `19.33–19.91 s` (evening), and `24.81–25.08 s` (off-peak), while `P2`/`P3`/`P4` stayed around `18.96–19.40 s`. Phase share stayed well-balanced (`P1 36–43%`, `P2 21–23%`, `P3 21–29%`, `P4 12–16%`).
+- **Conclusion:** Switching penalty cleanly reduced phase changes and yellow+all-red lost time while preserving `0` teleports and improving morning/off-peak worst-case `max_waiting_time_s`, **but did not improve average waiting time over `Exp C`** even at `w = 0.2` (`Exp C` remains faster on average wait across all scenarios, especially morning `+4.24 s`). At single-junction Stage A without neighbour coordination, responsiveness (~19–20s switches in peaks) outweighs saving `19–78 s/hr` of clearance lost time.
+- **Next:** Keep **`Exp C` (`w = 0.0`, no switching penalty or optional tiny weight `< 0.2`)** in reserve and proceed to **Stage B (neighbour-aware observations)** where J1/J2/J3 can coordinate upstream/downstream queues rather than trading off local switching responsiveness.

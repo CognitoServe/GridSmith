@@ -1,0 +1,20 @@
+{
+  "status": "QUALIFIED",
+  "exp": "exp_e_large",
+  "best_checkpoint": "ckpt_100000",
+  "best_step": 100000,
+  "source_path": "D:\\Traffic_Management\\results\\exp_e_large\\checkpoints\\ckpt_100000.zip",
+  "best_model_path": "D:\\Traffic_Management\\results\\exp_e_large\\best_exp_e_large_ppo.zip",
+  "selection_criterion": "lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports and 0 safety violations",
+  "val_seeds": [
+    501,
+    602,
+    703,
+    804,
+    905
+  ],
+  "val_avg_waiting_time_s": 49.473,
+  "val_avg_travel_time_s": 160.406,
+  "val_max_waiting_time_s": 208.2,
+  "val_teleports_sum": 0
+}

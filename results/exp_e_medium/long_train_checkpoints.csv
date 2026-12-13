@@ -1,0 +1,9 @@
+target_step,saved_step,elapsed_s,path
+50000,50010,437.34,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_050000.zip
+100000,100020,846.59,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_100000.zip
+150000,150000,1237.98,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_150000.zip
+200000,200010,1625.73,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_200000.zip
+250000,250020,1956.31,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_250000.zip
+300000,300000,2270.43,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_300000.zip
+350000,350010,2589.38,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_350000.zip
+360000,360000,2679.23,D:\Traffic_Management\results\exp_e_medium\checkpoints\ckpt_360000.zip

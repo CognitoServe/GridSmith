@@ -61,6 +61,43 @@ def _extract_runs(states: list[str]) -> list[tuple[str, str, int, int]]:
     return runs
 
 
+def summarize_trace_lost_time(
+    trace: dict[str, list[str]], warmup_s: int
+) -> tuple[int, int, int]:
+    """Return measured-window (yellow_s, all_red_s, total_lost_s) summed across junctions."""
+    yellow_s = 0
+    all_red_s = 0
+    for states in trace.values():
+        for state in states[warmup_s:]:
+            kind = classify_state(state)
+            if kind == "YELLOW":
+                yellow_s += 1
+            elif kind == "ALL_RED":
+                all_red_s += 1
+    return yellow_s, all_red_s, yellow_s + all_red_s
+
+
+def aggregate_junction_summary(j_df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate per-seed junction telemetry across seeds per controller/scenario/junction/phase."""
+    return (
+        j_df.groupby(["controller", "scenario", "junction_id", "phase"], as_index=False)
+        .agg(
+            picks_mean=("picks", "mean"),
+            picks_std=("picks", "std"),
+            pick_pct_mean=("pick_pct", "mean"),
+            avg_green_s_mean=("avg_green_s", "mean"),
+            avg_green_s_std=("avg_green_s", "std"),
+            green_time_pct_mean=("green_time_pct", "mean"),
+            junction_overall_avg_green_s_mean=("junction_overall_avg_green_s", "mean"),
+            junction_yellow_s_mean=("junction_yellow_s", "mean"),
+            junction_all_red_s_mean=("junction_all_red_s", "mean"),
+            junction_lost_time_s_mean=("junction_lost_time_s", "mean"),
+            junction_max_wait_s_mean=("junction_max_wait_s", "mean"),
+            junction_max_wait_s_worst=("junction_max_wait_s", "max"),
+        )
+    )
+
+
 def summarize_junction_metrics(
     trace: dict[str, list[str]],
     veh_j_wait: dict[str, dict[str, int]],
@@ -71,7 +108,7 @@ def summarize_junction_metrics(
     seed: int,
     controller_name: str = "stage_a_ppo",
 ) -> list[dict]:
-    """Compute per-junction P1-P4 pick counts, avg green durations, and max wait."""
+    """Compute per-junction P1-P4 pick counts, avg green durations, lost time, and max wait."""
     rows: list[dict] = []
     for j_id in j_ids:
         states = trace[j_id]
@@ -80,6 +117,8 @@ def summarize_junction_metrics(
         durs: dict[str, list[int]] = {p: [] for p in PHASE_SHORT}
         green_secs = {p: 0 for p in PHASE_SHORT}
         all_completed_durs: list[int] = []
+        j_yellow_s = sum(1 for st in states[warmup_s:] if classify_state(st) == "YELLOW")
+        j_all_red_s = sum(1 for st in states[warmup_s:] if classify_state(st) == "ALL_RED")
 
         for idx, (kind, state, start_step, dur) in enumerate(runs):
             if kind != "GREEN":
@@ -122,6 +161,9 @@ def summarize_junction_metrics(
                     else 0.0,
                     "junction_overall_avg_green_s": round(overall_avg_green, 2),
                     "junction_total_switches": total_picks,
+                    "junction_yellow_s": j_yellow_s,
+                    "junction_all_red_s": j_all_red_s,
+                    "junction_lost_time_s": j_yellow_s + j_all_red_s,
                     "junction_max_wait_s": round(j_max_wait, 2),
                 }
             )
@@ -321,6 +363,7 @@ def evaluate_run(
     avg_pending = sum(pending_samples) / len(pending_samples) if pending_samples else 0.0
     max_pending = max(pending_samples) if pending_samples else 0
     guard_overrides = int((ep_info or {}).get("guard_overrides", 0))
+    yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(trace, warmup_s)
 
     junction_rows: list[dict] = []
     avg_green_all = float("nan")
@@ -358,6 +401,10 @@ def evaluate_run(
         "avg_depart_delay_s": round(avg_depart_delay, 2),
         "throughput_per_hour": round(throughput, 1),
         "num_phase_switches": phase_switches,
+        "yellow_time_total_s": yellow_s,
+        "all_red_time_total_s": all_red_s,
+        "lost_time_total_s": lost_time_total_s,
+        "lost_time_per_junction_s": round(lost_time_total_s / len(j_ids), 2),
         "avg_green_length_s": avg_green_all,
         "guard_overrides": guard_overrides,
         "safety_violations": safety_violations,
@@ -468,6 +515,10 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
         "avg_depart_delay_s",
         "throughput_per_hour",
         "num_phase_switches",
+        "yellow_time_total_s",
+        "all_red_time_total_s",
+        "lost_time_total_s",
+        "lost_time_per_junction_s",
         "avg_green_length_s",
         "guard_overrides",
         "safety_violations",
@@ -584,20 +635,7 @@ def main() -> None:
         ).reset_index(drop=True)
         j_df.to_csv(j_path, index=False)
 
-        j_sum = (
-            j_df.groupby(["controller", "scenario", "junction_id", "phase"], as_index=False)
-            .agg(
-                picks_mean=("picks", "mean"),
-                picks_std=("picks", "std"),
-                pick_pct_mean=("pick_pct", "mean"),
-                avg_green_s_mean=("avg_green_s", "mean"),
-                avg_green_s_std=("avg_green_s", "std"),
-                green_time_pct_mean=("green_time_pct", "mean"),
-                junction_overall_avg_green_s_mean=("junction_overall_avg_green_s", "mean"),
-                junction_max_wait_s_mean=("junction_max_wait_s", "mean"),
-                junction_max_wait_s_worst=("junction_max_wait_s", "max"),
-            )
-        )
+        j_sum = aggregate_junction_summary(j_df)
         j_sum.to_csv(out_dir / "junction_summary_60s.csv", index=False)
 
     print(f"Saved {len(df)} total rows ({len(new_df)} newly run) to {out_dir}")

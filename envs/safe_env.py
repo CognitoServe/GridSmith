@@ -100,18 +100,26 @@ class SafeTrafficSignal(TrafficSignal):
         sumo,
         fairness_threshold_s: float = 90.0,
         fairness_weight: float = 0.0,
+        switch_penalty_weight: float = 0.0,
     ) -> None:
         """Initialize signal with hard safety transition state and reward tracking."""
         self.all_red_time = all_red_time
         self.fairness_threshold_s = float(fairness_threshold_s)
         self.fairness_weight = float(fairness_weight)
-        self.last_reward_parts = {"wait_reward": 0.0, "fairness_penalty": 0.0, "total_reward": 0.0}
+        self.switch_penalty_weight = float(switch_penalty_weight)
+        self._switched_last_step = False
+        self.last_reward_parts = {
+            "wait_reward": 0.0,
+            "fairness_penalty": 0.0,
+            "switch_penalty": 0.0,
+            "total_reward": 0.0,
+        }
         self.phase_state = "GREEN"
         self.green_elapsed = 0
         self.clearance_elapsed = 0
         self.target_green_phase = 0
         self.all_red_state = ""
-        if reward_fn == "diff_waiting_time_plus_fairness":
+        if reward_fn in ("diff_waiting_time_plus_fairness", "diff_waiting_time_plus_fairness_plus_switch"):
             resolved_reward = self._diff_waiting_time_plus_fairness_reward
         elif reward_fn == "diff-waiting-time":
             resolved_reward = self._diff_waiting_time_reward
@@ -146,14 +154,27 @@ class SafeTrafficSignal(TrafficSignal):
             out.append(min(1.0, max_w / denom))
         return out
 
+    def _consume_switch_penalty(self) -> float:
+        """Return Step 3 switching penalty if the agent initiated a switch this step, then reset."""
+        penalty = -self.switch_penalty_weight if self._switched_last_step else 0.0
+        self._switched_last_step = False
+        return penalty
+
     def _diff_waiting_time_reward(self, _ts=None):
-        """Step 1 waiting-time reduction reward while recording separate reward parts."""
+        """Step 1 waiting-time reduction reward (+ optional Step 3 switch penalty)."""
         wait_r = float(super()._diff_waiting_time_reward())
-        self.last_reward_parts = {"wait_reward": wait_r, "fairness_penalty": 0.0, "total_reward": wait_r}
-        return wait_r
+        switch_p = self._consume_switch_penalty()
+        total_r = wait_r + switch_p
+        self.last_reward_parts = {
+            "wait_reward": wait_r,
+            "fairness_penalty": 0.0,
+            "switch_penalty": switch_p,
+            "total_reward": total_r,
+        }
+        return total_r
 
     def _diff_waiting_time_plus_fairness_reward(self, _ts=None) -> float:
-        """Reward Step 2: diff-waiting-time minus growing penalty for waits > threshold."""
+        """Reward Steps 2-3: diff-waiting-time minus >90s fairness penalty and optional switch penalty."""
         wait_r = float(super()._diff_waiting_time_reward())
         excess_100s = 0.0
         for lane in self.lanes:
@@ -164,10 +185,12 @@ class SafeTrafficSignal(TrafficSignal):
                 if veh_wait > self.fairness_threshold_s:
                     excess_100s += (veh_wait - self.fairness_threshold_s) / 100.0
         fairness_p = -self.fairness_weight * excess_100s
-        total_r = wait_r + fairness_p
+        switch_p = self._consume_switch_penalty()
+        total_r = wait_r + fairness_p + switch_p
         self.last_reward_parts = {
             "wait_reward": wait_r,
             "fairness_penalty": fairness_p,
+            "switch_penalty": switch_p,
             "total_reward": total_r,
         }
         return total_r
@@ -258,6 +281,7 @@ class SafeTrafficSignal(TrafficSignal):
     def set_next_phase(self, new_phase: int) -> None:
         """Accept a phase change only while GREEN and after min_green has elapsed."""
         self.next_action_time = self.env.sim_step + self.delta_time
+        self._switched_last_step = False
         if self.phase_state != "GREEN":
             return
 
@@ -265,6 +289,7 @@ class SafeTrafficSignal(TrafficSignal):
         if new_phase == self.green_phase or self.green_elapsed < self.min_green:
             return
 
+        self._switched_last_step = True
         self._start_transition(new_phase)
 
 
@@ -286,6 +311,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.all_red_time = int(kwargs.pop("all_red_time", timings["all_red_time"]))
         self.fairness_threshold_s = float(kwargs.pop("fairness_threshold_s", 90.0))
         self.fairness_weight = float(kwargs.pop("fairness_weight", 0.0))
+        self.switch_penalty_weight = float(kwargs.pop("switch_penalty_weight", 0.0))
         self.guard_max_red_wait = int(kwargs.pop("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(kwargs.pop("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(kwargs.pop("obs_max_wait_norm_s", 180.0))
@@ -303,7 +329,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         kwargs.setdefault("observation_class", SafeObservationFunction)
 
         raw_reward_fn = kwargs.get("reward_fn", "diff-waiting-time")
-        if raw_reward_fn == "diff_waiting_time_plus_fairness":
+        if raw_reward_fn in ("diff_waiting_time_plus_fairness", "diff_waiting_time_plus_fairness_plus_switch"):
             kwargs["reward_fn"] = "diff-waiting-time"
 
         super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
@@ -328,7 +354,9 @@ class SafeSumoEnvironment(SumoEnvironment):
                 ts: SafeTrafficSignal(
                     self, ts, self.delta_time, self.yellow_time, self.all_red_time,
                     self.min_green, self.max_green, self.begin_time, self.reward_fn[ts], self.sumo,
-                    fairness_threshold_s=self.fairness_threshold_s, fairness_weight=self.fairness_weight,
+                    fairness_threshold_s=self.fairness_threshold_s,
+                    fairness_weight=self.fairness_weight,
+                    switch_penalty_weight=self.switch_penalty_weight,
                 )
                 for ts in self.ts_ids
             }
@@ -337,7 +365,9 @@ class SafeSumoEnvironment(SumoEnvironment):
                 ts: SafeTrafficSignal(
                     self, ts, self.delta_time, self.yellow_time, self.all_red_time,
                     self.min_green, self.max_green, self.begin_time, self.reward_fn, self.sumo,
-                    fairness_threshold_s=self.fairness_threshold_s, fairness_weight=self.fairness_weight,
+                    fairness_threshold_s=self.fairness_threshold_s,
+                    fairness_weight=self.fairness_weight,
+                    switch_penalty_weight=self.switch_penalty_weight,
                 )
                 for ts in self.ts_ids
             }

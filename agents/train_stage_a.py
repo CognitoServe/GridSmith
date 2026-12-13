@@ -57,6 +57,7 @@ class StageALogCallback(BaseCallback):
                         "mean_ep_reward": ep_info["mean_ep_reward"],
                         "mean_ep_wait_reward": ep_info["mean_ep_wait_reward"],
                         "mean_ep_fairness_penalty": ep_info["mean_ep_fairness_penalty"],
+                        "mean_ep_switch_penalty": ep_info.get("mean_ep_switch_penalty", 0.0),
                         "mean_ep_queue": ep_info["mean_ep_queue"],
                         "ep_guard_overrides": ep_info["ep_guard_overrides"],
                     }
@@ -87,6 +88,7 @@ class StageALogCallback(BaseCallback):
         mean_rew = sum(r["mean_ep_reward"] for r in recent) / len(recent) if recent else float("nan")
         mean_wait_r = sum(r["mean_ep_wait_reward"] for r in recent) / len(recent) if recent else float("nan")
         mean_fair_p = sum(r["mean_ep_fairness_penalty"] for r in recent) / len(recent) if recent else float("nan")
+        mean_sw_p = sum(r["mean_ep_switch_penalty"] for r in recent) / len(recent) if recent else float("nan")
         mean_q = sum(r["mean_ep_queue"] for r in recent) / len(recent) if recent else float("nan")
         mean_ov = sum(r["ep_guard_overrides"] for r in recent) / len(recent) if recent else float("nan")
         self.update_rows.append(
@@ -98,6 +100,7 @@ class StageALogCallback(BaseCallback):
                 "rolling_mean_ep_reward": mean_rew,
                 "rolling_mean_ep_wait_reward": mean_wait_r,
                 "rolling_mean_ep_fairness_penalty": mean_fair_p,
+                "rolling_mean_ep_switch_penalty": mean_sw_p,
                 "rolling_mean_ep_queue": mean_q,
                 "rolling_mean_guard_overrides": mean_ov,
             }
@@ -105,7 +108,7 @@ class StageALogCallback(BaseCallback):
         print(
             f"Update {self.update_idx:>3d}/{self.total_updates} | "
             f"steps={self.num_timesteps:>6d} | eps={len(self.episode_rows):>3d} | "
-            f"rew={mean_rew:7.2f} (wait={mean_wait_r:6.2f}, fair={mean_fair_p:6.2f}) | "
+            f"rew={mean_rew:7.2f} (wait={mean_wait_r:6.2f}, fair={mean_fair_p:6.2f}, sw={mean_sw_p:6.2f}) | "
             f"q={mean_q:5.1f} | ov={mean_ov:4.1f} | elapsed={elapsed:6.1f}s",
             flush=True,
         )
@@ -114,17 +117,21 @@ class StageALogCallback(BaseCallback):
 def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) -> None:
     """Plot episode reward components and queue length over training timesteps."""
     has_fairness = ep_df is not None and not ep_df.empty and (ep_df["mean_ep_fairness_penalty"].abs().max() > 1e-6)
-    fig, axes = plt.subplots(1, 3 if has_fairness else 2, figsize=(15.5 if has_fairness else 12, 4.6))
+    has_switch = (
+        ep_df is not None
+        and not ep_df.empty
+        and "mean_ep_switch_penalty" in ep_df.columns
+        and (ep_df["mean_ep_switch_penalty"].abs().max() > 1e-6)
+    )
+    n_panels = 2 + (1 if has_fairness else 0) + (1 if has_switch else 0)
+    fig, axes = plt.subplots(1, n_panels, figsize=(4.8 * n_panels + 1.5, 4.6))
 
     if ep_df is not None and not ep_df.empty:
         ep_df = ep_df.sort_values("episode").reset_index(drop=True)
-        batch_df = (
-            ep_df.groupby("timesteps", as_index=False)[
-                ["mean_ep_reward", "mean_ep_wait_reward", "mean_ep_fairness_penalty", "mean_ep_queue"]
-            ]
-            .mean()
-            .sort_values("timesteps")
-        )
+        cols = ["mean_ep_reward", "mean_ep_wait_reward", "mean_ep_fairness_penalty", "mean_ep_queue"]
+        if "mean_ep_switch_penalty" in ep_df.columns:
+            cols.append("mean_ep_switch_penalty")
+        batch_df = ep_df.groupby("timesteps", as_index=False)[cols].mean().sort_values("timesteps")
         win = max(2, min(5, len(batch_df) // 4)) if len(batch_df) >= 4 else 1
 
         axes[0].scatter(ep_df["timesteps"], ep_df["mean_ep_reward"], alpha=0.28, s=15, color="#1f77b4", label="Episode total")
@@ -135,7 +142,7 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
             linewidth=2.2,
             label=f"Total mean ({win} waves)",
         )
-        if has_fairness:
+        if has_fairness or has_switch:
             axes[0].plot(
                 batch_df["timesteps"],
                 batch_df["mean_ep_wait_reward"].rolling(window=win, min_periods=1).mean(),
@@ -164,20 +171,39 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
         axes[1].grid(True, linestyle="--", alpha=0.4)
         axes[1].legend(fontsize=8.5)
 
+        panel_idx = 2
         if has_fairness:
-            axes[2].scatter(ep_df["timesteps"], ep_df["mean_ep_fairness_penalty"], alpha=0.28, s=15, color="#d62728", label="Episode penalty")
-            axes[2].plot(
+            ax_f = axes[panel_idx]
+            panel_idx += 1
+            ax_f.scatter(ep_df["timesteps"], ep_df["mean_ep_fairness_penalty"], alpha=0.28, s=15, color="#d62728", label="Episode penalty")
+            ax_f.plot(
                 batch_df["timesteps"],
                 batch_df["mean_ep_fairness_penalty"].rolling(window=win, min_periods=1).mean(),
                 color="#7f0000",
                 linewidth=2.2,
                 label=f"Penalty mean ({win} waves)",
             )
-            axes[2].set_xlabel("Training Timesteps")
-            axes[2].set_ylabel("Fairness Penalty (>90s wait)")
-            axes[2].set_title("Fairness Penalty Term")
-            axes[2].grid(True, linestyle="--", alpha=0.4)
-            axes[2].legend(fontsize=8.5)
+            ax_f.set_xlabel("Training Timesteps")
+            ax_f.set_ylabel("Fairness Penalty (>90s wait)")
+            ax_f.set_title("Fairness Penalty Term")
+            ax_f.grid(True, linestyle="--", alpha=0.4)
+            ax_f.legend(fontsize=8.5)
+
+        if has_switch:
+            ax_s = axes[panel_idx]
+            ax_s.scatter(ep_df["timesteps"], ep_df["mean_ep_switch_penalty"], alpha=0.28, s=15, color="#9467bd", label="Episode switch penalty")
+            ax_s.plot(
+                batch_df["timesteps"],
+                batch_df["mean_ep_switch_penalty"].rolling(window=win, min_periods=1).mean(),
+                color="#4b2c70",
+                linewidth=2.2,
+                label=f"Switch mean ({win} waves)",
+            )
+            ax_s.set_xlabel("Training Timesteps")
+            ax_s.set_ylabel("Switching Penalty")
+            ax_s.set_title("Switching Penalty Term")
+            ax_s.grid(True, linestyle="--", alpha=0.4)
+            ax_s.legend(fontsize=8.5)
 
     fig.suptitle(f"{title_prefix}: Shared PPO (10 CPU workers, max_green=60s)", fontsize=12)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
@@ -224,8 +250,9 @@ def train(
     print(
         f"Starting {exp_name} PPO ({mode}): workers={n_workers}, n_steps={n_steps}, "
         f"rollout={actual_rollout}, batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
-        f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, guard={exp_cfg.get('guard_max_red_wait', 0)}, "
-        f"obs_maxW={exp_cfg.get('obs_include_max_wait', False)}, total_timesteps={total_timesteps}, ckpt_freq={ckpt_freq}",
+        f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, sw_w={exp_cfg.get('switch_penalty_weight', 0.0)}, "
+        f"guard={exp_cfg.get('guard_max_red_wait', 0)}, obs_maxW={exp_cfg.get('obs_include_max_wait', False)}, "
+        f"total_timesteps={total_timesteps}, ckpt_freq={ckpt_freq}",
         flush=True,
     )
 
@@ -289,7 +316,8 @@ def train(
         print(
             f"Rolling episode reward: total={upd_df['rolling_mean_ep_reward'].iloc[-1]:.2f} "
             f"(wait={upd_df['rolling_mean_ep_wait_reward'].iloc[-1]:.2f}, "
-            f"fair={upd_df['rolling_mean_ep_fairness_penalty'].iloc[-1]:.2f}), "
+            f"fair={upd_df['rolling_mean_ep_fairness_penalty'].iloc[-1]:.2f}, "
+            f"sw={upd_df['rolling_mean_ep_switch_penalty'].iloc[-1]:.2f}), "
             f"queue={upd_df['rolling_mean_ep_queue'].iloc[-1]:.2f}",
             flush=True,
         )
@@ -299,7 +327,7 @@ def train(
 def main() -> None:
     """CLI entrypoint for Stage A / Experiment A / Experiment B PPO training."""
     parser = argparse.ArgumentParser(description="Train shared-policy PPO across signal experiments.")
-    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (stage_a, exp_a..exp_d).")
+    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (stage_a, exp_a..exp_e_large).")
     parser.add_argument("--mode", choices=["short", "long"], default="long")
     parser.add_argument("--timesteps", type=int, default=None)
     parser.add_argument("--ckpt-freq", type=int, default=None)

@@ -1,0 +1,5 @@
+exp,switch_penalty_weight,best_checkpoint,best_step,val_avg_wait_s,val_avg_travel_s,val_max_wait_s,val_switches_mean,val_lost_time_total_s,val_lost_time_per_junction_s,val_teleports_sum,qualifying_checkpoints,total_checkpoints
+exp_c,0.0,ckpt_300000,300000,45.626,156.731,184.4,422.8,2536.8,845.6,0,8,8
+exp_e_small,0.2,ckpt_300000,300000,46.525,157.588,181.47,416.8,2503.8,834.6,0,8,8
+exp_e_medium,0.5,ckpt_250000,250000,47.325,158.067,189.87,393.8,2365.13,788.38,0,8,8
+exp_e_large,1.5,ckpt_100000,100000,49.473,160.406,208.2,382.2,2293.53,764.51,0,8,8

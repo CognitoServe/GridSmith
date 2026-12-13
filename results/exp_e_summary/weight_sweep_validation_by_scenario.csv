@@ -1,0 +1,13 @@
+exp,switch_penalty_weight,checkpoint,scenario,val_avg_wait_s,val_max_wait_s,val_switches_mean,val_lost_time_total_s,val_teleports_sum
+exp_c,0.0,ckpt_300000,evening,50.504,195.8,429.8,2578.8,0
+exp_c,0.0,ckpt_300000,morning,50.14,203.4,429.8,2578.8,0
+exp_c,0.0,ckpt_300000,offpeak,36.234,154.0,408.8,2452.8,0
+exp_e_small,0.2,ckpt_300000,evening,50.298,187.8,427.6,2567.6,0
+exp_e_small,0.2,ckpt_300000,morning,52.004,201.4,424.0,2549.0,0
+exp_e_small,0.2,ckpt_300000,offpeak,37.272,155.2,398.8,2394.8,0
+exp_e_medium,0.5,ckpt_250000,evening,50.946,205.0,414.2,2489.2,0
+exp_e_medium,0.5,ckpt_250000,morning,51.082,200.0,412.8,2475.8,0
+exp_e_medium,0.5,ckpt_250000,offpeak,39.948,164.6,354.4,2130.4,0
+exp_e_large,1.5,ckpt_100000,evening,55.068,215.0,402.8,2416.8,0
+exp_e_large,1.5,ckpt_100000,morning,51.424,225.0,400.6,2403.6,0
+exp_e_large,1.5,ckpt_100000,offpeak,41.926,184.6,343.2,2060.2,0

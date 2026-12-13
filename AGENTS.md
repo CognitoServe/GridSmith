@@ -166,4 +166,5 @@ project-root/
 * Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
 * Timings: yellow 4s, all-red 2s, min green 15s, max green 60s (chosen after 30s vs 60s baseline test)
 * Stage A algorithm: PPO
+* **Base policy for Reward Step 3 onward:** **Exp C** (normalized per-lane max stopped wait in observation + fairness penalty above `90 s`, **no hard guard**). *Reason:* it achieved **`0` validation and test teleports with `0` guard overrides**, solving side-road starvation via learned behaviour alone; **Exp D** was dropped because re-adding the `90 s` guard still triggered `45–66` overrides/episode without improving over Exp C.
 

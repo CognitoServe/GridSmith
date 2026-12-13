@@ -1,0 +1,16 @@
+{
+  "status": "QUALIFIED",
+  "best_exp": "exp_e_small",
+  "switch_penalty_weight": 0.2,
+  "best_checkpoint": "ckpt_300000",
+  "best_step": 300000,
+  "source_path": "D:\\Traffic_Management\\results\\exp_e_small\\checkpoints\\ckpt_300000.zip",
+  "best_model_path": "D:\\Traffic_Management\\results\\exp_e_summary\\best_exp_e_ppo.zip",
+  "selection_criterion": "across all weights ['exp_e_small', 'exp_e_medium', 'exp_e_large'] and checkpoints: lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports and 0 safety violations",
+  "val_avg_waiting_time_s": 46.525,
+  "val_avg_travel_time_s": 157.588,
+  "val_max_waiting_time_s": 181.467,
+  "val_switches_mean": 416.8,
+  "val_lost_time_total_s": 2503.8,
+  "val_teleports_sum": 0
+}

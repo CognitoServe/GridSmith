@@ -28,6 +28,7 @@ def _worker_loop(
     reward_fn: str,
     fairness_threshold_s: float,
     fairness_weight: float,
+    switch_penalty_weight: float,
     guard_max_red_wait: int,
     obs_include_max_wait: bool,
     obs_max_wait_norm_s: float,
@@ -63,6 +64,7 @@ def _worker_loop(
             reward_fn=reward_fn,
             fairness_threshold_s=fairness_threshold_s,
             fairness_weight=fairness_weight,
+            switch_penalty_weight=switch_penalty_weight,
             guard_max_red_wait=guard_max_red_wait,
             obs_include_max_wait=obs_include_max_wait,
             obs_max_wait_norm_s=obs_max_wait_norm_s,
@@ -76,6 +78,7 @@ def _worker_loop(
         ep_rewards = np.zeros(len(j_ids), dtype=np.float64)
         ep_wait_rewards = np.zeros(len(j_ids), dtype=np.float64)
         ep_fairness_penalties = np.zeros(len(j_ids), dtype=np.float64)
+        ep_switch_penalties = np.zeros(len(j_ids), dtype=np.float64)
         ep_steps = 0
         ep_queue_sum = 0.0
         ep_start_time = time.perf_counter()
@@ -88,6 +91,7 @@ def _worker_loop(
                     ep_rewards.fill(0.0)
                     ep_wait_rewards.fill(0.0)
                     ep_fairness_penalties.fill(0.0)
+                    ep_switch_penalties.fill(0.0)
                     ep_steps = 0
                     ep_queue_sum = 0.0
                     ep_start_time = time.perf_counter()
@@ -107,11 +111,16 @@ def _worker_loop(
                         [float(env.traffic_signals[j].last_reward_parts["fairness_penalty"]) for j in j_ids],
                         dtype=np.float64,
                     )
+                    switch_arr = np.array(
+                        [float(env.traffic_signals[j].last_reward_parts["switch_penalty"]) for j in j_ids],
+                        dtype=np.float64,
+                    )
                     done_flag = bool(done_dict["__all__"])
 
                     ep_rewards += rew_arr
                     ep_wait_rewards += wait_arr
                     ep_fairness_penalties += fair_arr
+                    ep_switch_penalties += switch_arr
                     ep_steps += 1
                     halting = sum(int(env.sumo.lane.getLastStepHaltingNumber(l)) for l in all_in_lanes)
                     ep_queue_sum += halting
@@ -128,6 +137,7 @@ def _worker_loop(
                             "mean_ep_reward": float(ep_rewards.mean()),
                             "mean_ep_wait_reward": float(ep_wait_rewards.mean()),
                             "mean_ep_fairness_penalty": float(ep_fairness_penalties.mean()),
+                            "mean_ep_switch_penalty": float(ep_switch_penalties.mean()),
                             "mean_ep_queue": float(ep_queue_sum / max(1, ep_steps)),
                             "ep_guard_overrides": int(env.guard_override_count),
                         }
@@ -147,6 +157,7 @@ def _worker_loop(
                         ep_rewards.fill(0.0)
                         ep_wait_rewards.fill(0.0)
                         ep_fairness_penalties.fill(0.0)
+                        ep_switch_penalties.fill(0.0)
                         ep_steps = 0
                         ep_queue_sum = 0.0
                         ep_start_time = time.perf_counter()
@@ -184,6 +195,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.reward_fn = str(exp_cfg["reward_fn"])
         self.fairness_threshold_s = float(exp_cfg.get("fairness_threshold_s", 90.0))
         self.fairness_weight = float(exp_cfg.get("fairness_weight", 0.0))
+        self.switch_penalty_weight = float(exp_cfg.get("switch_penalty_weight", 0.0))
         self.guard_max_red_wait = int(exp_cfg.get("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(exp_cfg.get("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))
@@ -235,6 +247,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     self.reward_fn,
                     self.fairness_threshold_s,
                     self.fairness_weight,
+                    self.switch_penalty_weight,
                     self.guard_max_red_wait,
                     self.obs_include_max_wait,
                     self.obs_max_wait_norm_s,
