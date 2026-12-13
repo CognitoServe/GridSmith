@@ -231,6 +231,8 @@ def watch(
             env_kwargs["fairness_threshold_s"] = float(exp_cfg.get("fairness_threshold_s", 90.0))
             env_kwargs["fairness_weight"] = float(exp_cfg.get("fairness_weight", 0.0))
             env_kwargs["switch_penalty_weight"] = float(exp_cfg.get("switch_penalty_weight", 0.0))
+            env_kwargs["pressure_weight"] = float(exp_cfg.get("pressure_weight", 0.0))
+            env_kwargs["neighbour_reward_weight"] = float(exp_cfg.get("neighbour_reward_weight", 0.0))
             env_kwargs["guard_max_red_wait"] = int(exp_cfg.get("guard_max_red_wait", 0))
             env_kwargs["obs_include_max_wait"] = bool(exp_cfg.get("obs_include_max_wait", False))
             env_kwargs["obs_max_wait_norm_s"] = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))

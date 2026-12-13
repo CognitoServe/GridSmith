@@ -313,3 +313,65 @@ val_demand_dir = "demand/val"
 checkpoint_freq_steps = 50000
 long_train_timesteps = 360000
 results_dir = "results/stage_b"
+
+[training.stage_c1]
+# Stage C1: Stage B + pressure term (-w * |Q_in - Q_out_internal| / 100), NO guard, NO switch penalty.
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness_plus_pressure"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+pressure_weight = 0.5
+neighbour_reward_weight = 0.0
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/stage_c1_pressure"
+
+[training.stage_c2]
+# Stage C2: Stage B + neighbour reward sharing (own + 0.5 * mean(neighbours' own rewards)), NO guard, NO switch penalty.
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+pressure_weight = 0.0
+neighbour_reward_weight = 0.5
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/stage_c2_shared"

@@ -58,6 +58,8 @@ class StageALogCallback(BaseCallback):
                         "mean_ep_wait_reward": ep_info["mean_ep_wait_reward"],
                         "mean_ep_fairness_penalty": ep_info["mean_ep_fairness_penalty"],
                         "mean_ep_switch_penalty": ep_info.get("mean_ep_switch_penalty", 0.0),
+                        "mean_ep_pressure_penalty": ep_info.get("mean_ep_pressure_penalty", 0.0),
+                        "mean_ep_neighbour_reward": ep_info.get("mean_ep_neighbour_reward", 0.0),
                         "mean_ep_queue": ep_info["mean_ep_queue"],
                         "ep_guard_overrides": ep_info["ep_guard_overrides"],
                     }
@@ -89,6 +91,8 @@ class StageALogCallback(BaseCallback):
         mean_wait_r = sum(r["mean_ep_wait_reward"] for r in recent) / len(recent) if recent else float("nan")
         mean_fair_p = sum(r["mean_ep_fairness_penalty"] for r in recent) / len(recent) if recent else float("nan")
         mean_sw_p = sum(r["mean_ep_switch_penalty"] for r in recent) / len(recent) if recent else float("nan")
+        mean_pr_p = sum(r["mean_ep_pressure_penalty"] for r in recent) / len(recent) if recent else float("nan")
+        mean_nbr_r = sum(r["mean_ep_neighbour_reward"] for r in recent) / len(recent) if recent else float("nan")
         mean_q = sum(r["mean_ep_queue"] for r in recent) / len(recent) if recent else float("nan")
         mean_ov = sum(r["ep_guard_overrides"] for r in recent) / len(recent) if recent else float("nan")
         self.update_rows.append(
@@ -101,6 +105,8 @@ class StageALogCallback(BaseCallback):
                 "rolling_mean_ep_wait_reward": mean_wait_r,
                 "rolling_mean_ep_fairness_penalty": mean_fair_p,
                 "rolling_mean_ep_switch_penalty": mean_sw_p,
+                "rolling_mean_ep_pressure_penalty": mean_pr_p,
+                "rolling_mean_ep_neighbour_reward": mean_nbr_r,
                 "rolling_mean_ep_queue": mean_q,
                 "rolling_mean_guard_overrides": mean_ov,
             }
@@ -108,7 +114,8 @@ class StageALogCallback(BaseCallback):
         print(
             f"Update {self.update_idx:>3d}/{self.total_updates} | "
             f"steps={self.num_timesteps:>6d} | eps={len(self.episode_rows):>3d} | "
-            f"rew={mean_rew:7.2f} (wait={mean_wait_r:6.2f}, fair={mean_fair_p:6.2f}, sw={mean_sw_p:6.2f}) | "
+            f"rew={mean_rew:7.2f} (wait={mean_wait_r:6.2f}, fair={mean_fair_p:6.2f}, "
+            f"sw={mean_sw_p:5.2f}, pr={mean_pr_p:6.2f}, nbr={mean_nbr_r:6.2f}) | "
             f"q={mean_q:5.1f} | ov={mean_ov:4.1f} | elapsed={elapsed:6.1f}s",
             flush=True,
         )
@@ -123,14 +130,27 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
         and "mean_ep_switch_penalty" in ep_df.columns
         and (ep_df["mean_ep_switch_penalty"].abs().max() > 1e-6)
     )
-    n_panels = 2 + (1 if has_fairness else 0) + (1 if has_switch else 0)
-    fig, axes = plt.subplots(1, n_panels, figsize=(4.8 * n_panels + 1.5, 4.6))
+    has_pressure = (
+        ep_df is not None
+        and not ep_df.empty
+        and "mean_ep_pressure_penalty" in ep_df.columns
+        and (ep_df["mean_ep_pressure_penalty"].abs().max() > 1e-6)
+    )
+    has_nbr_rew = (
+        ep_df is not None
+        and not ep_df.empty
+        and "mean_ep_neighbour_reward" in ep_df.columns
+        and (ep_df["mean_ep_neighbour_reward"].abs().max() > 1e-6)
+    )
+    n_panels = 2 + int(has_fairness) + int(has_switch) + int(has_pressure) + int(has_nbr_rew)
+    fig, axes = plt.subplots(1, n_panels, figsize=(4.6 * n_panels + 1.2, 4.6))
 
     if ep_df is not None and not ep_df.empty:
         ep_df = ep_df.sort_values("episode").reset_index(drop=True)
         cols = ["mean_ep_reward", "mean_ep_wait_reward", "mean_ep_fairness_penalty", "mean_ep_queue"]
-        if "mean_ep_switch_penalty" in ep_df.columns:
-            cols.append("mean_ep_switch_penalty")
+        for extra_col in ("mean_ep_switch_penalty", "mean_ep_pressure_penalty", "mean_ep_neighbour_reward"):
+            if extra_col in ep_df.columns:
+                cols.append(extra_col)
         batch_df = ep_df.groupby("timesteps", as_index=False)[cols].mean().sort_values("timesteps")
         win = max(2, min(5, len(batch_df) // 4)) if len(batch_df) >= 4 else 1
 
@@ -142,7 +162,7 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
             linewidth=2.2,
             label=f"Total mean ({win} waves)",
         )
-        if has_fairness or has_switch:
+        if has_fairness or has_switch or has_pressure or has_nbr_rew:
             axes[0].plot(
                 batch_df["timesteps"],
                 batch_df["mean_ep_wait_reward"].rolling(window=win, min_periods=1).mean(),
@@ -191,6 +211,7 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
 
         if has_switch:
             ax_s = axes[panel_idx]
+            panel_idx += 1
             ax_s.scatter(ep_df["timesteps"], ep_df["mean_ep_switch_penalty"], alpha=0.28, s=15, color="#9467bd", label="Episode switch penalty")
             ax_s.plot(
                 batch_df["timesteps"],
@@ -204,6 +225,39 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
             ax_s.set_title("Switching Penalty Term")
             ax_s.grid(True, linestyle="--", alpha=0.4)
             ax_s.legend(fontsize=8.5)
+
+        if has_pressure:
+            ax_p = axes[panel_idx]
+            panel_idx += 1
+            ax_p.scatter(ep_df["timesteps"], ep_df["mean_ep_pressure_penalty"], alpha=0.28, s=15, color="#17becf", label="Episode pressure penalty")
+            ax_p.plot(
+                batch_df["timesteps"],
+                batch_df["mean_ep_pressure_penalty"].rolling(window=win, min_periods=1).mean(),
+                color="#0c5c66",
+                linewidth=2.2,
+                label=f"Pressure mean ({win} waves)",
+            )
+            ax_p.set_xlabel("Training Timesteps")
+            ax_p.set_ylabel("Pressure Penalty (-|Qin-Qout|/100)")
+            ax_p.set_title("Pressure Penalty Term (C1)")
+            ax_p.grid(True, linestyle="--", alpha=0.4)
+            ax_p.legend(fontsize=8.5)
+
+        if has_nbr_rew:
+            ax_n = axes[panel_idx]
+            ax_n.scatter(ep_df["timesteps"], ep_df["mean_ep_neighbour_reward"], alpha=0.28, s=15, color="#bcbd22", label="Episode shared bonus")
+            ax_n.plot(
+                batch_df["timesteps"],
+                batch_df["mean_ep_neighbour_reward"].rolling(window=win, min_periods=1).mean(),
+                color="#5c5e08",
+                linewidth=2.2,
+                label=f"Shared mean ({win} waves)",
+            )
+            ax_n.set_xlabel("Training Timesteps")
+            ax_n.set_ylabel("Neighbour Shared Reward (0.5x)")
+            ax_n.set_title("Neighbour Reward Term (C2)")
+            ax_n.grid(True, linestyle="--", alpha=0.4)
+            ax_n.legend(fontsize=8.5)
 
     fig.suptitle(f"{title_prefix}: Shared PPO (10 CPU workers, max_green=60s)", fontsize=12)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
@@ -251,6 +305,7 @@ def train(
         f"Starting {exp_name} PPO ({mode}): workers={n_workers}, n_steps={n_steps}, "
         f"rollout={actual_rollout}, batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
         f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, sw_w={exp_cfg.get('switch_penalty_weight', 0.0)}, "
+        f"pr_w={exp_cfg.get('pressure_weight', 0.0)}, nbr_w={exp_cfg.get('neighbour_reward_weight', 0.0)}, "
         f"guard={exp_cfg.get('guard_max_red_wait', 0)}, obs_maxW={exp_cfg.get('obs_include_max_wait', False)}, "
         f"obs_nbr={exp_cfg.get('obs_include_neighbours', False)}, total_timesteps={total_timesteps}, ckpt_freq={ckpt_freq}",
         flush=True,

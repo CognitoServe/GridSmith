@@ -1,0 +1,9 @@
+target_step,saved_step,elapsed_s,path
+50000,50010,389.69,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_050000.zip
+100000,100020,766.21,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_100000.zip
+150000,150000,1172.33,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_150000.zip
+200000,200010,1552.87,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_200000.zip
+250000,250020,1927.35,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_250000.zip
+300000,300000,2297.92,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_300000.zip
+350000,350010,2672.89,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_350000.zip
+360000,360000,2763.43,D:\Traffic_Management\results\stage_c1_pressure\checkpoints\ckpt_360000.zip

@@ -29,6 +29,8 @@ def _worker_loop(
     fairness_threshold_s: float,
     fairness_weight: float,
     switch_penalty_weight: float,
+    pressure_weight: float,
+    neighbour_reward_weight: float,
     guard_max_red_wait: int,
     obs_include_max_wait: bool,
     obs_max_wait_norm_s: float,
@@ -66,6 +68,8 @@ def _worker_loop(
             fairness_threshold_s=fairness_threshold_s,
             fairness_weight=fairness_weight,
             switch_penalty_weight=switch_penalty_weight,
+            pressure_weight=pressure_weight,
+            neighbour_reward_weight=neighbour_reward_weight,
             guard_max_red_wait=guard_max_red_wait,
             obs_include_max_wait=obs_include_max_wait,
             obs_max_wait_norm_s=obs_max_wait_norm_s,
@@ -81,6 +85,8 @@ def _worker_loop(
         ep_wait_rewards = np.zeros(len(j_ids), dtype=np.float64)
         ep_fairness_penalties = np.zeros(len(j_ids), dtype=np.float64)
         ep_switch_penalties = np.zeros(len(j_ids), dtype=np.float64)
+        ep_pressure_penalties = np.zeros(len(j_ids), dtype=np.float64)
+        ep_neighbour_rewards = np.zeros(len(j_ids), dtype=np.float64)
         ep_steps = 0
         ep_queue_sum = 0.0
         ep_start_time = time.perf_counter()
@@ -94,6 +100,8 @@ def _worker_loop(
                     ep_wait_rewards.fill(0.0)
                     ep_fairness_penalties.fill(0.0)
                     ep_switch_penalties.fill(0.0)
+                    ep_pressure_penalties.fill(0.0)
+                    ep_neighbour_rewards.fill(0.0)
                     ep_steps = 0
                     ep_queue_sum = 0.0
                     ep_start_time = time.perf_counter()
@@ -117,12 +125,22 @@ def _worker_loop(
                         [float(env.traffic_signals[j].last_reward_parts["switch_penalty"]) for j in j_ids],
                         dtype=np.float64,
                     )
+                    pressure_arr = np.array(
+                        [float(env.traffic_signals[j].last_reward_parts.get("pressure_penalty", 0.0)) for j in j_ids],
+                        dtype=np.float64,
+                    )
+                    nbr_rew_arr = np.array(
+                        [float(env.traffic_signals[j].last_reward_parts.get("neighbour_reward", 0.0)) for j in j_ids],
+                        dtype=np.float64,
+                    )
                     done_flag = bool(done_dict["__all__"])
 
                     ep_rewards += rew_arr
                     ep_wait_rewards += wait_arr
                     ep_fairness_penalties += fair_arr
                     ep_switch_penalties += switch_arr
+                    ep_pressure_penalties += pressure_arr
+                    ep_neighbour_rewards += nbr_rew_arr
                     ep_steps += 1
                     halting = sum(int(env.sumo.lane.getLastStepHaltingNumber(l)) for l in all_in_lanes)
                     ep_queue_sum += halting
@@ -140,6 +158,8 @@ def _worker_loop(
                             "mean_ep_wait_reward": float(ep_wait_rewards.mean()),
                             "mean_ep_fairness_penalty": float(ep_fairness_penalties.mean()),
                             "mean_ep_switch_penalty": float(ep_switch_penalties.mean()),
+                            "mean_ep_pressure_penalty": float(ep_pressure_penalties.mean()),
+                            "mean_ep_neighbour_reward": float(ep_neighbour_rewards.mean()),
                             "mean_ep_queue": float(ep_queue_sum / max(1, ep_steps)),
                             "ep_guard_overrides": int(env.guard_override_count),
                         }
@@ -160,6 +180,8 @@ def _worker_loop(
                         ep_wait_rewards.fill(0.0)
                         ep_fairness_penalties.fill(0.0)
                         ep_switch_penalties.fill(0.0)
+                        ep_pressure_penalties.fill(0.0)
+                        ep_neighbour_rewards.fill(0.0)
                         ep_steps = 0
                         ep_queue_sum = 0.0
                         ep_start_time = time.perf_counter()
@@ -198,6 +220,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.fairness_threshold_s = float(exp_cfg.get("fairness_threshold_s", 90.0))
         self.fairness_weight = float(exp_cfg.get("fairness_weight", 0.0))
         self.switch_penalty_weight = float(exp_cfg.get("switch_penalty_weight", 0.0))
+        self.pressure_weight = float(exp_cfg.get("pressure_weight", 0.0))
+        self.neighbour_reward_weight = float(exp_cfg.get("neighbour_reward_weight", 0.0))
         self.guard_max_red_wait = int(exp_cfg.get("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(exp_cfg.get("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(exp_cfg.get("obs_max_wait_norm_s", 180.0))
@@ -252,6 +276,8 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     self.fairness_threshold_s,
                     self.fairness_weight,
                     self.switch_penalty_weight,
+                    self.pressure_weight,
+                    self.neighbour_reward_weight,
                     self.guard_max_red_wait,
                     self.obs_include_max_wait,
                     self.obs_max_wait_norm_s,

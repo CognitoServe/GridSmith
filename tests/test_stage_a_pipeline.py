@@ -28,7 +28,7 @@ class TestStageAPipeline(unittest.TestCase):
 
     def test_seed_sets_are_disjoint(self) -> None:
         cfg = load_config()
-        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d", "exp_e_small", "exp_e_medium", "exp_e_large", "stage_b"):
+        for exp in ("stage_a", "exp_a", "exp_b", "exp_c", "exp_d", "exp_e_small", "exp_e_medium", "exp_e_large", "stage_b", "stage_c1", "stage_c2"):
             val_seeds, test_seeds = validate_seed_separation(cfg, exp_name=exp)
             train_start = int(cfg["training"][exp]["train_seed_start"])
             self.assertEqual(len(val_seeds), 5)
@@ -428,6 +428,101 @@ class TestStageAPipeline(unittest.TestCase):
 
         self.assertTrue(saw_moving)
         self.assertTrue(saw_out_queue)
+
+    def test_stage_c1_pressure_and_stage_c2_shared_reward(self) -> None:
+        """Verify C1 pressure penalty and C2 neighbour-reward sharing match exact formulas."""
+        cfg = load_config()
+        c1_cfg = cfg["training"]["stage_c1"]
+        c2_cfg = cfg["training"]["stage_c2"]
+        route = str(ROOT / cfg["demand"]["output_dir"] / "morning_seed42.rou.xml")
+        j_ids = list(cfg["network"]["junction_ids"])
+
+        self.assertEqual(float(c1_cfg["pressure_weight"]), 0.5)
+        self.assertEqual(float(c1_cfg["neighbour_reward_weight"]), 0.0)
+        self.assertEqual(float(c1_cfg["switch_penalty_weight"]), 0.0)
+        self.assertEqual(int(c1_cfg["guard_max_red_wait"]), 0)
+        self.assertEqual(float(c2_cfg["pressure_weight"]), 0.0)
+        self.assertEqual(float(c2_cfg["neighbour_reward_weight"]), 0.5)
+        self.assertEqual(float(c2_cfg["switch_penalty_weight"]), 0.0)
+        self.assertEqual(int(c2_cfg["guard_max_red_wait"]), 0)
+
+        # C1: pressure_penalty = -w * |Q_in - Q_out_internal| / 100.0 added to wait + fair reward.
+        env_c1 = SafeSumoEnvironment(
+            route_file=route,
+            num_seconds=180,
+            single_agent=False,
+            reward_fn=str(c1_cfg["reward_fn"]),
+            fairness_threshold_s=float(c1_cfg["fairness_threshold_s"]),
+            fairness_weight=float(c1_cfg["fairness_weight"]),
+            pressure_weight=float(c1_cfg["pressure_weight"]),
+            obs_include_max_wait=True,
+            obs_max_wait_norm_s=float(c1_cfg["obs_max_wait_norm_s"]),
+            obs_include_neighbours=True,
+            sumo_warnings=False,
+            sumo_seed=42,
+        )
+        try:
+            env_c1.reset(seed=42)
+            all_in = {lane for ts in env_c1.traffic_signals.values() for lane in ts.lanes}
+            saw_pressure = False
+            for _ in range(20):
+                _, rew, done, _ = env_c1.step({"J1": 0, "J2": 2, "J3": 0})
+                for j in j_ids:
+                    ts = env_c1.traffic_signals[j]
+                    parts = ts.last_reward_parts
+                    qin = sum(int(env_c1.sumo.lane.getLastStepHaltingNumber(l)) for l in ts.lanes)
+                    qout = sum(int(env_c1.sumo.lane.getLastStepHaltingNumber(l)) for l in ts.out_lanes if l in all_in)
+                    expected_pr = -0.5 * abs(qin - qout) / 100.0
+                    self.assertAlmostEqual(parts["pressure_penalty"], expected_pr, places=6)
+                    self.assertEqual(parts["neighbour_reward"], 0.0)
+                    self.assertAlmostEqual(
+                        rew[j],
+                        parts["wait_reward"] + parts["fairness_penalty"] + parts["pressure_penalty"],
+                        places=5,
+                    )
+                    if parts["pressure_penalty"] < 0.0:
+                        saw_pressure = True
+                if done["__all__"]:
+                    break
+            self.assertTrue(saw_pressure)
+        finally:
+            env_c1.close()
+
+        # C2: total_reward = own_reward + 0.5 * mean(neighbours' own_rewards).
+        env_c2 = SafeSumoEnvironment(
+            route_file=route,
+            num_seconds=180,
+            single_agent=False,
+            reward_fn=str(c2_cfg["reward_fn"]),
+            fairness_threshold_s=float(c2_cfg["fairness_threshold_s"]),
+            fairness_weight=float(c2_cfg["fairness_weight"]),
+            neighbour_reward_weight=float(c2_cfg["neighbour_reward_weight"]),
+            obs_include_max_wait=True,
+            obs_max_wait_norm_s=float(c2_cfg["obs_max_wait_norm_s"]),
+            obs_include_neighbours=True,
+            sumo_warnings=False,
+            sumo_seed=42,
+        )
+        try:
+            env_c2.reset(seed=42)
+            saw_nonzero_share = False
+            for _ in range(20):
+                _, rew, done, _ = env_c2.step({"J1": 0, "J2": 2, "J3": 0})
+                own = {
+                    j: env_c2.traffic_signals[j].last_reward_parts["wait_reward"]
+                    + env_c2.traffic_signals[j].last_reward_parts["fairness_penalty"]
+                    for j in j_ids
+                }
+                self.assertAlmostEqual(rew["J1"], own["J1"] + 0.5 * own["J2"], places=5)
+                self.assertAlmostEqual(rew["J2"], own["J2"] + 0.5 * 0.5 * (own["J1"] + own["J3"]), places=5)
+                self.assertAlmostEqual(rew["J3"], own["J3"] + 0.5 * own["J2"], places=5)
+                if abs(env_c2.traffic_signals["J2"].last_reward_parts["neighbour_reward"]) > 1e-6:
+                    saw_nonzero_share = True
+                if done["__all__"]:
+                    break
+            self.assertTrue(saw_nonzero_share)
+        finally:
+            env_c2.close()
 
 
 if __name__ == "__main__":

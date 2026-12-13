@@ -193,17 +193,21 @@ class SafeTrafficSignal(TrafficSignal):
         fairness_threshold_s: float = 90.0,
         fairness_weight: float = 0.0,
         switch_penalty_weight: float = 0.0,
+        pressure_weight: float = 0.0,
     ) -> None:
         """Initialize signal with hard safety transition state and reward tracking."""
         self.all_red_time = all_red_time
         self.fairness_threshold_s = float(fairness_threshold_s)
         self.fairness_weight = float(fairness_weight)
         self.switch_penalty_weight = float(switch_penalty_weight)
+        self.pressure_weight = float(pressure_weight)
         self._switched_last_step = False
         self.last_reward_parts = {
             "wait_reward": 0.0,
             "fairness_penalty": 0.0,
             "switch_penalty": 0.0,
+            "pressure_penalty": 0.0,
+            "neighbour_reward": 0.0,
             "total_reward": 0.0,
         }
         self.phase_state = "GREEN"
@@ -211,7 +215,11 @@ class SafeTrafficSignal(TrafficSignal):
         self.clearance_elapsed = 0
         self.target_green_phase = 0
         self.all_red_state = ""
-        if reward_fn in ("diff_waiting_time_plus_fairness", "diff_waiting_time_plus_fairness_plus_switch"):
+        if reward_fn in (
+            "diff_waiting_time_plus_fairness",
+            "diff_waiting_time_plus_fairness_plus_switch",
+            "diff_waiting_time_plus_fairness_plus_pressure",
+        ):
             resolved_reward = self._diff_waiting_time_plus_fairness_reward
         elif reward_fn == "diff-waiting-time":
             resolved_reward = self._diff_waiting_time_reward
@@ -252,21 +260,42 @@ class SafeTrafficSignal(TrafficSignal):
         self._switched_last_step = False
         return penalty
 
+    def _internal_out_lanes(self) -> list[str]:
+        """Return outgoing lanes connected to downstream controlled junctions (cached)."""
+        cached = getattr(self, "_cached_internal_out_lanes", None)
+        if cached is not None:
+            return cached
+        all_in = {lane for ts in self.env.traffic_signals.values() for lane in ts.lanes}
+        cached = [lane for lane in self.out_lanes if lane in all_in]
+        self._cached_internal_out_lanes = cached
+        return cached
+
+    def _compute_pressure_penalty(self) -> float:
+        """Stage C1 pressure penalty: -w * |Q_in - Q_out_internal| / 100.0."""
+        if self.pressure_weight <= 0.0:
+            return 0.0
+        q_in = sum(int(self.sumo.lane.getLastStepHaltingNumber(l)) for l in self.lanes)
+        q_out = sum(int(self.sumo.lane.getLastStepHaltingNumber(l)) for l in self._internal_out_lanes())
+        return -self.pressure_weight * abs(q_in - q_out) / 100.0
+
     def _diff_waiting_time_reward(self, _ts=None):
-        """Step 1 waiting-time reduction reward (+ optional Step 3 switch penalty)."""
+        """Step 1 waiting-time reduction reward (+ optional Step 3 switch penalty / pressure)."""
         wait_r = float(super()._diff_waiting_time_reward())
         switch_p = self._consume_switch_penalty()
-        total_r = wait_r + switch_p
+        pressure_p = self._compute_pressure_penalty()
+        total_r = wait_r + switch_p + pressure_p
         self.last_reward_parts = {
             "wait_reward": wait_r,
             "fairness_penalty": 0.0,
             "switch_penalty": switch_p,
+            "pressure_penalty": pressure_p,
+            "neighbour_reward": 0.0,
             "total_reward": total_r,
         }
         return total_r
 
     def _diff_waiting_time_plus_fairness_reward(self, _ts=None) -> float:
-        """Reward Steps 2-3: diff-waiting-time minus >90s fairness penalty and optional switch penalty."""
+        """Reward Steps 2-3 + C1: diff-wait minus >90s fairness, optional switch, optional pressure."""
         wait_r = float(super()._diff_waiting_time_reward())
         excess_100s = 0.0
         for lane in self.lanes:
@@ -278,11 +307,14 @@ class SafeTrafficSignal(TrafficSignal):
                     excess_100s += (veh_wait - self.fairness_threshold_s) / 100.0
         fairness_p = -self.fairness_weight * excess_100s
         switch_p = self._consume_switch_penalty()
-        total_r = wait_r + fairness_p + switch_p
+        pressure_p = self._compute_pressure_penalty()
+        total_r = wait_r + fairness_p + switch_p + pressure_p
         self.last_reward_parts = {
             "wait_reward": wait_r,
             "fairness_penalty": fairness_p,
             "switch_penalty": switch_p,
+            "pressure_penalty": pressure_p,
+            "neighbour_reward": 0.0,
             "total_reward": total_r,
         }
         return total_r
@@ -404,6 +436,8 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.fairness_threshold_s = float(kwargs.pop("fairness_threshold_s", 90.0))
         self.fairness_weight = float(kwargs.pop("fairness_weight", 0.0))
         self.switch_penalty_weight = float(kwargs.pop("switch_penalty_weight", 0.0))
+        self.pressure_weight = float(kwargs.pop("pressure_weight", 0.0))
+        self.neighbour_reward_weight = float(kwargs.pop("neighbour_reward_weight", 0.0))
         self.guard_max_red_wait = int(kwargs.pop("guard_max_red_wait", 0))
         self.obs_include_max_wait = bool(kwargs.pop("obs_include_max_wait", False))
         self.obs_max_wait_norm_s = float(kwargs.pop("obs_max_wait_norm_s", 180.0))
@@ -423,7 +457,11 @@ class SafeSumoEnvironment(SumoEnvironment):
         kwargs.setdefault("observation_class", SafeObservationFunction)
 
         raw_reward_fn = kwargs.get("reward_fn", "diff-waiting-time")
-        if raw_reward_fn in ("diff_waiting_time_plus_fairness", "diff_waiting_time_plus_fairness_plus_switch"):
+        if raw_reward_fn in (
+            "diff_waiting_time_plus_fairness",
+            "diff_waiting_time_plus_fairness_plus_switch",
+            "diff_waiting_time_plus_fairness_plus_pressure",
+        ):
             kwargs["reward_fn"] = "diff-waiting-time"
 
         super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
@@ -451,6 +489,7 @@ class SafeSumoEnvironment(SumoEnvironment):
                     fairness_threshold_s=self.fairness_threshold_s,
                     fairness_weight=self.fairness_weight,
                     switch_penalty_weight=self.switch_penalty_weight,
+                    pressure_weight=self.pressure_weight,
                 )
                 for ts in self.ts_ids
             }
@@ -462,6 +501,7 @@ class SafeSumoEnvironment(SumoEnvironment):
                     fairness_threshold_s=self.fairness_threshold_s,
                     fairness_weight=self.fairness_weight,
                     switch_penalty_weight=self.switch_penalty_weight,
+                    pressure_weight=self.pressure_weight,
                 )
                 for ts in self.ts_ids
             }
@@ -526,6 +566,33 @@ class SafeSumoEnvironment(SumoEnvironment):
                     guarded[ts_id] = forced_phase
 
         super()._apply_actions(guarded)
+
+    def _compute_rewards(self) -> dict[str, float]:
+        """Compute per-signal rewards and optionally blend neighbour rewards (Stage C2)."""
+        rewards = super()._compute_rewards()
+        if self.neighbour_reward_weight <= 0.0 or not rewards:
+            return rewards
+
+        own_rewards = {ts_id: float(val) for ts_id, val in rewards.items()}
+        corridor = list(getattr(self, "corridor_junction_ids", self.ts_ids))
+        idx_map = {j_id: pos for pos, j_id in enumerate(corridor)}
+        shared: dict[str, float] = {}
+        for ts_id, own_r in own_rewards.items():
+            pos = idx_map.get(ts_id)
+            nbrs: list[str] = []
+            if pos is not None:
+                if pos > 0 and corridor[pos - 1] in own_rewards:
+                    nbrs.append(corridor[pos - 1])
+                if pos + 1 < len(corridor) and corridor[pos + 1] in own_rewards:
+                    nbrs.append(corridor[pos + 1])
+            nbr_mean = sum(own_rewards[n] for n in nbrs) / len(nbrs) if nbrs else 0.0
+            nbr_bonus = self.neighbour_reward_weight * nbr_mean
+            total_r = own_r + nbr_bonus
+            self.rewards[ts_id] = total_r
+            self.traffic_signals[ts_id].last_reward_parts["neighbour_reward"] = nbr_bonus
+            self.traffic_signals[ts_id].last_reward_parts["total_reward"] = total_r
+            shared[ts_id] = total_r
+        return shared
 
     def _sumo_step(self) -> None:
         """Advance SUMO by 1 second and optionally report live signal states."""

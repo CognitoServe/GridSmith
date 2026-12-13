@@ -120,6 +120,10 @@ Runs all 90 evaluations (3 controllers × 3 scenarios × 5 seeds × `max_green` 
 Use [agents/watch_checkpoint.py](agents/watch_checkpoint.py) to watch any baseline (`fixed_time`, `coordinated_fixed_time`, `max_pressure`) or trained PPO model/checkpoint on any scenario and seed, with every car coloured live by its wait time (**Green** `0 s` moving -> **Yellow** `30 s` -> **Orange** `60 s` -> **Crimson Red** `>= 90 s`):
 
 ```powershell
+# Watch the best Stage C1 (pressure reward) or Stage C2 (shared reward) model
+python agents/watch_checkpoint.py --controller stage_c1 --scenario morning --seed 42
+python agents/watch_checkpoint.py --controller stage_c2 --scenario evening --seed 42
+
 # Watch the best Exp C model on morning peak (test seed 42)
 python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 42
 
