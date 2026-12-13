@@ -115,6 +115,26 @@ Runs all 90 evaluations (3 controllers × 3 scenarios × 5 seeds × `max_green` 
 - `results/baselines/summary_30s.csv`, `summary_60s.csv`, `summary.csv`
 - `results/baselines/comparison.png`
 
+## Watch Any Checkpoint or Baseline in `sumo-gui`
+
+Use [agents/watch_checkpoint.py](agents/watch_checkpoint.py) to watch any baseline (`fixed_time`, `coordinated_fixed_time`, `max_pressure`) or trained PPO model/checkpoint on any scenario and seed, with every car coloured live by its wait time (**Green** `0 s` moving -> **Yellow** `30 s` -> **Orange** `60 s` -> **Crimson Red** `>= 90 s`):
+
+```powershell
+# Watch the best Exp C model on morning peak (test seed 42)
+python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 42
+
+# Watch a specific saved checkpoint (by step or file path)
+python agents/watch_checkpoint.py --controller exp_c --checkpoint ckpt_250000 --scenario evening --seed 101
+python agents/watch_checkpoint.py --model results/stage_a/best_stage_a_ppo.zip --scenario morning --seed 42
+
+# Watch any baseline on the same traffic
+python agents/watch_checkpoint.py --controller max_pressure --scenario morning --seed 42
+python agents/watch_checkpoint.py --controller coordinated_fixed_time --scenario evening --seed 42
+
+# Optional: color by total trip wait instead of current red-light wait, or change GUI speed (--delay in ms)
+python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 42 --wait-metric accumulated --delay 60
+```
+
 ## Current Files
 
 - `AGENTS.md` — project plan, safety rules, build phases, and design decisions
@@ -128,6 +148,7 @@ Runs all 90 evaluations (3 controllers × 3 scenarios × 5 seeds × `max_green` 
 - `demo.sumocfg` — SUMO config linking the network, demo routes, and 4-phase safe traffic signals
 - `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
 - `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
+- `agents/watch_checkpoint.py` — launch `sumo-gui` on any checkpoint or baseline with vehicles coloured by wait time
 - `baselines/fixed_time.py` — Uncoordinated Fixed-Time baseline (`30 s` or `60 s` P1, `15 s` P2/P3/P4)
 - `baselines/coordinated_fixed_time.py` — Coordinated Fixed-Time green-wave baseline (`36 s` inter-junction lag)
 - `baselines/max_pressure.py` — Max-Pressure baseline (halting-queue pressure + anti-starvation)

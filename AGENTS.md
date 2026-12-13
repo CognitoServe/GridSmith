@@ -166,5 +166,7 @@ project-root/
 * Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
 * Timings: yellow 4s, all-red 2s, min green 15s, max green 60s (chosen after 30s vs 60s baseline test)
 * Stage A algorithm: PPO
-* **Base policy for Reward Step 3 onward:** **Exp C** (normalized per-lane max stopped wait in observation + fairness penalty above `90 s`, **no hard guard**). *Reason:* it achieved **`0` validation and test teleports with `0` guard overrides**, solving side-road starvation via learned behaviour alone; **Exp D** was dropped because re-adding the `90 s` guard still triggered `45–66` overrides/episode without improving over Exp C.
+* **Base policy for Stage B onward:** Keep **Exp C** (`obs_include_max_wait = true`, fairness penalty above `90 s`, `switch_penalty_weight = 0.0`, **no hard guard**).
+  * *Why `Exp D` was dropped:* re-adding the `90 s` guard still triggered `45–66` overrides/episode without improving over Exp C.
+  * *Why `Exp E` was a negative result:* adding a switching penalty (`w = 0.2 / 0.5 / 1.5`) made average waiting time worse than `Exp C` (morning `0/5` seeds, `+4.24 s`), showing that `~19 s` peak greens in `Exp C` were responsive demand-following switching rather than waste. Keep `switch_penalty_weight = 0.0`.
 
