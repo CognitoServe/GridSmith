@@ -1,0 +1,21 @@
+{
+  "status": "QUALIFIED",
+  "exp": "stage_c2",
+  "train_seed": 2000,
+  "best_checkpoint": "ckpt_350000",
+  "best_step": 350000,
+  "source_path": "D:\\Traffic_Management\\results\\robustness\\stage_c2\\seed_2000\\checkpoints\\ckpt_350000.zip",
+  "best_model_path": "D:\\Traffic_Management\\results\\robustness\\stage_c2\\seed_2000\\best_stage_c2_ppo.zip",
+  "selection_criterion": "lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports and 0 safety violations",
+  "val_seeds": [
+    501,
+    602,
+    703,
+    804,
+    905
+  ],
+  "val_avg_waiting_time_s": 45.605,
+  "val_avg_travel_time_s": 156.651,
+  "val_max_waiting_time_s": 188.067,
+  "val_teleports_sum": 0
+}

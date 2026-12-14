@@ -376,3 +376,30 @@ All eligible controllers had `0` safety violations and `0` teleports; `Stage A P
   - **Evening:** **`51.25 ± 0.53 s`** (range `50.76–51.82 s`) | vs Max-Pressure (`53.82 s`): **`-2.57 ± 0.53 s`** (`3/3` runs beat MP; `13/15` seed pairs: `s1000:5/5, s2000:4/5, s3000:4/5`)
   - **Off-Peak:** **`35.64 ± 0.16 s`** (range `35.54–35.82 s`) | vs Max-Pressure (`34.55 s`): `+1.09 ± 0.16 s` (`0/3` runs beat MP; `1/15` seed pairs: `s1000:1/5, s2000:0/5, s3000:0/5`)
 - **Finding so far (`Stage C1` vs `Exp C` & `Stage B`):** Not only does `Stage C1`'s queue-balance penalty cut run-to-run std sharply (`0.16–0.53 s` vs `0.65–1.53 s`), its Morning (`[49.21–49.88 s]`) and Overall 3-scenario (`45.52 ± 0.21 s [45.39–45.75 s]`) gains exceed run-to-run spread cleanly against both `Exp C` (`46.66 s`, `2.81x` spread) and `Stage B` (`46.14 s`, `2.99x` spread), winning `3/3` runs on both! Evening stays within noise (`0.39–0.40 s`) across all three methods.
+
+### Method 4: `Stage C2` (`shared reward`, `3` runs complete — `0` teleports, `0` violations, `0` guard overrides)
+
+- **Validation checkpoints (`0` val teleports rule):**
+  - `s1000` (`results/stage_c2_shared`): `ckpt_360000` (`val_wait = 46.667 s`)
+  - `s2000` (`results/robustness/stage_c2/seed_2000`): `ckpt_350000` (`val_wait = 45.605 s`)
+  - `s3000` (`results/robustness/stage_c2/seed_3000`): `ckpt_250000` (`val_wait = 46.285 s`)
+- **Test performance across the `3` training runs (`mean ± std`, `5` test seeds each):**
+  - **Morning:** `50.67 ± 1.74 s` (range `48.71–52.04 s`) | vs Max-Pressure (`51.38 s`): `-0.72 ± 1.74 s` (`2/3` runs beat MP; `8/15` seed pairs: `s1000:5/5, s2000:1/5, s3000:2/5`)
+  - **Evening:** `52.42 ± 0.95 s` (range `51.43–53.32 s`) | vs Max-Pressure (`53.82 s`): **`-1.40 ± 0.95 s`** (`3/3` runs beat MP; `11/15` seed pairs: `s1000:3/5, s2000:4/5, s3000:4/5`)
+  - **Off-Peak:** `35.92 ± 0.78 s` (range `35.03–36.49 s`) | vs Max-Pressure (`34.55 s`): `+1.37 ± 0.78 s` (`0/3` runs beat MP; `3/15` seed pairs: `s1000:1/5, s2000:0/5, s3000:2/5`)
+
+### Cross-Method Robustness Verdict (`3` Training Seeds × `5` Test Seeds)
+
+- **What differences are WITHIN run-to-run noise (do NOT hold across seeds):**
+  1. **Morning & Evening comparisons among `Exp C`, `Stage B`, and `Stage C2`:** Every pairwise difference sits at `0.31x–1.22x` pooled run std with overlapping ranges (`Morning`: `51.54 vs 51.85 vs 50.67 s`; `Evening`: `51.65 vs 50.86 vs 52.42 s`). Adding neighbour observations alone (`Stage B`) or neighbour reward mixing (`Stage C2`) did NOT reliably beat `Exp C` in peak traffic. Notice how `Stage B` (`s1000: 49.12 s` evening) and `Stage C2` (`s1000: 48.71 s` morning) both flipped/collapsed on seeds `2000` & `3000`.
+  2. **Evening Peak across ALL FOUR RL methods (`Exp C`, `Stage B`, `Stage C1`, `Stage C2`):** All six pairwise gaps in Evening (`0.39–1.56 s`) overlap and fail the spread check (`WITHIN RUN-TO-RUN NOISE`).
+  3. **RL vs `Max-Pressure` in Morning for `Exp C`, `Stage B`, and `Stage C2`:** Mean margins (`+0.16 s`, `+0.46 s`, `-0.72 s`) are all smaller than their run-to-run spreads (`±0.99 s`, `±1.00 s`, `±1.74 s`).
+- **What differences HOLD ACROSS RUNS (bigger than run-to-run spread):**
+  1. **All 4 RL methods vs `Fixed-Time 60s` & `Coordinated FT 60s`:** Clear `9–19 s` improvement in every scenario on every training seed.
+  2. **All 4 RL methods vs `Max-Pressure 60s` in Evening Peak:** Every method beat MP on **`3/3` training runs** (`Exp C` `-2.17 s`, `Stage B` `-2.96 s`, `Stage C1` `-2.57 s`, `Stage C2` `-1.40 s`), with `0` overrides vs MP's `68.4/h`.
+  3. **`Max-Pressure 60s` vs RL in Off-Peak:** MP (`34.55 s`) beats every RL method (`35.64–36.79 s`, `0/3` RL runs beat MP), though `Stage B` (`35.72 s`) and `Stage C1` (`35.64 s`) both clearly beat `Exp C` (`36.79 s`, `1.58x` and `2.23x` spread, non-overlapping, `3/3` runs).
+  4. **`Stage C1` (`queue-balance penalty`) is the ONLY RL method clearly better overall AND clearly ahead of `Max-Pressure` in Morning across all seeds:**
+     - Overall 3-scenario wait: **`45.52 ± 0.21 s [45.39–45.75 s]`** — non-overlapping and **`3/3` runs ahead** of `Exp C` (`46.66 ± 0.54 s`, `2.81x` spread), `Stage B` (`46.14 ± 0.21 s`, `2.99x` spread), and `Stage C2` (`46.34 ± 0.29 s`, `3.29x` spread), as well as `Max-Pressure` (`46.59 s`).
+     - Morning Peak: **`49.66 ± 0.39 s [49.21–49.88 s]`** — beats `Exp C` (`2.50x` spread, `3/3`), `Stage B` (`2.89x` spread, `3/3`), and **`Max-Pressure` (`-1.73 ± 0.39 s`, `3/3` runs, `11/15` seed pairs)**. (`Stage C1` vs `Stage C2` individually in Morning is `within noise` at `0.80x` spread because `C2`'s `s1000` dipped to `48.71 s` while `C2` hit `52.04 s` on `s2000`, giving `C1` `4.5x` tighter spread!)
+     - Zero teleports (`0` across all `12` RL runs' chosen checkpoints and test sets), `0` safety violations, `0` guard overrides.
+- **Artifacts:** `results/robustness/` (`per_run_validation.csv`, `per_run_test_summary.csv`, `robustness_summary.csv`, `paired_vs_max_pressure_robustness.csv`, `method_vs_method_robustness.csv`, `robustness_wait_and_spread.png`).

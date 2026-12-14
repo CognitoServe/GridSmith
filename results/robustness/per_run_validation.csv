@@ -8,3 +8,6 @@ stage_b,3000,results/robustness/stage_b/seed_3000,QUALIFIED,ckpt_350000,350000,4
 stage_c1,1000,results/stage_c1_pressure,QUALIFIED,ckpt_350000,350000,45.081,156.016,192.467,0
 stage_c1,2000,results/robustness/stage_c1/seed_2000,QUALIFIED,ckpt_300000,300000,45.045,155.864,195.467,0
 stage_c1,3000,results/robustness/stage_c1/seed_3000,QUALIFIED,ckpt_300000,300000,45.554,156.445,192.533,0
+stage_c2,1000,results/stage_c2_shared,QUALIFIED,ckpt_360000,360000,46.667,157.748,193.867,0
+stage_c2,2000,results/robustness/stage_c2/seed_2000,QUALIFIED,ckpt_350000,350000,45.605,156.651,188.067,0
+stage_c2,3000,results/robustness/stage_c2/seed_3000,QUALIFIED,ckpt_250000,250000,46.285,157.52,187.667,0

@@ -5,15 +5,18 @@ max_pressure,Max-Pressure 60s,morning,1,1,165.53,5.639,51.382,4.076,51.382,51.38
 exp_c,Exp C (Obs+Fair),morning,3,3,165.637,1.383,51.542,0.993,50.948,52.688,206.533,7.311,39.415,2721.6,428.47,2571.8,19.19,0.0,0,0,Mean +- std across N=3 training seeds
 stage_b,Stage B (Nbr Obs),morning,3,3,166.257,1.165,51.846,0.998,50.726,52.64,202.8,3.666,39.547,2725.87,429.67,2577.67,19.13,0.0,0,0,Mean +- std across N=3 training seeds
 stage_c1,Stage C1 (Queue-Balance),morning,3,3,163.188,0.39,49.655,0.389,49.206,49.88,204.8,4.331,37.857,2727.47,429.53,2577.87,19.12,0.0,0,0,Mean +- std across N=3 training seeds
+stage_c2,Stage C2 (Shared Rew),morning,3,3,164.649,2.238,50.667,1.743,48.706,52.04,197.0,7.153,38.605,2728.8,428.73,2572.07,19.16,0.0,0,0,Mean +- std across N=3 training seeds
 fixed_time,Fixed-Time 60s,evening,1,1,180.124,2.433,68.64,2.018,68.64,68.64,319.0,68.4,52.402,2726.2,336.0,2016.0,25.95,0.0,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 coordinated_fixed_time,Coordinated FT 60s,evening,1,1,172.682,2.247,61.958,1.996,61.958,61.958,327.0,55.041,47.36,2719.4,334.0,2010.0,26.12,0.0,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 max_pressure,Max-Pressure 60s,evening,1,1,168.932,2.972,53.82,1.678,53.82,53.82,213.4,12.116,41.096,2715.0,431.2,2586.2,19.05,68.4,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 exp_c,Exp C (Obs+Fair),evening,3,3,165.941,1.765,51.647,1.318,50.668,53.146,196.267,7.487,39.304,2730.47,428.8,2576.8,19.16,0.0,0,0,Mean +- std across N=3 training seeds
 stage_b,Stage B (Nbr Obs),evening,3,3,164.941,1.921,50.86,1.525,49.118,51.956,202.067,7.711,38.739,2725.67,429.27,2574.93,19.14,0.0,0,0,Mean +- std across N=3 training seeds
 stage_c1,Stage C1 (Queue-Balance),evening,3,3,165.432,0.542,51.252,0.532,50.76,51.816,196.133,5.368,39.059,2726.47,429.27,2577.27,19.13,0.0,0,0,Mean +- std across N=3 training seeds
+stage_c2,Stage C2 (Shared Rew),evening,3,3,166.894,1.232,52.416,0.951,51.428,53.324,205.067,9.704,39.867,2726.6,429.13,2574.47,19.15,0.0,0,0,Mean +- std across N=3 training seeds
 fixed_time,Fixed-Time 60s,offpeak,1,1,154.4,2.499,51.422,1.423,51.422,51.422,175.2,12.988,16.218,1136.4,336.0,2016.0,25.95,0.0,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 coordinated_fixed_time,Coordinated FT 60s,offpeak,1,1,155.73,2.841,52.252,1.957,52.252,52.252,200.6,13.39,16.522,1134.2,334.0,2010.0,26.12,0.0,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 max_pressure,Max-Pressure 60s,offpeak,1,1,138.618,1.052,34.552,1.07,34.552,34.552,183.8,10.521,10.972,1135.6,425.6,2556.6,19.34,26.4,0,0,Deterministic / non-learning baseline (std over 5 test seeds shown in avg_wait_std_s)
 exp_c,Exp C (Obs+Fair),offpeak,3,3,140.676,0.724,36.793,0.712,36.376,37.616,172.333,3.87,11.632,1137.2,411.4,2467.4,20.25,0.0,0,0,Mean +- std across N=3 training seeds
 stage_b,Stage B (Nbr Obs),offpeak,3,3,139.645,0.69,35.717,0.646,34.972,36.11,156.733,7.564,11.295,1138.07,414.53,2488.53,20.02,0.0,0,0,Mean +- std across N=3 training seeds
 stage_c1,Stage C1 (Queue-Balance),offpeak,3,3,139.477,0.2,35.641,0.159,35.538,35.824,169.4,9.702,11.277,1136.6,415.53,2490.53,20.01,0.0,0,0,Mean +- std across N=3 training seeds
+stage_c2,Stage C2 (Shared Rew),offpeak,3,3,139.652,0.914,35.923,0.779,35.034,36.486,160.133,2.914,11.359,1138.67,409.07,2453.73,20.41,0.0,0,0,Mean +- std across N=3 training seeds

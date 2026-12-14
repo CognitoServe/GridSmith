@@ -1,0 +1,9 @@
+target_step,saved_step,elapsed_s,path
+50000,50010,378.23,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_050000.zip
+100000,100020,748.81,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_100000.zip
+150000,150000,1129.4,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_150000.zip
+200000,200010,1513.52,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_200000.zip
+250000,250020,1890.13,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_250000.zip
+300000,300000,2253.94,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_300000.zip
+350000,350010,2573.18,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_350000.zip
+360000,360000,2649.47,D:\Traffic_Management\results\robustness\stage_c2\seed_3000\checkpoints\ckpt_360000.zip

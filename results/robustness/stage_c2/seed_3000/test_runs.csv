@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,yellow_time_total_s,all_red_time_total_s,lost_time_total_s,lost_time_per_junction_s,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,evening,42,164.48,50.12,222.0,38.0,0.03,2,0.53,2735.0,430,1720,860,2580,860.0,19.11,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,evening,101,168.2,54.34,201.0,40.89,0.03,3,0.52,2717.0,428,1720,858,2578,859.33,19.16,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,evening,202,166.76,52.25,245.0,39.81,0.03,2,0.53,2713.0,429,1716,858,2574,858.0,19.13,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,evening,303,169.28,53.52,217.0,41.27,0.03,2,0.53,2748.0,430,1720,860,2580,860.0,19.12,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,evening,404,167.34,52.25,188.0,39.82,0.03,2,0.54,2730.0,427,1704,853,2557,852.33,19.28,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,morning,42,161.29,48.02,184.0,36.64,0.03,3,0.53,2707.0,426,1708,853,2561,853.67,19.28,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,morning,101,165.76,52.21,222.0,39.52,0.03,4,0.54,2718.0,429,1716,858,2574,858.0,19.11,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,morning,202,165.07,50.37,210.0,37.88,0.03,3,0.53,2709.0,429,1716,858,2574,858.0,19.13,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,morning,303,174.45,57.52,214.0,44.68,0.03,2,0.53,2746.0,429,1716,858,2574,858.0,19.21,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,morning,404,161.58,48.15,193.0,36.89,0.02,2,0.53,2725.0,429,1720,859,2579,859.67,19.13,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,offpeak,42,137.24,33.07,152.0,10.07,0.0,1,0.51,1094.0,405,1612,808,2420,806.67,20.75,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,offpeak,101,137.65,35.3,142.0,11.36,0.0,1,0.5,1171.0,405,1620,810,2430,810.0,20.66,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,offpeak,202,139.57,36.87,167.0,12.14,0.0,1,0.51,1181.0,406,1616,810,2426,808.67,20.64,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,offpeak,303,139.1,33.41,150.0,10.5,0.0,1,0.51,1118.0,400,1604,801,2405,801.67,21.0,0,0,0
+test,best_stage_c2_ppo,250000,60,stage_c2_shared,offpeak,404,139.57,36.52,185.0,11.31,0.0,1,0.52,1124.0,411,1636,820,2456,818.67,20.31,0,0,0
