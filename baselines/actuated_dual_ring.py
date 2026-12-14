@@ -92,11 +92,16 @@ class ActuatedDualRingController:
         )
 
     def _has_call(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
-        """Check whether a movement has waiting or nearby approaching vehicles."""
-        assert ts.kernel is not None
-        if not self.skip_empty:
-            return True
-        return ts.kernel.movement_has_call(mov_idx)
+        """Check whether a movement has demand and is not blocked by downstream spillback."""
+        kernel = ts.kernel
+        assert kernel is not None
+        raw_call = (not self.skip_empty) or kernel.movement_has_call(mov_idx)
+        if not raw_call:
+            return False
+        if kernel.is_spillback_blocked(mov_idx):
+            kernel.note_controller_spillback_skip(mov_idx)
+            return False
+        return True
 
     def _barrier_clear(self, ts: SafeTrafficSignal, barrier_name: str) -> bool:
         """Return True when every movement in the barrier is completely RED."""
@@ -126,13 +131,16 @@ class ActuatedDualRingController:
             gapped = [self._update_movement_detectors(ts, m) for m in range(kernel.n_mov)]
             r_choice = self.ring_choice[ts_id]
 
-            # 1. Retire movements that maxed out or gapped out.
+            # 1. Retire movements that maxed out, gapped out, or hit downstream spillback after min_green.
             for r in (1, 2):
                 curr = r_choice[r]
                 if curr is None:
                     continue
                 if kernel.states[curr] != "GREEN":
                     r_choice[r] = None
+                elif kernel.elapsed[curr] >= kernel.min_green and kernel.is_spillback_blocked(curr):
+                    r_choice[r] = None
+                    kernel._tick_cut[curr] = True
                 elif gapped[curr]:
                     r_choice[r] = None
                     self.gap_outs += 1
@@ -216,6 +224,8 @@ def run_episode(
     min_green_override: Optional[int] = None,
     green_durations_override: Optional[list[int]] = None,
     scenario: Optional[str] = None,
+    spillback_enabled_override: Optional[bool] = None,
+    track_spillback_exposure: bool = False,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
     cfg = load_config(config_path)
@@ -226,11 +236,14 @@ def run_episode(
         "observation_class": NullObservationFunction,
         "reward_fn": lambda _ts: 0.0,
         "skip_empty_movements": bool(act_cfg.get("skip_empty_movements", True)),
+        "track_spillback_exposure": bool(track_spillback_exposure),
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
     if min_green_override is not None:
         env_kwargs["min_green"] = int(min_green_override)
+    if spillback_enabled_override is not None:
+        env_kwargs["spillback_enabled"] = bool(spillback_enabled_override)
 
     env = SafeSumoEnvironment(
         route_file=route_file,
@@ -265,6 +278,7 @@ def run_episode(
             "gap_outs": int(controller.gap_outs),
             "extensions_granted": int(controller.extensions_granted),
             "empty_skips": int(controller.empty_skips),
+            **env.get_spillback_stats(),
         }
     finally:
         env.close()

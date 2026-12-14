@@ -20,6 +20,8 @@ all_red_time = 2              # All-red / intergreen clearance duration in secon
 min_green = 8                 # Safety minimum green time per movement in seconds
 max_green = 60                # Maximum green time per movement in seconds (hard enforced)
 time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
+spillback_enabled = true      # Hard rule for all controllers: do not feed >80% full downstream road
+spillback_threshold = 0.80    # Maximum allowed downstream lane fullness fraction (0.80 = 80%)
 
 [phases]
 names = [
@@ -127,6 +129,14 @@ stopbar_hold_m = 12.0         # Queue-discharge presence zone near stop line (m)
 green_extension_s = 2.5       # Extend green by ~2.5 s per newly arriving car
 max_gap_s = 3.5               # End movement when gap since last active car >= max_gap_s
 skip_empty_movements = true   # Skip movements with no waiting/calling cars
+
+[spillback_stress]
+# Bottleneck stress scenario on validation seeds (throttle downstream exit J3->E to induce >80% corridor spillback)
+results_dir = "results/spillback_validation"
+bottleneck_edge = "J3_to_E"
+bottleneck_speed_mps = 0.45   # Severe work-zone/incident exit bottleneck (~1.6 km/h) so all controllers hit >80% spillback
+bottleneck_start_s = 300      # Apply downstream bottleneck at start of measured hour (after 300s warmup)
+bottleneck_end_s = 2400       # Clear incident after 35 minutes so remaining 25 min measures recovery/jams/teleports
 
 [training.stage_a]
 algorithm = "PPO"

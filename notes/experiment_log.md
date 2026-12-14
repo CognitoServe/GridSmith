@@ -440,4 +440,44 @@ Evaluated `baselines/actuated_dual_ring.py` (`1 s` loop detection, `+2.5 s` gree
   2. **Skipping empty movements eliminated wasted greens & starvation:** With `8 s` `min_green` + empty skipping (`~4,740–14,100` movement skips per hour in actuated), `Max-Pressure`'s anti-starvation `90 s` guard dropped from `~50–68` overrides/h down to `0.0–2.8` overrides/h, with `0` teleports and `0` safety violations everywhere.
   3. **Why Dual-Ring Max-Pressure beat Actuated Dual-Ring on average wait:** Actuated extended platoons up to `~40 s` (`~77 s` cycle), saving `20%` lost clearance time (`~4,000 s vs ~4,800 s`) and matching peak throughput (`~2,726–2,733/h`) & Evening travel time (`146.75 vs 146.86 s`), whereas Max-Pressure cycled faster (`~43–44 s` cycle, `8.1 s` greens) and used downstream queue pressure (`q_in - q_out`), cutting red queues for minor movements.
 * **Artifacts:** `results/dual_ring_baselines_val/` (`val_runs.csv`, `val_summary.csv`, `val_paired_runs.csv`, `val_paired_summary.csv`, `val_movements.csv`, `val_movement_summary.csv`, `dual_ring_baselines_val.png`).
-* **Next (waiting for owner OK):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the new 8-pair dual-ring environment, followed by Step 5 — cycle-level corridor PPO (`Stage D`).
+
+---
+
+## 2026-12-14 — Hard 80% Downstream Spillback Prevention Across All Controllers
+
+### What Changed & Why
+
+* **Hard Rule (`AGENTS.md` Section 5 Rule #7, `config/settings.toml`):** Added `spillback_enabled = true` and `spillback_threshold = 0.80` under `[signal_timings]` in [config/settings.toml](file:///d:/Traffic_Management/config/settings.toml). No controller (`Fixed-Time`, `Coordinated FT`, `Max-Pressure`, `Actuated Dual-Ring`, or future RL agents) can turn a movement green—or keep it green past `min_green = 8 s`—when its downstream road space occupancy exceeds `80%`.
+* **Two SUMO Measurement Pitfalls Solved in `envs/safe_env.py`:**
+  1. **`length + minGap` occupancy instead of SUMO `getLastStepOccupancy()`:** SUMO's built-in `getLastStepOccupancy()` counts vehicle body length only (`4.5 m`) and excludes `minGap` (`2.5 m`), so a 100% bumper-to-bumper jam plateaus around `0.64` and never crosses `0.80`. `DualRingMovementKernel._lanes_fullness` computes `sum(length + minGap) / sum(lane_length)` so `1.00 = 100%` bumper-to-bumper jam and `0.80 = 80%`.
+  2. **Primary downstream lane targeting (`load_network_spillback_lanes`):** Straight+left movements monitor their straight downstream lanes (`dir == "s"`) rather than averaging an empty right-turn pocket (`_2`) or blocking a cross road because `15%` left turns share a jammed corridor; dedicated right turns monitor both their direct receiving lane and full target edge.
+* **Unified Kernel + Controller Updates:** Enforced inside `DualRingMovementKernel.apply_target` (`envs/safe_env.py`, always respecting `min_green = 8 s` and `4 s yellow -> 2 s clearing`) with controller awareness in [actuated_dual_ring.py](file:///d:/Traffic_Management/baselines/actuated_dual_ring.py) and [max_pressure.py](file:///d:/Traffic_Management/baselines/max_pressure.py) so blocked movements do not trap barriers or anti-starvation guards. Refactored [fixed_time.py](file:///d:/Traffic_Management/baselines/fixed_time.py), [coordinated_fixed_time.py](file:///d:/Traffic_Management/baselines/coordinated_fixed_time.py), and [watch_checkpoint.py](file:///d:/Traffic_Management/agents/watch_checkpoint.py) onto `SafeSumoEnvironment` via `StaticScheduleController` so static baselines follow the same hard rule.
+* **Tests ([tests/test_spillback_prevention.py](file:///d:/Traffic_Management/tests/test_spillback_prevention.py)):** Verifies `78.88% <= 80%` stays green with `0` triggers, `81.80% > 80%` preserves `min_green = 8 s` before forcing red until drain `<= 80%`, cross-road `N1->S1` stays unblocked when `J1_to_J2` jams, and all 4 baseline runners obey spillback while disabling it leaks green.
+
+### Normal Validation Demand (`60` Runs: 4 Controllers × 3 Scenarios × 5 Val Seeds `501..905`)
+
+* Across all `60` validation runs with `spillback_enabled = true`, peak downstream lane fullness remained cleanly below `80%` (`13.7–29.1%` for `actuated_dual_ring`, `12.7–20.2%` for `max_pressure`, `14.7–43.5%` for `fixed_time`/`coordinated_fixed_time`), so the hard spillback gate triggered **`0` times** and caused **`0` safety violations** and **`0` teleports** (`0` regression on normal flow).
+* Updated comparison across all 4 controllers (`fixed_time` & `coordinated_fixed_time` running the `8 s` min-green / `60 s` max-green static schedule `[60, 8, 8, 8]`) is saved in `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`): `max_pressure` (`29.4 s / 30.8 s / 14.0 s`) and `actuated_dual_ring` (`34.1 s / 35.1 s / 16.1 s`) cut peak average waits by **83–85%** vs `fixed_time` (`204.4 s / 204.1 s / 47.6 s`) and `coordinated_fixed_time` (`199.7 s / 200.4 s / 49.3 s`).
+
+### Downstream Bottleneck Stress Test (`40` Runs: Morning Val Seeds `501..905`, `J3_to_E = 0.45 m/s` during `t = 300..2400 s`)
+
+Because normal validation demand never exceeds `44%` downstream fullness, `[spillback_stress]` in `config/settings.toml` throttles exit link `J3_to_E` to `0.45 m/s` (`~1.6 km/h`) for `35 min` (`t = 300..2400 s`) and clears it for recovery (`t = 2400..3900 s`), comparing **Spillback OFF** vs **Spillback ON (`0.80`)** on identical seeds (`5` val seeds × `4` controllers × `2` modes):
+
+| Controller | Mode | Peak Down. Fullness (%) | Triggers (`Cut / Den`) | Blocked (s) | Avg Queue (veh) | Avg Wait (s) | Max Wait (s) | Throughput (/h) | Teleports (`mean ± std`) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `actuated_dual_ring` | OFF | `99.91 ± 0.33%` | `0.0` | `0.0` | `96.99` | `128.01` | `898.8` | `2724.2` | `1.00 ± 1.22` (`5` total) |
+| `actuated_dual_ring` | **ON (`80%`)** | **`84.72 ± 0.73%`** | **`32.8 ± 8.5`** (`14.0 / 264.4`) | `278.4` | **`95.53`** | **`126.02`** | **`844.2`** | **`2725.0`** | **`0.00 ± 0.00` (`0` total)** |
+| `coordinated_fixed_time` | OFF | `97.58 ± 0.65%` | `0.0` | `0.0` | `226.04` | `275.10` | `2230.0` | `2347.4` | `5.20 ± 1.30` |
+| `coordinated_fixed_time` | **ON (`80%`)** | **`83.99 ± 0.52%`** | **`16.4 ± 3.8`** (`13.0 / 275.8`) | `288.8` | `227.92` | `277.59` | **`2173.8`** | **`2353.2`** | **`4.20 ± 1.64`** |
+| `fixed_time` | OFF | `96.41 ± 1.71%` | `0.0` | `0.0` | `228.23` | `280.36` | `2312.6` | `2365.0` | `4.40 ± 1.52` |
+| `fixed_time` | **ON (`80%`)** | **`85.60 ± 1.09%`** | **`18.4 ± 4.3`** (`10.6 / 327.2`) | `337.8` | `237.92` | `296.10` | `2303.4` | `2356.4` | `8.00 ± 9.03` |
+| `max_pressure` | OFF | `94.51 ± 2.95%` | `0.0` | `0.0` | `141.00` | `190.89` | `1612.4` | `2681.6` | `10.80 ± 8.50` |
+| `max_pressure` | **ON (`80%`)** | **`83.84 ± 0.95%`** | **`75.0 ± 34.5`** (`5.4 / 102.0`) | `106.0` | `143.05` | `193.86` | **`1579.8`** | `2675.2` | `11.20 ± 9.23` |
+
+*Note: Peak fullness stops just above `80%` (`~83.8–85.6%`) because vehicles already discharging inside the `min_green = 8 s` floor or clearing during `4 s` yellow enter the link before red seals it.*
+* **Effects observed on jams & teleports:**
+  1. **Downstream saturation prevented on every controller:** All `4` controllers dropped from `94.5–99.9%` gridlocked downstream links down to `83.8–85.6%` across all `5` seeds with `0` safety violations.
+  2. **`Actuated Dual-Ring` eliminated all teleports (`1.00 -> 0.00`, `5 -> 0` total):** Because `Actuated Dual-Ring` skips blocked corridor movements and immediately serves unblocked cross/opposing movements, hard `80%` gating prevented box lock and cut worst-vehicle `max_wait` by `-54.6 s` (`898.8 -> 844.2 s`) while holding `0` teleports across all `5/5` seeds (`3 -> 0` on seed `703`, `1 -> 0` on `804`, `1 -> 0` on `905`).
+  3. **Honest limitations on `Fixed-Time` and `Max-Pressure`:** Blocking green into `J3_to_E` cannot increase exit capacity past the `0.45 m/s` physical bottleneck — it moves the queue onto upstream links (`J2_to_J3`, `J1_to_J2`). `Coordinated FT` improved teleports (`5.2 -> 4.2`, winning `3/5` seeds), whereas blind `Fixed-Time` held upstream queues static longer in seed `804` (`6 -> 24` teleports), and `Max-Pressure` still stalled approaches (`10.8 -> 11.2` teleports) due to high switching lost time (`~4,666 s`) and `90 s` guard overrides (`37.6/h`).
+* **Artifacts:** `results/spillback_validation/` (`stress_runs.csv`, `stress_summary.csv`, `stress_paired_effect.csv`, `spillback_comparison.png`).
+* **Next (waiting for owner OK):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the dual-ring environment (with the hard `80%` spillback gate active), followed by Step 5 — cycle-level corridor PPO (`Stage D`).

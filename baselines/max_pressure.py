@@ -52,6 +52,7 @@ class MaxPressureController:
             in_queues: list[int] = [0] * self.n_mov
             mov_pressures: list[float] = [0.0] * self.n_mov
             has_call: list[bool] = [False] * self.n_mov
+            is_blocked: list[bool] = [False] * self.n_mov
 
             for m_idx, movements in enumerate(self.mov_links[ts_id]):
                 total_in = 0
@@ -68,7 +69,15 @@ class MaxPressureController:
 
                 in_queues[m_idx] = total_in
                 mov_pressures[m_idx] = pressure
-                has_call[m_idx] = (not ts.skip_empty_movements) or kernel.movement_has_call(m_idx)
+                raw_call = (not ts.skip_empty_movements) or kernel.movement_has_call(m_idx)
+                blocked = kernel.is_spillback_blocked(m_idx)
+                is_blocked[m_idx] = blocked
+                if blocked and raw_call:
+                    if kernel.states[m_idx] == "GREEN" and kernel.elapsed[m_idx] >= kernel.min_green:
+                        kernel._tick_cut[m_idx] = True
+                    else:
+                        kernel.note_controller_spillback_skip(m_idx)
+                has_call[m_idx] = raw_call and (not blocked)
 
                 if kernel.states[m_idx] == "GREEN":
                     self.red_wait[ts_id][m_idx] = 0
@@ -77,7 +86,7 @@ class MaxPressureController:
                 else:
                     self.red_wait[ts_id][m_idx] = 0
 
-            def pair_score(p_idx: int) -> tuple[bool, bool, float]:
+            def pair_score(p_idx: int) -> tuple[bool, float, bool]:
                 m1, m2 = self.spec.pair_movements[p_idx]
                 active_movs = [m for m in (m1, m2) if has_call[m] and kernel.cooldown_s[m] <= 0]
                 any_call = len(active_movs) > 0
@@ -87,12 +96,12 @@ class MaxPressureController:
 
             best_phase = max(range(len(self.spec.pair_movements)), key=pair_score)
 
-            # Anti-starvation check across individual movements.
+            # Anti-starvation check across individual non-blocked movements.
             chosen = best_phase
             starved = [
                 (self.red_wait[ts_id][m], m)
                 for m in range(self.n_mov)
-                if in_queues[m] > 0 and self.red_wait[ts_id][m] >= self.max_red_wait
+                if in_queues[m] > 0 and self.red_wait[ts_id][m] >= self.max_red_wait and not is_blocked[m]
             ]
             if starved:
                 starved_m = max(starved)[1]
@@ -122,6 +131,8 @@ def run_episode(
     min_green_override: Optional[int] = None,
     green_durations_override: Optional[list[int]] = None,
     scenario: Optional[str] = None,
+    spillback_enabled_override: Optional[bool] = None,
+    track_spillback_exposure: bool = False,
 ) -> dict:
     """Run one dual-ring Max-Pressure episode and return telemetry."""
     cfg = load_config(config_path)
@@ -129,11 +140,14 @@ def run_episode(
     env_kwargs: dict = {
         "observation_class": NullObservationFunction,
         "reward_fn": lambda _ts: 0.0,
+        "track_spillback_exposure": bool(track_spillback_exposure),
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
     if min_green_override is not None:
         env_kwargs["min_green"] = int(min_green_override)
+    if spillback_enabled_override is not None:
+        env_kwargs["spillback_enabled"] = bool(spillback_enabled_override)
 
     env = SafeSumoEnvironment(
         route_file=route_file,
@@ -161,6 +175,10 @@ def run_episode(
         while not done["__all__"]:
             actions = controller.select_actions()
             _, _, done, _ = env.step(actions)
-        return {"sim_step": env.sim_step, "guard_overrides": int(controller.guard_overrides)}
+        return {
+            "sim_step": env.sim_step,
+            "guard_overrides": int(controller.guard_overrides),
+            **env.get_spillback_stats(),
+        }
     finally:
         env.close()

@@ -77,8 +77,9 @@ Safety comes from rules, not from the score. These are enforced by the environme
 4. **Safety minimum green** (`8 s`, set in config — updated from `15 s` with owner approval for dual-ring responsiveness). Every movement that turns green stays green at least `8 s`.
 5. **Maximum green** (`60 s`, set in config). Every movement is forced to turn yellow after `60 s` of continuous green.
 6. **Skip empty movements:** Do not turn green any movement with no waiting cars.
+7. **Spillback prevention (hard rule for all controllers):** Do not give (or keep past `min_green`) green to a movement whose downstream road is more than `80%` full (`spillback_threshold = 0.80` in config).
 
-Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Automated tests fail if any conflicting green, right-vs-oncoming-straight overlap, missing clearance, or `< 8 s` / `> 60 s` green ever happens.
+Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Automated tests fail if any conflicting green, right-vs-oncoming-straight overlap, missing clearance, `< 8 s` / `> 60 s` green, or green into a `> 80%` full downstream road (after `min_green`) ever happens.
 
 ## 6\. Reward (the score), built step by step
 

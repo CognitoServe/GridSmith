@@ -403,6 +403,9 @@ def evaluate_run(
     min_green_override: int | None = None,
     green_durations_override: list[int] | None = None,
     route_dir: Path | None = None,
+    spillback_enabled_override: bool | None = None,
+    track_spillback_exposure: bool = False,
+    bottleneck_cfg: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     demand_cfg = cfg["demand"]
@@ -455,11 +458,28 @@ def evaluate_run(
     in_lanes = sorted(in_lane_set)
     veh_j_wait: dict[str, dict[str, int]] = {j: {} for j in j_ids}
 
-    state_holder: dict = {"sumo": None}
+    state_holder: dict = {"sumo": None, "env": None, "warmup_sb": None, "bn_active": False}
+    bn_edge = str(bottleneck_cfg["bottleneck_edge"]) if bottleneck_cfg else ""
+    bn_speed = float(bottleneck_cfg["bottleneck_speed_mps"]) if bottleneck_cfg else 0.0
+    bn_start = int(bottleneck_cfg["bottleneck_start_s"]) if bottleneck_cfg else 0
+    bn_end = int(bottleneck_cfg["bottleneck_end_s"]) if bottleneck_cfg else 0
+    orig_edge_speed = float(cfg["network"]["main_road_speed_mps"])
 
     def on_step(sim_step: float, states: dict[str, str]) -> None:
         nonlocal phase_switches, teleports
         sumo = state_holder["sumo"]
+        env_obj = state_holder["env"]
+        t_sec = int(round(sim_step))
+        if bottleneck_cfg and sumo is not None:
+            if bn_start <= t_sec < bn_end and not state_holder["bn_active"]:
+                sumo.edge.setMaxSpeed(bn_edge, bn_speed)
+                state_holder["bn_active"] = True
+            elif t_sec >= bn_end and state_holder["bn_active"]:
+                sumo.edge.setMaxSpeed(bn_edge, orig_edge_speed)
+                state_holder["bn_active"] = False
+        if t_sec == warmup_s and env_obj is not None and state_holder["warmup_sb"] is None:
+            state_holder["warmup_sb"] = env_obj.get_spillback_stats()
+
         teleported_now: set[str] = set()
         if sumo is not None:
             tp_ids = sumo.simulation.getStartingTeleportIDList()
@@ -530,6 +550,7 @@ def evaluate_run(
 
         def on_start(env) -> None:
             state_holder["sumo"] = env.sumo
+            state_holder["env"] = env
 
         ep_info = runner_mod.run_episode(
             route_file=route_file,
@@ -542,6 +563,8 @@ def evaluate_run(
             min_green_override=min_green_override,
             green_durations_override=green_durations_override,
             scenario=scenario,
+            spillback_enabled_override=spillback_enabled_override,
+            track_spillback_exposure=track_spillback_exposure,
         )
         avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
             tripinfo_path, warmup_s, total_s
@@ -626,9 +649,29 @@ def evaluate_run(
             flush=True,
         )
 
+    ep_info = ep_info or {}
+    warm_sb = state_holder["warmup_sb"] or {}
+    sb_triggers = max(0, int(ep_info.get("spillback_triggers", 0)) - int(warm_sb.get("spillback_triggers", 0)))
+    sb_cutoffs = max(0, int(ep_info.get("spillback_cutoffs", 0)) - int(warm_sb.get("spillback_cutoffs", 0)))
+    sb_denials = max(0, int(ep_info.get("spillback_denials", 0)) - int(warm_sb.get("spillback_denials", 0)))
+    sb_blocked_s = max(0, int(ep_info.get("spillback_blocked_s", 0)) - int(warm_sb.get("spillback_blocked_s", 0)))
+    sb_demand_blk_s = max(
+        0, int(ep_info.get("spillback_demand_blocked_s", 0)) - int(warm_sb.get("spillback_demand_blocked_s", 0))
+    )
+    sb_over_80_s = max(
+        0, int(ep_info.get("spillback_over_thresh_s", 0)) - int(warm_sb.get("spillback_over_thresh_s", 0))
+    )
+    sb_max_full_pct = round(100.0 * float(ep_info.get("max_downstream_fullness", 0.0)), 2)
+    sb_enabled = bool(
+        cfg["signal_timings"].get("spillback_enabled", True)
+        if spillback_enabled_override is None
+        else spillback_enabled_override
+    )
+
     row = {
         "min_green_s": min_green_s,
         "max_green_s": max_green_s,
+        "spillback_enabled": sb_enabled,
         "controller": controller_name,
         "scenario": scenario,
         "seed": seed,
@@ -651,10 +694,17 @@ def evaluate_run(
         "cycle_length_s": cycle_length_s,
         "cars_served_green_total": total_served_mov,
         "cars_served_per_green": cars_served_per_movement_green,
-        "gap_outs": int((ep_info or {}).get("gap_outs", 0)),
-        "extensions_granted": int((ep_info or {}).get("extensions_granted", 0)),
-        "empty_skips": int((ep_info or {}).get("empty_skips", 0)),
+        "gap_outs": int(ep_info.get("gap_outs", 0)),
+        "extensions_granted": int(ep_info.get("extensions_granted", 0)),
+        "empty_skips": int(ep_info.get("empty_skips", 0)),
         "guard_overrides": guard_overrides,
+        "spillback_triggers": sb_triggers,
+        "spillback_cutoffs": sb_cutoffs,
+        "spillback_denials": sb_denials,
+        "spillback_blocked_s": sb_blocked_s,
+        "spillback_demand_blocked_s": sb_demand_blk_s,
+        "spillback_over_thresh_s": sb_over_80_s,
+        "max_downstream_fullness_pct": sb_max_full_pct,
         "safety_violations": safety_violations,
         "teleports": teleports,
     }
@@ -671,6 +721,7 @@ def _format_row(res: dict) -> str:
         f"q={res['avg_queue_length']:5.1f} | pend={res['avg_waiting_to_enter']:4.2f} | "
         f"depDel={res['avg_depart_delay_s']:4.2f}s | tput={res['throughput_per_hour']:6.0f}/h | "
         f"sw={res['num_phase_switches']:3d} | ov={res.get('guard_overrides', 0):2d} | "
+        f"sb={res.get('spillback_triggers', 0):2d}({res.get('spillback_blocked_s', 0):3d}s,{res.get('max_downstream_fullness_pct', 0.0):4.1f}%) | "
         f"viol={res['safety_violations']} | tel={res['teleports']}"
     )
 
@@ -734,38 +785,46 @@ def make_comparison_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
 
 
 def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame, out_path: Path) -> None:
-    """Render 2x3 comparison chart for Actuated Dual-Ring vs Max-Pressure on validation seeds."""
-    series = [
-        ("actuated_dual_ring", "Actuated Dual-Ring (8s minG)", "#2b83ba"),
-        ("max_pressure", "Max-Pressure Dual-Ring (8s minG)", "#1b7837"),
+    """Render 2x3 comparison chart across all evaluated controllers on validation seeds."""
+    all_series = [
+        ("fixed_time", "Fixed-Time (8s/60s)", "#bababa"),
+        ("coordinated_fixed_time", "Coordinated FT (8s/60s)", "#fdae61"),
+        ("max_pressure", "Max-Pressure Dual-Ring", "#1b7837"),
+        ("actuated_dual_ring", "Actuated Dual-Ring", "#2b83ba"),
     ]
+    present = set(summary_df["controller"].unique())
+    series = [s for s in all_series if s[0] in present]
     metrics = [
         ("avg_waiting_time_s", "Seconds", "Average Waiting Time (Val 5 seeds)"),
         ("max_waiting_time_s", "Seconds", "Max Waiting Time (Trip Total)"),
         ("avg_travel_time_s", "Seconds", "Average Travel Time"),
         ("avg_queue_length", "Stopped Cars (J1+J2+J3)", "Average Queue Length"),
         ("throughput_per_hour", "Vehicles / Hour", "Throughput per Hour"),
-        ("cycle_length_s", "Seconds", "Mean Barrier Cycle Length"),
+        ("cycle_length_s", "Seconds", "Mean Barrier / Cycle Length"),
     ]
 
-    fig, axes = plt.subplots(2, 3, figsize=(14.5, 8.2))
+    fig, axes = plt.subplots(2, 3, figsize=(15.0, 8.4))
     x = list(range(len(SCENARIOS)))
-    width = 0.34
+    n_s = max(1, len(series))
+    width = min(0.34, 0.78 / n_s)
 
     for ax, (col, ylabel, title) in zip(axes.flat, metrics):
+        max_top = 1.0
         for idx, (ctrl, label, color) in enumerate(series):
             means, stds = [], []
             for sc in SCENARIOS:
                 row = summary_df[(summary_df["controller"] == ctrl) & (summary_df["scenario"] == sc)]
                 means.append(float(row[f"{col}_mean"].iloc[0]) if not row.empty else 0.0)
                 stds.append(float(row[f"{col}_std"].iloc[0]) if not row.empty else 0.0)
-            offset = (idx - 0.5) * width
+            offset = (idx - (n_s - 1) / 2.0) * width
             xs = [pos + offset for pos in x]
-            ax.bar(xs, means, width, yerr=stds, capsize=3, label=label, color=color, edgecolor="black", linewidth=0.4)
-            y_span = max([m + s for m, s in zip(means, stds)] + [1.0])
+            ax.bar(xs, means, width, yerr=stds, capsize=2.5, label=label, color=color, edgecolor="black", linewidth=0.4)
+            top = max([m + s for m, s in zip(means, stds)] + [1.0])
+            max_top = max(max_top, top)
             for pos, m, s in zip(xs, means, stds):
-                ax.text(pos, m + s + 0.015 * y_span, f"{m:.1f}", ha="center", va="bottom", fontsize=8)
-        ax.set_ylim(0, max(ax.get_ylim()[1], 1.12 * max(m + s for m, s in zip(means, stds)) if means else 1.0))
+                txt = f"{m:.0f}" if abs(m) >= 500 else f"{m:.1f}"
+                ax.text(pos, m + s + 0.015 * top, txt, ha="center", va="bottom", fontsize=6.5)
+        ax.set_ylim(0, max(ax.get_ylim()[1], 1.14 * max_top))
 
         ax.set_xticks(x)
         ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
@@ -774,9 +833,9 @@ def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame
         ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=2, fontsize=9.5)
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=n_s, fontsize=9.0)
     fig.suptitle(
-        "Dual-Ring Baselines (Validation Seeds 501-905 | minG=8s, Y=4s, AR=2s, maxG=60s)",
+        "All Controllers with Hard 80% Spillback Gate (Val Seeds 501-905 | minG=8s, Y=4s, AR=2s, maxG=60s)",
         fontsize=12.5,
         y=0.985,
     )
@@ -843,9 +902,11 @@ def build_val_paired_comparison(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
     return pair_df, pd.DataFrame(sum_rows)
 
 
-def _run_task(task: tuple[int, str, str, int, Optional[str]]) -> tuple[dict, list[dict]]:
+def _run_task(
+    task: tuple[int, str, str, int, Optional[str], Optional[bool], bool, Optional[dict]],
+) -> tuple[dict, list[dict]]:
     """Worker entrypoint for parallel baseline execution."""
-    max_green_s, ctrl, scenario, seed, route_dir_str = task
+    max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -861,10 +922,13 @@ def _run_task(task: tuple[int, str, str, int, Optional[str]]) -> tuple[dict, lis
         phase_map=phase_map,
         collect_junction_stats=(int(max_green_s) == 60),
         route_dir=r_dir,
+        spillback_enabled_override=sb_override,
+        track_spillback_exposure=track_exp,
+        bottleneck_cfg=bn_cfg,
     )
 
 
-def build_summary(df: pd.DataFrame) -> pd.DataFrame:
+def build_summary(df: pd.DataFrame, extra_group_cols: Optional[list[str]] = None) -> pd.DataFrame:
     """Aggregate mean and std across seeds per controller, scenario, and timing setup."""
     agg_cols = [
         "avg_travel_time_s",
@@ -890,10 +954,20 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
         "extensions_granted",
         "empty_skips",
         "guard_overrides",
+        "spillback_triggers",
+        "spillback_cutoffs",
+        "spillback_denials",
+        "spillback_blocked_s",
+        "spillback_demand_blocked_s",
+        "spillback_over_thresh_s",
+        "max_downstream_fullness_pct",
         "safety_violations",
         "teleports",
     ]
-    group_cols = ["min_green_s", "max_green_s", "controller", "scenario"] if "min_green_s" in df.columns else ["max_green_s", "controller", "scenario"]
+    base_cols = ["min_green_s", "max_green_s"] if "min_green_s" in df.columns else ["max_green_s"]
+    if extra_group_cols:
+        base_cols.extend(extra_group_cols)
+    group_cols = base_cols + ["controller", "scenario"]
     present_cols = [c for c in agg_cols if c in df.columns]
     summary = df.groupby(group_cols, as_index=False)[present_cols].agg(["mean", "std"])
     summary.columns = [
@@ -902,10 +976,115 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
     return summary
 
 
+def build_spillback_effect_table(stress_df: pd.DataFrame) -> pd.DataFrame:
+    """Pair OFF vs ON (80% threshold) by (controller, scenario, seed) to show jam & teleport impact."""
+    off_df = stress_df[~stress_df["spillback_enabled"]].set_index(["controller", "scenario", "seed"])
+    on_df = stress_df[stress_df["spillback_enabled"]].set_index(["controller", "scenario", "seed"])
+    common = sorted(
+        set(off_df.index) & set(on_df.index),
+        key=lambda k: (CONTROLLERS.index(k[0]), SCENARIOS.index(k[1]), k[2]),
+    )
+    rows: list[dict] = []
+    for ctrl, sc, seed in common:
+        off_r = off_df.loc[(ctrl, sc, seed)]
+        on_r = on_df.loc[(ctrl, sc, seed)]
+        rows.append(
+            {
+                "controller": ctrl,
+                "scenario": sc,
+                "seed": seed,
+                "off_teleports": int(off_r["teleports"]),
+                "on_teleports": int(on_r["teleports"]),
+                "teleport_reduction": int(off_r["teleports"]) - int(on_r["teleports"]),
+                "off_avg_queue": float(off_r["avg_queue_length"]),
+                "on_avg_queue": float(on_r["avg_queue_length"]),
+                "off_max_pending": int(off_r["max_waiting_to_enter"]),
+                "on_max_pending": int(on_r["max_waiting_to_enter"]),
+                "off_avg_wait_s": float(off_r["avg_waiting_time_s"]),
+                "on_avg_wait_s": float(on_r["avg_waiting_time_s"]),
+                "off_max_wait_s": float(off_r["max_waiting_time_s"]),
+                "on_max_wait_s": float(on_r["max_waiting_time_s"]),
+                "off_throughput_h": float(off_r["throughput_per_hour"]),
+                "on_throughput_h": float(on_r["throughput_per_hour"]),
+                "on_spillback_triggers": int(on_r["spillback_triggers"]),
+                "on_spillback_blocked_s": int(on_r["spillback_blocked_s"]),
+                "off_max_fullness_pct": float(off_r["max_downstream_fullness_pct"]),
+                "on_max_fullness_pct": float(on_r["max_downstream_fullness_pct"]),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def make_spillback_stress_chart(stress_summary_df: pd.DataFrame, out_path: Path) -> None:
+    """Render 2x2 chart comparing Spillback OFF vs ON across all 4 controllers under bottleneck stress."""
+    ctrls = [c for c in CONTROLLERS if c in set(stress_summary_df["controller"])]
+    labels_short = {
+        "fixed_time": "Fixed-Time",
+        "coordinated_fixed_time": "Coord. FT",
+        "max_pressure": "Max-Pressure",
+        "actuated_dual_ring": "Actuated DR",
+    }
+    panels = [
+        ("teleports", "Teleports (5-seed mean)", "Gridlock Teleports (0 = Clean)"),
+        ("max_downstream_fullness_pct", "Peak Fullness (%)", "Peak Downstream Lane Fullness (%)"),
+        ("avg_queue_length", "Stopped Cars", "Average Intersection Queue (J1+J2+J3)"),
+        ("spillback_triggers", "Discrete Gate Triggers", "Spillback 80% Gate Triggers (ON Mode)"),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(13.5, 8.2))
+    x = list(range(len(ctrls)))
+    width = 0.35
+
+    for ax, (col, ylabel, title) in zip(axes.flat, panels):
+        modes = [(True, "Spillback ON (80%)", "#1b7837")] if col == "spillback_triggers" else [
+            (False, "Spillback OFF", "#d7191c"),
+            (True, "Spillback ON (80%)", "#1b7837"),
+        ]
+        max_top = 1.0
+        for idx, (enabled, lbl, color) in enumerate(modes):
+            means, stds = [], []
+            for ctrl in ctrls:
+                sub = stress_summary_df[
+                    (stress_summary_df["controller"] == ctrl)
+                    & (stress_summary_df["spillback_enabled"] == enabled)
+                ]
+                means.append(float(sub[f"{col}_mean"].iloc[0]) if not sub.empty else 0.0)
+                stds.append(float(sub[f"{col}_std"].iloc[0]) if not sub.empty else 0.0)
+            offset = 0.0 if len(modes) == 1 else (idx - 0.5) * width
+            w_bar = width * 1.4 if len(modes) == 1 else width
+            xs = [pos + offset for pos in x]
+            ax.bar(xs, means, w_bar, yerr=stds, capsize=3, label=lbl, color=color, edgecolor="black", linewidth=0.4)
+            top = max([m + s for m, s in zip(means, stds)] + [1.0])
+            max_top = max(max_top, top)
+            for pos, m, s in zip(xs, means, stds):
+                ax.text(pos, m + s + 0.02 * max_top, f"{m:.1f}", ha="center", va="bottom", fontsize=8)
+        if col == "max_downstream_fullness_pct":
+            ax.axhline(80.0, color="black", linestyle="--", linewidth=1.1, label="80% threshold")
+            max_top = max(max_top, 102.0)
+        ax.set_ylim(0, 1.18 * max_top)
+        ax.set_xticks(x)
+        ax.set_xticklabels([labels_short[c] for c in ctrls])
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+    handles, labels = axes[0, 1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=3, fontsize=9.0)
+    fig.suptitle(
+        "Downstream Exit Bottleneck Stress Test (Val Morning 5 seeds | J3_to_E throttled t=300..2400s)",
+        fontsize=12.5,
+        y=0.985,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
-    """Run baseline evaluations (legacy test suite or --dual-ring-val on validation seeds)."""
+    """Run baseline evaluations (legacy test suite, --dual-ring-val, or --spillback-stress)."""
     parser = argparse.ArgumentParser(description="Run baseline traffic signal evaluations.")
-    parser.add_argument("--dual-ring-val", action="store_true", help="Run Actuated Dual-Ring & Max-Pressure on validation seeds only.")
+    parser.add_argument("--dual-ring-val", action="store_true", help="Run baselines on validation seeds only.")
+    parser.add_argument("--spillback-stress", action="store_true", help="Run bottleneck OFF vs ON stress test on val seeds.")
     parser.add_argument("--controllers", nargs="+", default=None, choices=CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
@@ -914,13 +1093,36 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config()
-    if args.dual_ring_val:
-        controllers = args.controllers or ["actuated_dual_ring", "max_pressure"]
+    if args.spillback_stress:
+        sb_cfg = cfg["spillback_stress"]
+        controllers = args.controllers or CONTROLLERS
+        scenarios = args.scenarios or ["morning"]
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / sb_cfg["results_dir"]
+        tasks = [
+            (mg, ctrl, sc, seed, str(route_dir), enabled, True, sb_cfg)
+            for enabled in (False, True)
+            for mg in max_greens
+            for sc in scenarios
+            for seed in seeds
+            for ctrl in controllers
+        ]
+    elif args.dual_ring_val:
+        controllers = args.controllers or CONTROLLERS
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
         seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
         max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
         route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
         out_dir = ROOT / cfg["baselines"]["dual_ring_val_results_dir"]
+        tasks = [
+            (mg, ctrl, sc, seed, str(route_dir), True, True, None)
+            for mg in max_greens
+            for sc in scenarios
+            for seed in seeds
+            for ctrl in controllers
+        ]
     else:
         controllers = args.controllers or CONTROLLERS
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
@@ -928,14 +1130,13 @@ def main() -> None:
         max_greens = [int(m) for m in (args.max_greens or [30, 60])]
         route_dir = ROOT / cfg["demand"]["output_dir"]
         out_dir = ROOT / cfg["baselines"]["results_dir"]
-
-    tasks = [
-        (mg, ctrl, sc, seed, str(route_dir))
-        for mg in max_greens
-        for sc in scenarios
-        for seed in seeds
-        for ctrl in controllers
-    ]
+        tasks = [
+            (mg, ctrl, sc, seed, str(route_dir), None, False, None)
+            for mg in max_greens
+            for sc in scenarios
+            for seed in seeds
+            for ctrl in controllers
+        ]
     rows: list[dict] = []
     j_rows_60s: list[dict] = []
     m_rows_60s: list[dict] = []
@@ -962,13 +1163,24 @@ def main() -> None:
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
     ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
     new_df = pd.DataFrame(rows).sort_values(
-        by=["max_green_s", "scenario", "seed", "controller"],
+        by=["spillback_enabled", "max_green_s", "scenario", "seed", "controller"],
         key=lambda col: (
             col.map(sc_order) if col.name == "scenario"
             else col.map(ctrl_order) if col.name == "controller"
             else col
         ),
     ).reset_index(drop=True)
+
+    if args.spillback_stress:
+        new_df.to_csv(out_dir / "stress_runs.csv", index=False)
+        stress_sum = build_summary(new_df, extra_group_cols=["spillback_enabled"])
+        stress_sum.to_csv(out_dir / "stress_summary.csv", index=False)
+        effect_df = build_spillback_effect_table(new_df)
+        effect_df.to_csv(out_dir / "stress_paired_effect.csv", index=False)
+        make_spillback_stress_chart(stress_sum, out_dir / "spillback_comparison.png")
+        print(f"Saved spillback stress results ({len(new_df)} runs) + chart to {out_dir}")
+        return
+
     summary = build_summary(new_df)
 
     if args.dual_ring_val:

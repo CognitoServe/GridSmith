@@ -54,3 +54,4 @@ Enforced on every 1-second simulation tick per movement:
 * **Yellow:** `4 s` whenever any active green movement turns off.
 * **All-red / intergreen clearance:** `2 s` after yellow before any conflicting movement may turn green.
 * **Skip empty movements:** Any movement with `0` waiting/calling cars is kept red instead of wasting minimum green.
+* **Spillback prevention:** No movement may turn green (or stay green past `min_green = 8 s`) when its downstream road exceeds `80%` space fullness (`spillback_threshold = 0.80` in `config/settings.toml`).

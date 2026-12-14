@@ -170,6 +170,52 @@ def load_network_foes(net_file: Union[str, Path]) -> dict[str, list[set[int]]]:
     return foes_by_tl
 
 
+def load_network_spillback_lanes(
+    net_file: Union[str, Path], spec: DualRingSpec
+) -> dict[str, tuple[tuple[tuple[str, ...], ...], ...]]:
+    """Build per-junction downstream lane-group tuples for each dual-ring movement.
+
+    For straight+left movements, only downstream straight (``dir=='s'``) lanes are monitored so
+    unused right-turn pockets do not dilute straight jams and minority left turns do not falsely
+    block unjammed cross-road straight traffic. For right-turn-only movements, both their direct
+    receiving lane(s) and full receiving edge lanes are monitored.
+    """
+    root = ET.parse(net_file).getroot()
+    edge_lanes: dict[str, tuple[str, ...]] = {}
+    for edge in root.findall("edge"):
+        eid = edge.attrib["id"]
+        if eid.startswith(":"):
+            continue
+        edge_lanes[eid] = tuple(l.attrib["id"] for l in edge.findall("lane"))
+
+    conns_by_tl: dict[str, dict[int, tuple[str, str, str]]] = {}
+    for conn in root.findall("./connection[@tl]"):
+        tl = conn.attrib["tl"]
+        k = int(conn.attrib["linkIndex"])
+        to_edge = conn.attrib["to"]
+        to_lane = f"{to_edge}_{conn.attrib['toLane']}"
+        conns_by_tl.setdefault(tl, {})[k] = (conn.attrib.get("dir", ""), to_edge, to_lane)
+
+    out: dict[str, tuple[tuple[tuple[str, ...], ...], ...]] = {}
+    for tl, conn_map in conns_by_tl.items():
+        mov_groups: list[tuple[tuple[str, ...], ...]] = []
+        for link_group in spec.link_groups:
+            targets = [conn_map[k] for k in link_group if k in conn_map]
+            s_lanes = tuple(dict.fromkeys(tl_id for c_dir, _te, tl_id in targets if c_dir == "s"))
+            all_lanes = tuple(dict.fromkeys(tl_id for _c_dir, _te, tl_id in targets))
+            if s_lanes:
+                mov_groups.append((s_lanes,))
+            else:
+                direct = all_lanes
+                to_edges = tuple(dict.fromkeys(te for _c_dir, te, _tl in targets if te in edge_lanes))
+                edge_all = tuple(dict.fromkeys(lid for te in to_edges for lid in edge_lanes[te]))
+                groups = [g for g in (direct, edge_all) if g]
+                deduped = tuple(dict.fromkeys(groups))
+                mov_groups.append(deduped)
+        out[tl] = tuple(mov_groups)
+    return out
+
+
 def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple[int, int]]:
     """Return any pairs of link indices (i, j) that are both green and marked as foes."""
     green_indices = [idx for idx, ch in enumerate(state) if ch in ("G", "g")]
@@ -340,6 +386,13 @@ class DualRingMovementKernel:
         max_green: int,
         call_zone_m: float = 45.0,
         foes_by_link: Optional[list[set[int]]] = None,
+        spillback_enabled: bool = True,
+        spillback_threshold: float = 0.80,
+        mov_spillback_groups: Optional[tuple[tuple[tuple[str, ...], ...], ...]] = None,
+        track_spillback_exposure: bool = False,
+        managed_by_env: bool = False,
+        step_lane_occ_cache: Optional[dict[str, float]] = None,
+        veh_space_cache: Optional[dict[str, float]] = None,
     ) -> None:
         self.sumo = sumo
         self.ts_id = ts_id
@@ -351,6 +404,10 @@ class DualRingMovementKernel:
         self.call_zone_m = float(call_zone_m)
         self.n_mov = len(spec.movement_names)
         self.mov_foes = movement_foe_matrix(spec, foes_by_link)
+        self.spillback_enabled = bool(spillback_enabled)
+        self.spillback_threshold = float(spillback_threshold)
+        self.track_spillback_exposure = bool(track_spillback_exposure)
+        self._managed_by_env = bool(managed_by_env)
 
         links = sumo.trafficlight.getControlledLinks(ts_id)
         in_lanes: list[tuple[str, ...]] = []
@@ -367,23 +424,78 @@ class DualRingMovementKernel:
                             lane_lens[l_in] = float(sumo.lane.getLength(l_in))
                     if l_out not in m_out:
                         m_out.append(l_out)
+                        if l_out not in lane_lens:
+                            lane_lens[l_out] = float(sumo.lane.getLength(l_out))
             in_lanes.append(tuple(m_in))
             out_lanes.append(tuple(m_out))
         self.mov_in_lanes = tuple(in_lanes)
         self.mov_out_lanes = tuple(out_lanes)
+        if mov_spillback_groups is not None:
+            self.mov_spillback_groups = mov_spillback_groups
+        else:
+            self.mov_spillback_groups = tuple(((ol,),) if ol else () for ol in self.mov_out_lanes)
+        for groups in self.mov_spillback_groups:
+            for grp in groups:
+                for lane_id in grp:
+                    if lane_id not in lane_lens:
+                        lane_lens[lane_id] = float(sumo.lane.getLength(lane_id))
         self.lane_lengths = lane_lens
 
         self.states: list[str] = ["RED"] * self.n_mov
         self.elapsed: list[int] = [0] * self.n_mov
         self.cooldown_s: list[int] = [0] * self.n_mov
+        self.veh_space_cache: dict[str, float] = veh_space_cache if veh_space_cache is not None else {}
+        self.step_lane_occ_cache: dict[str, float] = (
+            step_lane_occ_cache if step_lane_occ_cache is not None else {}
+        )
+        self._step_has_call_cache: dict[int, bool] = {}
+        self._step_fullness_cache: dict[int, float] = {}
+        self.spillback_triggers = 0
+        self.spillback_cutoffs = 0
+        self.spillback_denials = 0
+        self.spillback_blocked_s = 0
+        self.spillback_demand_blocked_s = 0
+        self.spillback_over_thresh_s = 0
+        self.max_downstream_fullness = 0.0
+        self._active_spillback_ep: list[bool] = [False] * self.n_mov
+        self._tick_cut: list[bool] = [False] * self.n_mov
+        self._tick_denied: list[bool] = [False] * self.n_mov
+        self._tick_skipped: list[bool] = [False] * self.n_mov
 
-    def reset_state(self, start_movements: Optional[set[int]] = None) -> None:
+    def clear_step_caches(self) -> None:
+        """Clear per-second memoized movement call and downstream occupancy lookups."""
+        self._step_has_call_cache.clear()
+        self._step_fullness_cache.clear()
+        if not self._managed_by_env:
+            self.step_lane_occ_cache.clear()
+
+    def reset_state(self, start_movements: Optional[set[int]] = None, initial_elapsed: int = 0) -> None:
         """Reset all movement state machines to RED or an approved initial movement set."""
         self.states = ["RED"] * self.n_mov
         self.elapsed = [0] * self.n_mov
         self.cooldown_s = [0] * self.n_mov
+        self.veh_space_cache = {}
+        self.step_lane_occ_cache.clear()
+        self._step_has_call_cache.clear()
+        self._step_fullness_cache.clear()
+        self.spillback_triggers = 0
+        self.spillback_cutoffs = 0
+        self.spillback_denials = 0
+        self.spillback_blocked_s = 0
+        self.spillback_demand_blocked_s = 0
+        self.spillback_over_thresh_s = 0
+        self.max_downstream_fullness = 0.0
+        self._active_spillback_ep = [False] * self.n_mov
+        self._tick_cut = [False] * self.n_mov
+        self._tick_denied = [False] * self.n_mov
+        self._tick_skipped = [False] * self.n_mov
         if start_movements:
             self.apply_target(start_movements)
+            if initial_elapsed > 0:
+                init_e = int(initial_elapsed)
+                for m in range(self.n_mov):
+                    if self.states[m] == "GREEN":
+                        self.elapsed[m] = min(init_e, max(0, self.max_green - 1))
 
     def movement_halting_count(self, mov_idx: int) -> int:
         """Return total stopped vehicles (speed < 0.1 m/s) across a movement's incoming lanes."""
@@ -391,17 +503,106 @@ class DualRingMovementKernel:
 
     def movement_has_call(self, mov_idx: int, zone_m: Optional[float] = None) -> bool:
         """Return True if a movement has waiting cars or vehicles within call_zone_m of the stopbar."""
+        if zone_m is None:
+            cached = self._step_has_call_cache.get(mov_idx)
+            if cached is not None:
+                return cached
         thresh = self.call_zone_m if zone_m is None else float(zone_m)
+        res = False
         for lane in self.mov_in_lanes[mov_idx]:
             if int(self.sumo.lane.getLastStepHaltingNumber(lane)) > 0:
-                return True
+                res = True
+                break
             lane_len = self.lane_lengths[lane]
             for veh_id in self.sumo.lane.getLastStepVehicleIDs(lane):
                 if float(self.sumo.vehicle.getSpeed(veh_id)) < 1.0:
-                    return True
+                    res = True
+                    break
                 if (lane_len - float(self.sumo.vehicle.getLanePosition(veh_id))) <= thresh:
-                    return True
-        return False
+                    res = True
+                    break
+            if res:
+                break
+        if zone_m is None:
+            self._step_has_call_cache[mov_idx] = res
+        return res
+
+    def _lanes_fullness(self, lanes: tuple[str, ...]) -> float:
+        """Return space occupancy ``sum(length + minGap) / sum(lane_length)`` for a lane tuple."""
+        total_len = sum(self.lane_lengths[l] for l in lanes)
+        if total_len <= 0.0:
+            return 0.0
+        occ_m = 0.0
+        for lane in lanes:
+            cached = self.step_lane_occ_cache.get(lane)
+            if cached is None:
+                if int(self.sumo.lane.getLastStepVehicleNumber(lane)) <= 0:
+                    cached = 0.0
+                else:
+                    cached = 0.0
+                    for veh_id in self.sumo.lane.getLastStepVehicleIDs(lane):
+                        space = self.veh_space_cache.get(veh_id)
+                        if space is None:
+                            space = float(self.sumo.vehicle.getLength(veh_id)) + float(self.sumo.vehicle.getMinGap(veh_id))
+                            self.veh_space_cache[veh_id] = space
+                        cached += space
+                self.step_lane_occ_cache[lane] = cached
+            occ_m += cached
+        return occ_m / total_len
+
+    def movement_downstream_fullness(self, mov_idx: int) -> float:
+        """Return max downstream fullness across monitored lane groups for movement mov_idx."""
+        cached = self._step_fullness_cache.get(mov_idx)
+        if cached is not None:
+            return cached
+        groups = self.mov_spillback_groups[mov_idx]
+        val = max(self._lanes_fullness(grp) for grp in groups) if groups else 0.0
+        self._step_fullness_cache[mov_idx] = val
+        return val
+
+    def is_spillback_blocked(self, mov_idx: int) -> bool:
+        """Return True if hard spillback prevention blocks movement mov_idx (> threshold)."""
+        if not self.spillback_enabled:
+            return False
+        fullness = self.movement_downstream_fullness(mov_idx)
+        if fullness > self.max_downstream_fullness:
+            self.max_downstream_fullness = fullness
+        return fullness > self.spillback_threshold
+
+    def note_controller_spillback_skip(self, mov_idx: int) -> None:
+        """Record that a controller avoided selecting mov_idx due to downstream spillback."""
+        if self.spillback_enabled:
+            self._tick_skipped[int(mov_idx)] = True
+
+    def finalize_sim_tick(self) -> None:
+        """Commit one simulation second of spillback telemetry and reset scratch flags."""
+        track_full = self.spillback_enabled or self.track_spillback_exposure
+        for m in range(self.n_mov):
+            gate_hit = self._tick_cut[m] or self._tick_denied[m] or self._tick_skipped[m]
+            if self._tick_cut[m]:
+                self.spillback_cutoffs += 1
+            if self._tick_denied[m] or self._tick_skipped[m]:
+                self.spillback_denials += 1
+            if gate_hit:
+                self.spillback_blocked_s += 1
+                if self.movement_has_call(m):
+                    self.spillback_demand_blocked_s += 1
+                if not self._active_spillback_ep[m]:
+                    self.spillback_triggers += 1
+                    self._active_spillback_ep[m] = True
+            elif self.states[m] not in ("YELLOW", "CLEARING"):
+                self._active_spillback_ep[m] = False
+
+            if track_full:
+                fullness = self.movement_downstream_fullness(m)
+                if fullness > self.max_downstream_fullness:
+                    self.max_downstream_fullness = fullness
+                if fullness > self.spillback_threshold and self.movement_has_call(m):
+                    self.spillback_over_thresh_s += 1
+
+            self._tick_cut[m] = False
+            self._tick_denied[m] = False
+            self._tick_skipped[m] = False
 
     def active_green_movements(self) -> tuple[int, ...]:
         """Return indices of currently GREEN movements."""
@@ -441,24 +642,40 @@ class DualRingMovementKernel:
         return maxed_out
 
     def apply_target(self, requested_movements: set[int]) -> str:
-        """Transition movements safely toward requested_movements and return SUMO signal string."""
+        """Transition movements safely toward requested_movements, enforcing spillback and min_green."""
         req_mask = tuple(m in requested_movements for m in range(self.n_mov))
         if req_mask not in self.spec.legal_masks:
             raise ValueError(f"{self.ts_id}: illegal requested movement set {sorted(requested_movements)}")
 
+        self._tick_denied = [False] * self.n_mov
+        effective_requested: set[int] = set()
+        for m in requested_movements:
+            if self.states[m] == "GREEN" and self.elapsed[m] < self.min_green:
+                effective_requested.add(m)
+            elif self.spillback_enabled and self.is_spillback_blocked(m):
+                if self.states[m] == "GREEN":
+                    self._tick_cut[m] = True
+                elif self.states[m] == "RED" and all(self.states[f] == "RED" for f in self.mov_foes[m]):
+                    self._tick_denied[m] = True
+            else:
+                effective_requested.add(m)
+
         for m in range(self.n_mov):
-            if self.states[m] == "GREEN" and m not in requested_movements:
+            if self.states[m] == "GREEN" and m not in effective_requested:
                 if self.elapsed[m] >= self.min_green:
                     self.states[m] = "YELLOW"
                     self.elapsed[m] = 0
 
-        for m in sorted(requested_movements):
+        for m in sorted(effective_requested):
             if self.states[m] == "RED":
                 if all(self.states[f] == "RED" for f in self.mov_foes[m]):
                     self.states[m] = "GREEN"
                     self.elapsed[m] = 0
                     for f in self.mov_foes[m]:
                         self.cooldown_s[f] = 0
+
+        if not self._managed_by_env:
+            self.finalize_sim_tick()
 
         return self.render_state()
 
@@ -629,8 +846,12 @@ class SafeTrafficSignal(TrafficSignal):
         self.pressure_weight = float(pressure_weight)
         self.skip_empty_movements = bool(getattr(env, "skip_empty_movements", True))
         self.call_zone_m = float(getattr(env, "call_zone_m", 45.0))
+        self.spillback_enabled = bool(getattr(env, "spillback_enabled", True))
+        self.spillback_threshold = float(getattr(env, "spillback_threshold", 0.80))
+        self.track_spillback_exposure = bool(getattr(env, "track_spillback_exposure", False))
         self.dual_ring_spec = getattr(env, "dual_ring_spec", load_dual_ring_spec())
         self.foes_by_link = getattr(env, "foes_by_link", {})
+        self.spillback_lanes_by_tl = getattr(env, "spillback_lanes_by_tl", {})
         self.kernel: Optional[DualRingMovementKernel] = None
         self.desired_pair = 0
         self._manual_mode = False
@@ -776,6 +997,13 @@ class SafeTrafficSignal(TrafficSignal):
             max_green=self.max_green,
             call_zone_m=self.call_zone_m,
             foes_by_link=self.foes_by_link.get(self.id),
+            spillback_enabled=self.spillback_enabled,
+            spillback_threshold=self.spillback_threshold,
+            mov_spillback_groups=self.spillback_lanes_by_tl.get(self.id),
+            track_spillback_exposure=self.track_spillback_exposure,
+            managed_by_env=True,
+            step_lane_occ_cache=getattr(self.env, "_step_lane_occ_cache", None),
+            veh_space_cache=getattr(self.env, "_veh_space_cache", None),
         )
         start_movs = None if self.skip_empty_movements else set(self.dual_ring_spec.pair_movements[0])
         self.kernel.reset_state(start_movs)
@@ -912,8 +1140,14 @@ class SafeSumoEnvironment(SumoEnvironment):
         dr_cfg = cfg.get("dual_ring", {})
         self.dual_ring_spec = load_dual_ring_spec(cfg)
         self.foes_by_link = load_network_foes(resolved_net)
+        self.spillback_lanes_by_tl = load_network_spillback_lanes(resolved_net, self.dual_ring_spec)
         self.skip_empty_movements = bool(kwargs.pop("skip_empty_movements", dr_cfg.get("skip_empty_movements", True)))
         self.call_zone_m = float(kwargs.pop("call_zone_m", dr_cfg.get("call_zone_m", 45.0)))
+        self.spillback_enabled = bool(kwargs.pop("spillback_enabled", timings.get("spillback_enabled", True)))
+        self.spillback_threshold = float(kwargs.pop("spillback_threshold", timings.get("spillback_threshold", 0.80)))
+        self.track_spillback_exposure = bool(kwargs.pop("track_spillback_exposure", False))
+        self._step_lane_occ_cache: dict[str, float] = {}
+        self._veh_space_cache: dict[str, float] = {}
 
         kwargs.setdefault("delta_time", int(timings["delta_time"]))
         kwargs.setdefault("yellow_time", int(timings["yellow_time"]))
@@ -996,6 +1230,8 @@ class SafeSumoEnvironment(SumoEnvironment):
                 self.guard_red_wait[ts_id] = [0] * ts.num_green_phases
 
         self.vehicles = dict()
+        self._step_lane_occ_cache.clear()
+        self._veh_space_cache.clear()
         obs = self._compute_observations()
         if self.single_agent:
             return obs[self.ts_ids[0]], self._compute_info()
@@ -1064,9 +1300,47 @@ class SafeSumoEnvironment(SumoEnvironment):
             shared[ts_id] = total_r
         return shared
 
+    def get_spillback_stats(self) -> dict[str, Union[int, float]]:
+        """Aggregate hard spillback triggers, blocks, cutoffs, and max downstream fullness."""
+        triggers = 0
+        cutoffs = 0
+        denials = 0
+        blocked_s = 0
+        demand_blocked_s = 0
+        over_thresh_s = 0
+        max_full = 0.0
+        for ts in self.traffic_signals.values():
+            k = getattr(ts, "kernel", None)
+            if k is None:
+                continue
+            triggers += int(k.spillback_triggers)
+            cutoffs += int(k.spillback_cutoffs)
+            denials += int(k.spillback_denials)
+            blocked_s += int(k.spillback_blocked_s)
+            demand_blocked_s += int(k.spillback_demand_blocked_s)
+            over_thresh_s += int(k.spillback_over_thresh_s)
+            if k.max_downstream_fullness > max_full:
+                max_full = float(k.max_downstream_fullness)
+        return {
+            "spillback_triggers": triggers,
+            "spillback_cutoffs": cutoffs,
+            "spillback_denials": denials,
+            "spillback_blocked_s": blocked_s,
+            "spillback_demand_blocked_s": demand_blocked_s,
+            "spillback_over_thresh_s": over_thresh_s,
+            "max_downstream_fullness": round(max_full, 4),
+        }
+
     def _sumo_step(self) -> None:
-        """Advance SUMO by 1 second and report the signal state active during that second."""
+        """Finalize tick spillback telemetry, advance SUMO by 1s, and report active signal states."""
+        for ts in self.traffic_signals.values():
+            if getattr(ts, "kernel", None) is not None:
+                ts.kernel.finalize_sim_tick()
         super()._sumo_step()
+        self._step_lane_occ_cache.clear()
+        for ts in self.traffic_signals.values():
+            if getattr(ts, "kernel", None) is not None:
+                ts.kernel.clear_step_caches()
         if self.step_callback is not None:
             states = {ts: self.sumo.trafficlight.getRedYellowGreenState(ts) for ts in self.ts_ids}
             self.step_callback(self.sim_step, states)
