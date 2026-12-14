@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,yellow_time_total_s,all_red_time_total_s,lost_time_total_s,lost_time_per_junction_s,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,evening,42,162.97,49.53,177.0,37.6,0.03,2,0.53,2723.0,430,1724,861,2585,861.67,19.05,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,evening,101,166.78,53.08,181.0,39.87,0.03,3,0.53,2732.0,430,1724,861,2585,861.67,19.1,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,evening,202,162.04,48.92,195.0,37.5,0.03,2,0.53,2719.0,429,1724,860,2584,861.33,19.11,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,evening,303,166.46,51.71,215.0,39.75,0.03,2,0.53,2755.0,431,1724,862,2586,862.0,19.05,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,evening,404,164.99,50.1,198.0,38.14,0.03,2,0.54,2731.0,430,1720,860,2580,860.0,19.07,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,morning,42,165.67,51.44,188.0,39.47,0.03,3,0.53,2730.0,430,1720,860,2580,860.0,19.09,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,morning,101,165.17,52.11,190.0,39.78,0.03,4,0.54,2696.0,431,1724,862,2586,862.0,19.07,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,morning,202,167.1,52.28,214.0,39.39,0.03,3,0.53,2694.0,430,1720,860,2580,860.0,19.12,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,morning,303,174.79,57.64,205.0,44.56,0.03,2,0.53,2763.0,428,1712,856,2568,856.0,19.2,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,morning,404,163.41,49.97,196.0,38.2,0.02,2,0.53,2729.0,431,1728,863,2591,863.67,19.08,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,offpeak,42,138.3,33.55,159.0,10.24,0.0,1,0.51,1099.0,416,1668,833,2501,833.67,19.94,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,offpeak,101,139.11,36.48,163.0,11.72,0.0,1,0.49,1167.0,419,1676,838,2514,838.0,19.79,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,offpeak,202,140.17,37.24,166.0,12.32,0.0,1,0.51,1182.0,414,1652,827,2479,826.33,20.17,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,offpeak,303,142.9,36.89,160.0,11.61,0.0,1,0.51,1115.0,410,1636,819,2455,818.33,20.32,0,0,0
+test,best_exp_c_ppo,360000,60,exp_c_fairness_obs,offpeak,404,141.03,37.72,202.0,11.65,0.0,1,0.52,1120.0,416,1664,832,2496,832.0,19.95,0,0,0

@@ -94,7 +94,8 @@ def generate_validation_demand(cfg: dict, exp_name: str = "stage_a") -> Path:
     for scenario in SCENARIOS:
         for seed in val_seeds:
             out_path = val_dir / f"{scenario}_seed{seed}.rou.xml"
-            generate_scenario_file(cfg, scenario, seed, out_path)
+            if not out_path.exists() or out_path.stat().st_size == 0:
+                generate_scenario_file(cfg, scenario, seed, out_path)
     return val_dir
 
 

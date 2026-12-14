@@ -337,3 +337,18 @@ All eligible controllers had `0` safety violations and `0` teleports; `Stage A P
   1. Adding a direct local internal-corridor **queue-balance penalty** (`Stage C1`) cured `Stage B`'s morning-vs-evening imbalance (`49.88 s` vs `50.76 s`, only `0.88 s` gap, mirror-symmetric `P1` shares `42.9%->38.0%->35.3%` in morning and `42.2%->38.9%->37.4%` in evening) and beat `Exp C` across **all 3 scenarios** (`12/15` seeds) while closing the off-peak gap to Max-Pressure under `1 s` (`+0.99 s`).
   2. Mixing neighbours' delayed wait/fairness rewards directly (`Stage C2`) gave even stronger morning throughput (`48.71 s`, `5/5` wins vs everyone, and `157.8 s` off-peak max-wait) but made evening noisier (`53.32 s`, `0/5` vs Stage B/Exp C), likely because non-weight-shared directional MLP weights amplified one peak direction when paired with a noisier shared TD target.
 - **Artifacts:** `results/stage_c1_pressure/`, `results/stage_c2_shared/`, and `results/stage_c_comparison/` (`comparison_all_60s.csv`, `comparison_all_60s.png`, `lost_time_and_switches.png`, paired CSVs vs `stage_b_ppo`, `exp_c_fairness_obs`, and `max_pressure`).
+
+## 2026-12-14 — Multi-Seed Robustness Check (3 Training Seeds: `1000`, `2000`, `3000`)
+
+- **Setup:** Added `[robustness]` to `config/settings.toml`, `--train-seed` support in `envs/rl_vec_env.py`, `agents/train_stage_a.py`, `agents/eval_stage_a.py`, and aggregation script `agents/robustness_eval.py`. Training seeds `1000`, `2000`, and `3000` use disjoint PPO init seeds and disjoint worker episode traffic seeds (`base + wid*10000 + ep_idx`), never touching val `[501..905]` or test `[42..404]`. Also updated `Stage C1` wording cleanly to **queue-balance penalty** (`|q_in - q_out_internal|`, not standard PressLight pressure `q_in - q_out`).
+
+### Method 1: `Exp C` (`3` runs complete — `0` teleports, `0` violations, `0` guard overrides)
+
+- **Validation checkpoints (`0` val teleports rule):**
+  - `s1000` (`results/exp_c_fairness_obs`): `ckpt_300000` (`val_wait = 45.626 s`)
+  - `s2000` (`results/robustness/exp_c/seed_2000`): `ckpt_150000` (`val_wait = 45.527 s`)
+  - `s3000` (`results/robustness/exp_c/seed_3000`): `ckpt_360000` (`val_wait = 46.213 s`)
+- **Test performance across the `3` training runs (`mean ± std`, `5` test seeds each):**
+  - **Morning:** `51.54 ± 0.99 s` (range `50.95–52.69 s`) | vs Max-Pressure (`51.38 s`): `+0.16 ± 0.99 s` (`2/3` runs beat MP on mean; `6/15` seed pairs: `s1000:3/5, s2000:2/5, s3000:1/5`)
+  - **Evening:** `51.65 ± 1.32 s` (range `50.67–53.15 s`) | vs Max-Pressure (`53.82 s`): **`-2.17 ± 1.32 s`** (`3/3` runs beat MP; `11/15` seed pairs: `s1000:4/5, s2000:3/5, s3000:4/5`)
+  - **Off-Peak:** `36.79 ± 0.71 s` (range `36.38–37.62 s`) | vs Max-Pressure (`34.55 s`): `+2.24 ± 0.71 s` (`0/3` runs beat MP; `1/15` seed pairs: `s1000:1/5, s2000:0/5, s3000:0/5`)

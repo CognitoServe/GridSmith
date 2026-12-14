@@ -1,0 +1,4 @@
+method,train_seed,results_dir,status,best_checkpoint,best_step,val_avg_waiting_time_s,val_avg_travel_time_s,val_max_waiting_time_s,val_teleports_sum
+exp_c,1000,results/exp_c_fairness_obs,QUALIFIED,ckpt_300000,300000,45.626,156.731,184.4,0
+exp_c,2000,results/robustness/exp_c/seed_2000,QUALIFIED,ckpt_150000,150000,45.527,156.284,189.067,0
+exp_c,3000,results/robustness/exp_c/seed_3000,QUALIFIED,ckpt_360000,360000,46.213,157.365,189.0,0
