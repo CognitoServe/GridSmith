@@ -10,10 +10,16 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines import coordinated_fixed_time, fixed_time
+from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure
+from baselines.calibrate_startup import run_single_queue_discharge
 from baselines.coordinated_fixed_time import compute_green_wave_lags
 from baselines.fixed_time import build_dual_ring_timeline, compute_webster_dual_ring_plan
-from baselines.run_baselines import prepare_route_with_startup_delay
+from baselines.run_baselines import (
+    compute_entry_backlog_trend,
+    count_demand_in_window,
+    prepare_route_with_startup_delay,
+    read_route_startup_delay,
+)
 from envs.safe_env import (
     NullObservationFunction,
     SafeSumoEnvironment,
@@ -252,6 +258,122 @@ class FixedTimeAndStartupTests(unittest.TestCase):
             self.assertEqual(first_green_t[0.0], first_green_t[2.0])
             self.assertLessEqual(first_move_t[0.0] - first_green_t[0.0], 1)
             self.assertEqual(first_move_t[2.0] - first_move_t[0.0], 2)
+
+    def test_calibration_default_and_countdown_targets(self) -> None:
+        """Calibrated default must give ~4 s L1 and ~2.0 s headway; countdown cuts L1 without slowing steady headway."""
+        net_file = str(ROOT / self.cfg["network"]["net_file"])
+        vt = self.cfg["demand"]["vehicle_type"]
+        sd_cfg = self.cfg["startup_delay_study"]
+
+        old_trials = [
+            run_single_queue_discharge(
+                net_file=net_file, tau=1.0, startup_delay=0.0, accel=2.6, sigma=0.5, seed=500 + s
+            )
+            for s in range(3)
+        ]
+        cal_trials = [
+            run_single_queue_discharge(
+                net_file=net_file,
+                tau=float(vt["tau"]),
+                startup_delay=float(vt["startup_delay"]),
+                accel=float(vt["accel"]),
+                sigma=float(vt["sigma"]),
+                min_gap=float(vt["min_gap"]),
+                length=float(vt["length"]),
+                max_speed=float(self.cfg["network"]["main_road_speed_mps"]),
+                seed=500 + s,
+            )
+            for s in range(3)
+        ]
+        cd_trials = [
+            run_single_queue_discharge(
+                net_file=net_file,
+                tau=float(vt["tau"]),
+                startup_delay=float(vt["startup_delay"]),
+                accel=float(vt["accel"]),
+                sigma=float(vt["sigma"]),
+                min_gap=float(vt["min_gap"]),
+                length=float(vt["length"]),
+                max_speed=float(self.cfg["network"]["main_road_speed_mps"]),
+                countdown_front_k=int(sd_cfg["countdown_front_vehicles"]),
+                cd_accel=float(sd_cfg["countdown_front_accel"]),
+                cd_startup_delay=float(sd_cfg["countdown_front_startup_delay"]),
+                seed=500 + s,
+            )
+            for s in range(3)
+        ]
+
+        old_l1 = sum(r["lost_time_total_s"] for r in old_trials) / len(old_trials)
+        cal_h = sum(r["headway_7_20_s"] for r in cal_trials) / len(cal_trials)
+        cal_l1 = sum(r["lost_time_total_s"] for r in cal_trials) / len(cal_trials)
+        cd_h = sum(r["headway_7_20_s"] for r in cd_trials) / len(cd_trials)
+        cd_l1 = sum(r["lost_time_total_s"] for r in cd_trials) / len(cd_trials)
+
+        self.assertLess(old_l1, 1.5)
+        self.assertTrue(1.85 <= cal_h <= 2.15, f"Calibrated headway out of range: {cal_h}")
+        self.assertTrue(3.5 <= cal_l1 <= 5.0, f"Calibrated lost time out of range: {cal_l1}")
+        self.assertLess(abs(cd_h - cal_h), 0.08, "Countdown must not materially change steady headway")
+        self.assertLess(cd_l1, cal_l1 - 0.8, f"Countdown L1 ({cd_l1:.2f}s) did not reduce vs base ({cal_l1:.2f}s)")
+        self.assertLess(cd_l1, 3.6)
+
+    def test_countdown_rejected_on_dynamic_and_safe_on_static(self) -> None:
+        """Dynamic controllers reject countdown_enabled=True; Coordinated FT with countdown stays 0-violation."""
+        val_route = str(ROOT / "demand" / "val" / "morning_seed501.rou.xml")
+        timings = self.cfg["signal_timings"]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            with self.assertRaises(ValueError):
+                max_pressure.run_episode(
+                    route_file=val_route,
+                    seed=501,
+                    total_seconds=60,
+                    step_callback=None,
+                    tripinfo_file=str(tmp / "mp.xml"),
+                    countdown_enabled=True,
+                )
+            with self.assertRaises(ValueError):
+                actuated_dual_ring.run_episode(
+                    route_file=val_route,
+                    seed=501,
+                    total_seconds=60,
+                    step_callback=None,
+                    tripinfo_file=str(tmp / "act.xml"),
+                    countdown_enabled=True,
+                )
+
+            trace: dict[str, list[str]] = {j: [] for j in self.cfg["network"]["junction_ids"]}
+            coordinated_fixed_time.run_episode(
+                route_file=val_route,
+                seed=501,
+                total_seconds=220,
+                step_callback=lambda _t, states: [trace[j].append(s) for j, s in states.items()],
+                tripinfo_file=str(tmp / "cft_cd.xml"),
+                scenario="morning",
+                countdown_enabled=True,
+            )
+            self.assertEqual(
+                check_dual_ring_trace_safety(
+                    trace, self.foes, timings, spec=self.spec, allow_initial_mid_cycle=True
+                ),
+                0,
+            )
+
+    def test_collapse_detection_rules(self) -> None:
+        """Verify entry backlog trend check and route demand/startupDelay XML readers."""
+        flat = [0 if i % 7 else 1 for i in range(3600)]
+        flat_res = compute_entry_backlog_trend(flat)
+        self.assertFalse(flat_res["growing"])
+
+        growing = [int(i / 60) for i in range(3600)]
+        grow_res = compute_entry_backlog_trend(growing)
+        self.assertTrue(grow_res["growing"])
+        self.assertGreater(grow_res["end"], grow_res["start"])
+        self.assertGreater(grow_res["slope_per_h"], 5.0)
+
+        m501 = ROOT / "demand" / "val" / "morning_seed501.rou.xml"
+        self.assertAlmostEqual(read_route_startup_delay(m501), float(self.cfg["demand"]["vehicle_type"]["startup_delay"]))
+        demand_h = count_demand_in_window(m501, 300, 3900)
+        self.assertGreater(demand_h, 2500.0)
 
 
 if __name__ == "__main__":

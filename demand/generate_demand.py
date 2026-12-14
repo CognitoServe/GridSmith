@@ -109,17 +109,26 @@ def generate_scenario_file(
 
     vehicles.sort(key=lambda item: (item[0], item[1]))
 
+    vt_cfg = demand_cfg.get("vehicle_type", {})
+    sd_cfg = cfg.get("startup_delay_study", {})
     root = ET.Element("routes")
-    ET.SubElement(
-        root,
-        "vType",
-        id="car",
-        accel="2.6",
-        decel="4.5",
-        sigma="0.5",
-        length="4.5",
-        maxSpeed=str(net_cfg["main_road_speed_mps"]),
-    )
+    vtype_attribs = {
+        "id": "car",
+        "accel": str(vt_cfg.get("accel", 1.08)),
+        "decel": str(vt_cfg.get("decel", 4.5)),
+        "sigma": str(vt_cfg.get("sigma", 0.45)),
+        "tau": str(vt_cfg.get("tau", 1.0)),
+        "minGap": str(vt_cfg.get("min_gap", 2.5)),
+        "length": str(vt_cfg.get("length", 4.5)),
+        "maxSpeed": str(net_cfg["main_road_speed_mps"]),
+        "startupDelay": str(vt_cfg.get("startup_delay", 0.50)),
+    }
+    ET.SubElement(root, "vType", **vtype_attribs)
+    cd_attribs = dict(vtype_attribs)
+    cd_attribs["id"] = "car_cd"
+    cd_attribs["accel"] = str(sd_cfg.get("countdown_front_accel", 1.30))
+    cd_attribs["startupDelay"] = str(sd_cfg.get("countdown_front_startup_delay", 0.0))
+    ET.SubElement(root, "vType", **cd_attribs)
     for idx, (depart_t, _arm, route_edges) in enumerate(vehicles, start=1):
         veh = ET.SubElement(
             root,

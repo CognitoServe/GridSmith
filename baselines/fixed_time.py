@@ -370,6 +370,7 @@ def run_static_episode(
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
     scenario: str = "morning",
+    countdown_enabled: bool = False,
 ) -> dict:
     """Run one 1s-resolution static Fixed-Time (or Coordinated FT) episode through SafeSumoEnvironment."""
     cfg = load_config(config_path)
@@ -386,6 +387,7 @@ def run_static_episode(
         "reward_fn": lambda _ts: 0.0,
         "skip_empty_movements": False,
         "track_spillback_exposure": bool(track_spillback_exposure),
+        "countdown_enabled": bool(countdown_enabled),
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
@@ -446,6 +448,7 @@ def run_episode(
     scenario: Optional[str] = None,
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
+    countdown_enabled: bool = False,
 ) -> dict:
     """Run one Fixed-Time episode enforcing hard safety and downstream spillback rules."""
     return run_static_episode(
@@ -463,4 +466,5 @@ def run_episode(
         spillback_enabled_override=spillback_enabled_override,
         track_spillback_exposure=track_spillback_exposure,
         scenario=scenario or "morning",
+        countdown_enabled=countdown_enabled,
     )

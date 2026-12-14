@@ -226,8 +226,11 @@ def run_episode(
     scenario: Optional[str] = None,
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
+    countdown_enabled: bool = False,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
+    if countdown_enabled:
+        raise ValueError("Actuated Dual-Ring varies green end times dynamically and cannot show a reliable countdown timer.")
     cfg = load_config(config_path)
     act_cfg = cfg["baselines"]["actuated_dual_ring"]
     step_s = int(act_cfg.get("step_seconds", 1))

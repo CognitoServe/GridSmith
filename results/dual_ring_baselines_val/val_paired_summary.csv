@@ -1,4 +1,4 @@
 scenario,seeds,actuated_wins,max_pressure_wins,wait_diff_mean_s,wait_diff_std_s,actuated_teleports_total,max_pressure_teleports_total
-morning,5,0,5,4.75,1.89,0,0
-evening,5,0,5,4.28,2.35,0,0
-offpeak,5,0,5,2.14,0.93,0,0
+morning,5,5,0,-90.14,9.66,0,0
+evening,5,5,0,-93.54,14.38,0,0
+offpeak,5,2,3,0.97,1.4,0,0

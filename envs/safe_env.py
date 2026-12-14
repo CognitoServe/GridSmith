@@ -1,5 +1,6 @@
 """SUMO-RL wrapper enforcing left-hand dual-ring safety, clearance, min/max green, and config timing."""
 
+import tempfile
 import tomllib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -1146,8 +1147,21 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.spillback_enabled = bool(kwargs.pop("spillback_enabled", timings.get("spillback_enabled", True)))
         self.spillback_threshold = float(kwargs.pop("spillback_threshold", timings.get("spillback_threshold", 0.80)))
         self.track_spillback_exposure = bool(kwargs.pop("track_spillback_exposure", False))
+        sd_cfg = cfg.get("startup_delay_study", {})
+        self.countdown_enabled = bool(kwargs.pop("countdown_enabled", False))
+        self.countdown_front_vehicles = int(kwargs.pop("countdown_front_vehicles", sd_cfg.get("countdown_front_vehicles", 5)))
+        self.countdown_zone_m = float(kwargs.pop("countdown_zone_m", sd_cfg.get("countdown_zone_m", 45.0)))
+        self.countdown_front_accel = float(kwargs.pop("countdown_front_accel", sd_cfg.get("countdown_front_accel", 1.30)))
+        self.countdown_front_startup_delay = float(
+            kwargs.pop("countdown_front_startup_delay", sd_cfg.get("countdown_front_startup_delay", 0.0))
+        )
         self._step_lane_occ_cache: dict[str, float] = {}
         self._veh_space_cache: dict[str, float] = {}
+        self._cd_lanes_by_ts_mov: dict[str, list[list[str]]] = {}
+        self._cd_lane_lengths: dict[str, float] = {}
+        self._prev_mov_green: dict[str, list[bool]] = {}
+        self._cd_tracked: dict[str, tuple[str, str]] = {}
+        self._cd_base_vtype: str = "car"
 
         kwargs.setdefault("delta_time", int(timings["delta_time"]))
         kwargs.setdefault("yellow_time", int(timings["yellow_time"]))
@@ -1167,9 +1181,38 @@ class SafeSumoEnvironment(SumoEnvironment):
         ):
             kwargs["reward_fn"] = "diff-waiting-time"
 
-        super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
+        resolved_route = route_file
+        self._cd_tmpdir = None
+        if self.countdown_enabled:
+            resolved_route = self._ensure_countdown_vtype(route_file)
+
+        super().__init__(net_file=resolved_net, route_file=resolved_route, **kwargs)
         self.delta_time = requested_dt
         self.reward_fn = raw_reward_fn
+
+    def _ensure_countdown_vtype(self, route_file: str) -> str:
+        """Ensure a car_cd vType (reduced start-up lag) exists in XML when countdown is enabled."""
+        tree = ET.parse(route_file)
+        root = tree.getroot()
+        if root.find('./vType[@id="car_cd"]') is not None:
+            return route_file
+        base = root.find('./vType[@id="car"]') or root.find("vType")
+        cd_elem = ET.Element("vType", dict(base.attrib) if base is not None else {"length": "4.5", "minGap": "2.5"})
+        cd_elem.attrib["id"] = "car_cd"
+        cd_elem.attrib["accel"] = f"{self.countdown_front_accel:.2f}"
+        cd_elem.attrib["startupDelay"] = f"{self.countdown_front_startup_delay:.2f}"
+        root.insert(0, cd_elem)
+        self._cd_tmpdir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        out_path = Path(self._cd_tmpdir.name) / Path(route_file).name
+        tree.write(out_path, encoding="utf-8", xml_declaration=True)
+        return str(out_path)
+
+    def close(self) -> None:
+        """Close SUMO simulation and clean any temporary countdown route file."""
+        super().close()
+        if getattr(self, "_cd_tmpdir", None) is not None and getattr(self, "sumo", None) is None:
+            self._cd_tmpdir.cleanup()
+            self._cd_tmpdir = None
 
     def reset(self, seed: Optional[int] = None, **kwargs):
         """Reset simulation and attach SafeTrafficSignal controllers."""
@@ -1232,6 +1275,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.vehicles = dict()
         self._step_lane_occ_cache.clear()
         self._veh_space_cache.clear()
+        self._init_countdown_state()
         obs = self._compute_observations()
         if self.single_agent:
             return obs[self.ts_ids[0]], self._compute_info()
@@ -1331,8 +1375,86 @@ class SafeSumoEnvironment(SumoEnvironment):
             "max_downstream_fullness": round(max_full, 4),
         }
 
+    def _init_countdown_state(self) -> None:
+        """Initialize car_cd vehicle type and per-movement stopbar lane maps when countdown is active."""
+        self._cd_lanes_by_ts_mov.clear()
+        self._cd_lane_lengths.clear()
+        self._prev_mov_green.clear()
+        self._cd_tracked.clear()
+        if not self.countdown_enabled:
+            return
+
+        vtypes = [v for v in self.sumo.vehicletype.getIDList() if not v.startswith("DEFAULT_")]
+        base_vt = "car" if "car" in vtypes else (vtypes[0] if vtypes else "DEFAULT_VEHTYPE")
+        self._cd_base_vtype = base_vt
+        if "car_cd" not in vtypes:
+            self.sumo.vehicletype.copy(base_vt, "car_cd")
+        self.sumo.vehicletype.setAccel("car_cd", self.countdown_front_accel)
+
+        n_mov = len(self.dual_ring_spec.movement_names)
+        for ts_id, ts in self.traffic_signals.items():
+            links = self.sumo.trafficlight.getControlledLinks(ts_id)
+            mov_lanes: list[list[str]] = []
+            for link_group in self.dual_ring_spec.link_groups:
+                seen: list[str] = []
+                for link_idx in link_group:
+                    for in_lane, _out, _via in links[link_idx]:
+                        if in_lane not in seen:
+                            seen.append(in_lane)
+                            if in_lane not in self._cd_lane_lengths:
+                                self._cd_lane_lengths[in_lane] = float(self.sumo.lane.getLength(in_lane))
+                mov_lanes.append(seen)
+            self._cd_lanes_by_ts_mov[ts_id] = mov_lanes
+            if ts.kernel is not None:
+                self._prev_mov_green[ts_id] = [st == "GREEN" for st in ts.kernel.states]
+            else:
+                self._prev_mov_green[ts_id] = [False] * n_mov
+
+    def _apply_countdown_step(self) -> None:
+        """Switch front k stopped queued vehicles per lane on newly GREEN movements to car_cd."""
+        if not self.countdown_enabled:
+            return
+
+        if self._cd_tracked:
+            active_ids = set(self.sumo.vehicle.getIDList())
+            for vid, (origin_edge, orig_vt) in list(self._cd_tracked.items()):
+                if vid not in active_ids:
+                    del self._cd_tracked[vid]
+                elif self.sumo.vehicle.getRoadID(vid) != origin_edge:
+                    self.sumo.vehicle.setType(vid, orig_vt)
+                    del self._cd_tracked[vid]
+
+        for ts_id, ts in self.traffic_signals.items():
+            if ts.kernel is None:
+                continue
+            prev_flags = self._prev_mov_green[ts_id]
+            mov_lanes = self._cd_lanes_by_ts_mov[ts_id]
+            for m_idx, m_state in enumerate(ts.kernel.states):
+                is_green = m_state == "GREEN"
+                if is_green and not prev_flags[m_idx]:
+                    for lane_id in mov_lanes[m_idx]:
+                        lane_len = self._cd_lane_lengths[lane_id]
+                        edge_id = lane_id.rsplit("_", 1)[0]
+                        vehs = list(self.sumo.lane.getLastStepVehicleIDs(lane_id))
+                        boosted = 0
+                        for vid in reversed(vehs):
+                            dist_to_stop = lane_len - float(self.sumo.vehicle.getLanePosition(vid))
+                            if dist_to_stop > self.countdown_zone_m:
+                                break
+                            if float(self.sumo.vehicle.getSpeed(vid)) < 1.5:
+                                if vid not in self._cd_tracked:
+                                    orig_vt = self.sumo.vehicle.getTypeID(vid)
+                                    if orig_vt != "car_cd":
+                                        self.sumo.vehicle.setType(vid, "car_cd")
+                                        self._cd_tracked[vid] = (edge_id, orig_vt)
+                                boosted += 1
+                                if boosted >= self.countdown_front_vehicles:
+                                    break
+                prev_flags[m_idx] = is_green
+
     def _sumo_step(self) -> None:
-        """Finalize tick spillback telemetry, advance SUMO by 1s, and report active signal states."""
+        """Finalize tick spillback telemetry, apply countdown launch if enabled, advance SUMO 1s."""
+        self._apply_countdown_step()
         for ts in self.traffic_signals.values():
             if getattr(ts, "kernel", None) is not None:
                 ts.kernel.finalize_sim_tick()

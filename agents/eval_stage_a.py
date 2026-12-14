@@ -86,7 +86,7 @@ def validate_seed_separation(
     return val_seeds, test_seeds
 
 
-def generate_validation_demand(cfg: dict, exp_name: str = "stage_a") -> Path:
+def generate_validation_demand(cfg: dict, exp_name: str = "stage_a", overwrite: bool = False) -> Path:
     """Create the held-out 1-hour + 5-min warmup validation route files in demand/val/."""
     val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name)
     val_dir = ROOT / cfg["training"][exp_name]["val_demand_dir"]
@@ -94,7 +94,7 @@ def generate_validation_demand(cfg: dict, exp_name: str = "stage_a") -> Path:
     for scenario in SCENARIOS:
         for seed in val_seeds:
             out_path = val_dir / f"{scenario}_seed{seed}.rou.xml"
-            if not out_path.exists() or out_path.stat().st_size == 0:
+            if overwrite or not out_path.exists() or out_path.stat().st_size == 0:
                 generate_scenario_file(cfg, scenario, seed, out_path)
     return val_dir
 

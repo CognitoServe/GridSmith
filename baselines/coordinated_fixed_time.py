@@ -35,6 +35,7 @@ def run_episode(
     scenario: str = "morning",
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
+    countdown_enabled: bool = False,
 ) -> dict:
     """Run one Coordinated Fixed-Time episode through SafeSumoEnvironment."""
     cfg = load_config(config_path)
@@ -54,4 +55,5 @@ def run_episode(
         spillback_enabled_override=spillback_enabled_override,
         track_spillback_exposure=track_spillback_exposure,
         scenario=scenario or "morning",
+        countdown_enabled=countdown_enabled,
     )

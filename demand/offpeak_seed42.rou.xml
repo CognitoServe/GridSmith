@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <routes>
-    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="4.5" maxSpeed="13.89" />
+    <vType id="car" accel="1.08" decel="4.5" sigma="0.45" tau="1.0" minGap="2.5" length="4.5" maxSpeed="13.89" startupDelay="0.5" />
+    <vType id="car_cd" accel="1.3" decel="4.5" sigma="0.45" tau="1.0" minGap="2.5" length="4.5" maxSpeed="13.89" startupDelay="0.0" />
     <vehicle id="offpeak_s42_0001" type="car" depart="10.54" departLane="best" departSpeed="max">
         <route edges="E_to_J3 J3_to_S3" />
     </vehicle>

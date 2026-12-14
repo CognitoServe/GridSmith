@@ -91,6 +91,16 @@ straight = 0.70
 left = 0.15
 right = 0.15
 
+[demand.vehicle_type]
+# Calibrated on single-lane 22-car stopped queue in SUMO 1.29.0 (target L1 ~ 4 s, h ~ 2.0 s)
+accel = 1.08
+decel = 4.5
+sigma = 0.45
+tau = 1.0
+min_gap = 2.5
+length = 4.5
+startup_delay = 0.50
+
 [demand.scenarios.morning]
 ew_entry_vehs_per_hour = 1250 # Heavy eastbound on main road
 we_entry_vehs_per_hour = 400  # Lighter westbound on main road
@@ -146,10 +156,13 @@ bottleneck_end_s = 2400       # Clear incident after 35 minutes so remaining 25 
 
 [startup_delay_study]
 results_dir = "results/startup_delay_val"
-default_startup_delay_s = 0.0   # SUMO default <vType> startupDelay (with --startup-wait-threshold = 2s)
-delays_s = [0.0, 1.0, 2.0, 3.0]
-countdown_reduction_frac = 0.25 # Bangkok studies: 25% lower startup delay on timing-predictable approaches
-countdown_base_delays_s = [2.0, 3.0]
+calibration_results_dir = "results/calibration"
+default_startup_delay_s = 0.50          # Calibrated realistic default (L1 ~ 4.2 s, h ~ 2.0 s)
+countdown_front_vehicles = 5            # Front stopped vehicles per lane seeing signal countdown
+countdown_zone_m = 45.0                 # Max distance from stopbar for stopped queue countdown launch
+countdown_front_accel = 1.30            # Bangkok study calibration: total L1 drops ~4.2 s -> ~2.9 s
+countdown_front_startup_delay = 0.0     # Queue-front vehicles release without startup hesitation on countdown
+collapse_min_throughput_pct = 95.0      # Mark run COLLAPSED if throughput < 95% of demand
 
 [training.stage_a]
 algorithm = "PPO"

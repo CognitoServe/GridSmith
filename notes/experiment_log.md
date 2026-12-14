@@ -485,69 +485,59 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 
 ## 2026-12-14 — Webster Dual-Ring Fixed-Time Rebuild, Start-Up Delay Sensitivity & Countdown Timers
 
-### 1. Re-Calibrated Webster Dual-Ring Static Baselines (Validation Seeds `501..905`, `startupDelay = 0.0 s`)
+### 1. Re-Calibrated Webster Dual-Ring Static Baselines (Pre-Calibration `startupDelay = 0.0 s, accel = 2.6`)
 
 * **Why the old `[60, 8, 8, 8]` static schedule failed (`~200–204 s` peak wait):** Giving only `8 s` green per cycle to right turns and cross straight+left movements yielded ~3–4 vehicles per long cycle while 5–6+ vehicles arrived per cycle, leaving `EB_R` / `WB_R` / `NB_SL` / `SB_SL` oversaturated (`v/c > 1.0`).
-* **Scenario-specific Webster dual-ring fix ([baselines/fixed_time.py](file:///d:/Traffic_Management/baselines/fixed_time.py), `[baselines.fixed_time]` in [config/settings.toml](file:///d:/Traffic_Management/config/settings.toml)):** `compute_webster_dual_ring_plan` computes corridor steady-state arrivals across `J1..J3` (`sat_flow_straight_2l = 3400.0 veh/h`, `sat_flow_single_1l = 1650.0 veh/h`, `target_max_vc = 0.78`), balances Ring 1 & Ring 2 asymmetrically inside the main/cross barriers via `build_dual_ring_timeline`, and keeps every movement below `90%` saturation:
-  * **Morning (`C = 95 s`):** `EB_SL=41s, WB_SL=23s, EB_R=26s, WB_R=8s, NB_SL=14s, SB_SL=14s, NB_R=8s, SB_R=8s` (`max v/c = 0.7241` at `0 s`, `0.7612` at `2 s`, `0.8008` at `3 s`).
-  * **Evening (`C = 95 s`, mirror):** `EB_SL=23s, WB_SL=41s, EB_R=8s, WB_R=26s, NB_SL=14s, SB_SL=14s, NB_R=8s, SB_R=8s`.
-  * **Off-Peak (`C = 56 s`):** `8 s` across all 8 movements (`max v/c = 0.5250` at `0 s`, `0.7000` at `2 s`, `0.8400` at `3 s`).
-  * Bug fix in [baselines/coordinated_fixed_time.py](file:///d:/Traffic_Management/baselines/coordinated_fixed_time.py): now forwards `scenario` cleanly into `run_static_episode` so evening loads the evening plan and reversed `J3 -> J2 -> J1` green wave.
-* **Validation Comparison (5 seeds each, `8–60 s` dual-ring, `80%` spillback enabled, `0` violations, `0` teleports everywhere):**
+* **Scenario-specific Webster dual-ring fix ([baselines/fixed_time.py](file:///d:/Traffic_Management/baselines/fixed_time.py), `[baselines.fixed_time]` in [config/settings.toml](file:///d:/Traffic_Management/config/settings.toml)):** Accepted `95 s` peak (`EB_SL=41s, WB_SL=23s, EB_R=26s, WB_R=8s, NB_SL=14s, SB_SL=14s, NB_R=8s, SB_R=8s`, Evening mirrored) and `56 s` off-peak (`8 s` all movements) schedules cut `Coordinated FT` wait at uncalibrated `0.0 s` default from `~200 s` down to `36.56 s` (Morning) / `36.42 s` (Evening) / `36.25 s` (Off-Peak) (`Fixed-Time`: `59.34 / 58.31 / 30.96 s`, `0` teleports, `0` violations).
+* *(Note: the earlier naive `startupDelay = 1, 2, 3 s` sweep was discarded after single-lane calibration showed SUMO applies `startupDelay` to every stopped vehicle in sequence, doubling headway to `3.57–4.58 s` and halving capacity to `786–1008 veh/h/lane`.)*
 
-| Scenario | Controller | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Avg Queue (veh) | Throughput (/h) | Cycle (s) | Avg Green (s) | Teleports |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Morning | `max_pressure` | `144.47 ± 2.12` | **`29.37 ± 1.30`** | **`160.4 ± 17.5`** | `22.38 ± 1.16` | `2723.6 ± 38.6` | `43.4` | `8.11` | **`0`** |
-| Morning | `actuated_dual_ring` | `145.87 ± 2.24` | `34.11 ± 1.63` | `177.4 ± 10.9` | `26.00 ± 1.33` | `2726.2 ± 29.7` | `76.8` | `12.83` | **`0`** |
-| Morning | `coordinated_fixed_time` | `147.26 ± 0.72` | **`36.56 ± 0.90`** | `174.4 ± 20.5` | `27.77 ± 0.64` | `2728.0 ± 32.6` | `95.0` | `17.75` | **`0`** |
-| Morning | `fixed_time` | `172.74 ± 1.10` | `59.34 ± 0.77` | `196.8 ± 6.4` | `45.10 ± 0.41` | `2724.2 ± 28.3` | `95.0` | `17.75` | **`0`** |
-| Evening | `max_pressure` | `146.86 ± 2.46` | **`30.83 ± 1.17`** | **`156.8 ± 11.9`** | `23.44 ± 1.11` | `2726.8 ± 29.6` | `43.1` | `8.12` | **`0`** |
-| Evening | `actuated_dual_ring` | `146.75 ± 2.70` | `35.11 ± 2.44` | `195.6 ± 18.6` | `26.61 ± 2.02` | `2733.4 ± 22.1` | `77.8` | `12.97` | **`0`** |
-| Evening | `coordinated_fixed_time` | `147.05 ± 1.38` | **`36.42 ± 1.00`** | `174.8 ± 19.0` | `27.62 ± 0.84` | `2731.4 ± 27.5` | `95.0` | `17.75` | **`0`** |
-| Evening | `fixed_time` | `171.83 ± 1.42` | `58.31 ± 0.65` | `198.4 ± 2.1` | `44.27 ± 0.81` | `2733.0 ± 24.3` | `95.0` | `17.75` | **`0`** |
-| Off-Peak | `max_pressure` | `117.05 ± 0.64` | **`13.99 ± 0.21`** | `109.6 ± 5.1` | `4.51 ± 0.16` | `1149.8 ± 31.9` | `44.0` | `8.06` | **`0`** |
-| Off-Peak | `actuated_dual_ring` | `118.72 ± 1.10` | `16.13 ± 1.07` | **`102.6 ± 14.4`** | `5.20 ± 0.42` | `1151.2 ± 33.1` | `53.2` | `8.84` | **`0`** |
-| Off-Peak | `fixed_time` | `136.52 ± 1.25` | `30.96 ± 0.66` | `113.2 ± 15.7` | `9.90 ± 0.39` | `1152.0 ± 34.7` | `56.0` | `8.00` | **`0`** |
-| Off-Peak | `coordinated_fixed_time` | `140.81 ± 1.54` | `36.25 ± 1.00` | `139.6 ± 7.5` | `11.63 ± 0.51` | `1153.2 ± 32.7` | `56.0` | `8.00` | **`0`** |
+### 2. Calibrated Driver Default & Bangkok Countdown Model (`baselines/calibrate_startup.py`)
 
-* Peak `Coordinated FT` improved **82%** (`~200 s -> 36.5 s`), sitting only `~2.4 s` behind `Actuated Dual-Ring` and `~5.6–7.2 s` behind `Max-Pressure`. In balanced off-peak traffic, one-way `36 s` offsets still hurt reverse vehicles (`36.25 vs 30.96 s` plain `Fixed-Time`).
+* **Calibration setup:** Single-lane 22-car stationary queue on `W_to_J1_1` (`laneChangeMode = 0`, E1 stopbar detector at `pos = 489.55 m` on `489.60 m` lane, `20` seeds `500..519`). Steady saturation headway `h` measured over vehicles `7..20`; total start-up lost time `L1(tot) = t_20 - 20 * h` (excess time lost by the platoon vs steady discharge).
 
-### 2. SUMO Default Start-Up Behaviour & Sensitivity Sweep (`startupDelay = 0, 1, 2, 3 s`)
+| Configuration | `tau` (s) | `startupDelay` (s) | `accel` (`m/s^2`) | `sigma` | Front `k` (`car_cd`) | `L1 (tot)` (s) | `L1 (1-4)` (s) | Headway `h(7-20)` (s) | Sat. Flow (`vphl`) | `t_20` (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `old_default` | `1.0` | `0.00` | `2.60` | `0.50` | `0` | `0.66 ± 0.48` | `0.51` | `1.897 ± 0.057` | `1899.1` | `38.60` |
+| `naive_sd1` | `1.0` | `1.00` | `2.60` | `0.50` | `0` | `1.17 ± 0.57` | `0.92` | `2.580 ± 0.069` | `1396.1` | `52.78` |
+| `naive_sd2` | `1.0` | `2.00` | `2.60` | `0.50` | `0` | `1.14 ± 0.50` | `1.00` | `3.573 ± 0.069` | `1007.9` | `72.60` |
+| `naive_sd3` | `1.0` | `3.00` | `2.60` | `0.50` | `0` | `1.09 ± 0.59` | `0.90` | `4.580 ± 0.073` | `786.2` | `92.69` |
+| `sweep_tau1.1_sd0.5_acc1.8` | `1.1` | `0.50` | `1.80` | `0.50` | `0` | `2.45 ± 0.52` | `1.79` | `2.000 ± 0.058` | `1801.2` | `42.46` |
+| `sweep_tau1.0_sd0.5_acc1.3` | `1.0` | `0.50` | `1.30` | `0.50` | `0` | `3.71 ± 0.53` | `2.82` | `1.973 ± 0.053` | `1825.5` | `43.17` |
+| **`calibrated_default`** | **`1.0`** | **`0.50`** | **`1.08`** | **`0.45`** | `0` | **`4.21 ± 0.35`** | `3.24` | **`1.991 ± 0.031`** | **`1808.6`** | `44.03` |
+| **`calibrated_countdown`** | **`1.0`** | **`0.50`** | **`1.08`** | **`0.45`** | **`5`** (`sd=0.0, acc=1.30`) | **`2.91 ± 0.56`** | `1.67` | **`1.995 ± 0.041`** | **`1805.4`** | `42.81` |
 
-* **SUMO `1.29.0` default behaviour:** When `<vType>` omits `startupDelay` (as in [demand/generate_demand.py](file:///d:/Traffic_Management/demand/generate_demand.py)), SUMO's default is **`startupDelay = 0.0 s`** paired with global option `--startup-wait-threshold = 2` s (`xsd/types/route.xsd` & `sumo --save-template`). Stopped queue vehicles start accelerating (`2.6 m/s^2`) on the very first green second. When `startupDelay > 0` is set, any vehicle stopped consecutively `>= 2 s` stays stationary for `startupDelay` extra seconds after green turns on before moving.
-* **Sensitivity results (`300` controller runs across `0/1/2/3 s`, `0` violations, `0` teleports everywhere; `avg_waiting_time_s mean ± std` and paired seed win rate vs `Max-Pressure`):**
+* **What the old default gave (`0.66 s` lost time, `1.897 s` / `1899 vphl`):** Vehicles started up nearly instantaneously (`~3.5 s` faster start than real intersections).
+* **New realistic default saved to `[demand.vehicle_type]` ([config/settings.toml](file:///d:/Traffic_Management/config/settings.toml)):** `accel = 1.08, startupDelay = 0.50, tau = 1.0, sigma = 0.45, minGap = 2.5` gives **`L1 = 4.21 s`** and **`h = 1.991 s` (`1808.6 veh/h/lane`)**, regenerated into all `demand/` and `demand/val/` routes without altering arrival times or turns.
+* **Bangkok Countdown model (`SafeSumoEnvironment(..., countdown_enabled=True)`):** On movements transitioning `RED -> GREEN`, ONLY the front `k <= 5` stopped cars (`speed < 1.5 m/s` within `45 m`) switch temporarily to `car_cd` (`startupDelay = 0.0, accel = 1.30`) and revert back to `car` immediately upon exiting the approach edge. Total lost time drops cleanly from **`4.21 s` to `2.91 s`** (`-1.30 s`), while saturation headway stays invariant (`1.995 s` vs `1.991 s`, `1805.4 vs 1808.6 vphl`). Dynamic controllers (`Max-Pressure`, `Actuated Dual-Ring`) raise `ValueError` if `countdown_enabled=True`.
 
-| Delay | Scenario | `Actuated DR` Wait (s) [vs MP] | `Coord FT` Wait (s) [vs MP] | `Fixed-Time` Wait (s) [vs MP] | `Max-Pressure` Wait (s) | Peak Tput `Act / MP` (/h) | MP Avg Green (s) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `0.0 s` | Morning | `34.11 ± 1.63` [`0/5`] | `36.56 ± 0.90` [`0/5`] | `59.34 ± 0.77` [`0/5`] | **`29.37 ± 1.30`** | `2726 / 2724` | `8.11` |
-| `0.0 s` | Evening | `35.11 ± 2.44` [`0/5`] | `36.42 ± 1.00` [`0/5`] | `58.31 ± 0.65` [`0/5`] | **`30.83 ± 1.17`** | `2733 / 2727` | `8.12` |
-| `0.0 s` | Off-Peak | `16.13 ± 1.07` [`0/5`] | `36.25 ± 1.00` [`0/5`] | `30.96 ± 0.66` [`0/5`] | **`13.99 ± 0.21`** | `1151 / 1150` | `8.06` |
-| `1.0 s` | Morning | **`46.02 ± 2.69`** [`5/5` **`-37.1 s`**] | `53.30 ± 1.18` [`5/5` `-29.8 s`] | `77.05 ± 2.28` [`4/5` `-6.0 s`] | `83.07 ± 7.73` | `2718 / 2679` | `8.84` |
-| `1.0 s` | Evening | **`46.31 ± 3.98`** [`5/5` **`-43.0 s`**] | `53.51 ± 4.21` [`5/5` `-35.8 s`] | `76.81 ± 3.27` [`4/5` `-12.5 s`] | `89.27 ± 18.73` | `2721 / 2685` | `8.89` |
-| `1.0 s` | Off-Peak | `17.60 ± 1.00` [`0/5` `+1.7 s`] | `58.58 ± 9.33` [`0/5`] | `53.48 ± 8.80` [`0/5`] | **`15.88 ± 0.52`** | `1151 / 1151` | `8.07` |
-| `2.0 s` | Morning | **`114.71 ± 15.50`** [`5/5` **`-89.2 s`**] | `267.66 ± 12.68` [`0/5`] | `294.29 ± 10.13` [`0/5`] | `203.91 ± 17.01` | `2595 / 2449` | `9.81` |
-| `2.0 s` | Evening | **`121.62 ± 16.28`** [`5/5` **`-90.5 s`**] | `261.90 ± 9.89` [`0/5`] | `292.91 ± 10.20` [`0/5`] | `212.11 ± 16.23` | `2577 / 2422` | `9.69` |
-| `2.0 s` | Off-Peak | `20.59 ± 1.28` [`0/5` `+2.6 s`] | `87.84 ± 13.43` [`0/5`] | `78.73 ± 12.73` [`0/5`] | **`17.97 ± 1.39`** | `1153 / 1151` | `8.14` |
-| `3.0 s` | Morning | **`195.81 ± 8.05`** [`5/5` **`-372.1 s`**] | `476.19 ± 15.66` [`5/5` `-91.7 s`] | `490.63 ± 17.27` [`5/5` `-77.3 s`] | `567.91 ± 41.08` | `2277 / 1728` | `10.38` |
-| `3.0 s` | Evening | **`197.17 ± 6.10`** [`5/5` **`-364.6 s`**] | `471.33 ± 17.22` [`5/5` `-90.4 s`] | `488.45 ± 11.84` [`5/5` `-73.3 s`] | `561.73 ± 34.58` | `2279 / 1725` | `10.30` |
-| `3.0 s` | Off-Peak | **`24.18 ± 1.43`** [`5/5` **`-9.0 s`**] | `479.54 ± 32.75` [`0/5`] | `469.57 ± 30.57` [`0/5`] | `33.24 ± 2.70` | `1150 / 1146` | `8.38` |
+### 3. Calibrated Validation Re-Run (All 4 Controllers, With & Without Countdown + Collapse Checks)
 
-* **Key finding — `Max-Pressure`'s short-green lead does NOT survive realistic start-up delay:** Even at `startupDelay = 1.0 s`, switching every `~8.8 s` turns `1 s` of start-up lag + `~4,727–4,753 s` of total clearance lost time into severe wasted capacity; peak `Max-Pressure` falls **behind all 3 other controllers**, losing `5/5` seeds to `Actuated` and `Coord FT` and `4/5` to plain `FT`. Meanwhile `Actuated Dual-Ring` automatically extends greens (`15.6 s -> 21.0 s -> 25.4 s` average green across `1/2/3 s`), sweeps `15/15` seeds at `3.0 s`, and carries **+549 veh/h more throughput** than `Max-Pressure` (`2,277 vs 1,728 veh/h`). Note also that at `2–3 s`, peak insertion queues (`waiting_to_enter` up to `475–516` cars, avg depart delay `9–96 s`) signal network saturation despite `0` teleports.
+* **Collapse rule:** Run marked **`COLLAPSED`** if `throughput < 95%` of scheduled window demand OR entry backlog (`waiting_to_enter`) keeps growing (`end_5m - start_5m >= 5` & `end > 5` & `slope > 5/h`, or `end - start >= 10` & `slope > 5/h`). All `90` runs had `0` safety violations, `0` teleports, and `0` growing entry backlogs (`waiting_to_enter start=0 -> end=0`), but **`Max-Pressure` collapsed in peak traffic via `<95%` throughput + heavy internal corridor queueing (`avgQueue = 101.7–103.9`)**.
 
-### 3. Countdown Timer Scenario (`-25%` Start-Up Delay on Predictable Controllers)
+| Scenario | Controller (Countdown?) | Avg Wait (s) | Max Wait (s) | Demand / Tput (/h) | Tput % | Entry `start->end` | ResQ Mean (`Max`) | `% ResQ>0` | Teleports | `COLLAPSED` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Morning | `actuated_dual_ring` (`No`) | **`41.98 ± 1.65`** | **`199.2 ± 30.2`** | `2733.0 / 2722.8` | `99.63%` | `0 -> 0` | `0.00` (`0.0`) | `0.0%` | `0` | **`0/5`** |
+| Morning | `coordinated_fixed_time` (`CD`) | `42.23 ± 2.11` | `239.0 ± 34.5` | `2733.0 / 2724.6` | `99.69%` | `0 -> 0` | `0.02` (`3.2`) | `0.8%` | `0` | `0/5` |
+| Morning | `coordinated_fixed_time` (`No`) | `47.44 ± 3.27` | `350.4 ± 102.8` | `2733.0 / 2721.2` | `99.57%` | `0 -> 0` | `0.04` (`5.0`) | `1.7%` | `0` | `0/5` |
+| Morning | `fixed_time` (`CD`) | `66.32 ± 2.03` | `217.2 ± 20.7` | `2733.0 / 2718.4` | `99.47%` | `0 -> 0` | `0.01` (`2.2`) | `0.5%` | `0` | `0/5` |
+| Morning | `fixed_time` (`No`) | `71.92 ± 3.11` | `334.6 ± 90.6` | `2733.0 / 2714.4` | `99.32%` | `0 -> 0` | `0.04` (`3.6`) | `1.4%` | `0` | `0/5` |
+| Morning | **`max_pressure` (`No`)** | **`132.12 ± 10.96`** | `493.6 ± 26.8` | `2733.0 / 2609.0` | `95.47%` | `0 -> 0` | **`2.55` (`47.2`)** | **`29.1%`** | `0` | **`1/5` (`seed 905`: `94.34%`)** |
+| Evening | `actuated_dual_ring` (`No`) | **`40.70 ± 1.35`** | **`206.4 ± 19.3`** | `2726.0 / 2734.0` | `100.29%` | `0 -> 0` | `0.00` (`0.0`) | `0.0%` | `0` | **`0/5`** |
+| Evening | `coordinated_fixed_time` (`CD`) | `41.72 ± 1.79` | `244.6 ± 37.9` | `2726.0 / 2728.2` | `100.08%` | `0 -> 0` | `0.01` (`2.8`) | `0.6%` | `0` | `0/5` |
+| Evening | `coordinated_fixed_time` (`No`) | `45.55 ± 2.07` | `309.6 ± 69.2` | `2726.0 / 2725.8` | `99.99%` | `0 -> 0` | `0.02` (`4.0`) | `1.1%` | `0` | `0/5` |
+| Evening | `fixed_time` (`CD`) | `65.69 ± 1.09` | `216.0 ± 21.9` | `2726.0 / 2728.4` | `100.09%` | `0 -> 0` | `0.01` (`2.2`) | `0.7%` | `0` | `0/5` |
+| Evening | `fixed_time` (`No`) | `69.83 ± 1.26` | `282.2 ± 43.9` | `2726.0 / 2724.2` | `99.93%` | `0 -> 0` | `0.03` (`3.6`) | `1.0%` | `0` | `0/5` |
+| Evening | **`max_pressure` (`No`)** | **`134.24 ± 15.56`** | `520.6 ± 104.9` | `2726.0 / 2611.2` | `95.79%` | `0 -> 0` | **`2.74` (`52.8`)** | **`29.1%`** | `0` | **`2/5` (`501`: `94.49%`, `804`: `94.87%`)** |
+| Off-Peak | `max_pressure` (`No`) | **`16.42 ± 0.79`** | `106.8 ± 10.3` | `1152.4 / 1152.4` | `100.00%` | `0 -> 0` | `0.00` (`0.8`) | `0.2%` | `0` | `0/5` |
+| Off-Peak | `actuated_dual_ring` (`No`) | `17.39 ± 1.72` | **`106.2 ± 17.1`** | `1152.4 / 1153.2` | `100.06%` | `0 -> 0` | `0.00` (`0.0`) | `0.0%` | `0` | `0/5` |
+| Off-Peak | `fixed_time` (`CD`) | `32.25 ± 1.82` | `122.2 ± 22.9` | `1152.4 / 1151.4` | `99.90%` | `0 -> 0` | `0.00` (`1.0`) | `0.4%` | `0` | `0/5` |
+| Off-Peak | `coordinated_fixed_time` (`CD`) | `43.50 ± 1.18` | `156.8 ± 10.2` | `1152.4 / 1155.6` | `100.27%` | `0 -> 0` | `0.00` (`1.0`) | `0.4%` | `0` | `0/5` |
+| Off-Peak | `fixed_time` (`No`) | `72.42 ± 11.48` | `307.0 ± 80.1` | `1152.4 / 1130.4` | `98.10%` | `0 -> 0` | `0.14` (`10.8`) | `3.0%` | `0` | `0/5` |
+| Off-Peak | `coordinated_fixed_time` (`No`) | `84.90 ± 10.48` | `334.4 ± 76.6` | `1152.4 / 1131.8` | `98.22%` | `0 -> 0` | `0.13` (`11.2`) | `2.8%` | `0` | `0/5` |
 
-* **Which controllers can display an accurate countdown:** Only schedule/cycle-planned controllers know upcoming green/red end times cleanly in advance (**`Fixed-Time`, `Coordinated FT`, and future cycle-planned `Stage D` RL**). Dynamic step-by-step controllers (`Max-Pressure`, `Actuated Dual-Ring`, and per-step `Stage C1` RL) vary green durations in real time and cannot show reliable countdowns without locking switches ahead of time.
-* **Countdown Comparison (`-25%` delay `2.0 -> 1.50 s` and `3.0 -> 2.25 s` for FT/CoordFT vs full `100%` delay for Actuated/MP; `0` violations, `0` teleports everywhere):**
-
-| Base Delay | Scenario | `Coord FT (CD)` Wait (s) | `Fixed-Time (CD)` Wait (s) | `Actuated DR` (`No CD`) Wait (s) | `Max-Pressure` (`No CD`) Wait (s) | Peak Tput `CFT-CD / Act / MP` (/h) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `2.0 s` (`1.50 s` CD) | Morning | **`67.26 ± 4.35`** (vs `267.66` no-CD) | `88.76 ± 5.28` (vs `294.29`) | `114.71 ± 15.50` | `203.91 ± 17.01` | `2702 / 2595 / 2449` |
-| `2.0 s` (`1.50 s` CD) | Evening | **`66.23 ± 7.92`** (vs `261.90` no-CD) | `89.65 ± 6.42` (vs `292.91`) | `121.62 ± 16.28` | `212.11 ± 16.23` | `2716 / 2577 / 2422` |
-| `2.0 s` (`1.50 s` CD) | Off-Peak | `80.45 ± 14.06` (vs `87.84`) | `72.80 ± 13.70` (vs `78.73`) | `20.59 ± 1.28` | **`17.97 ± 1.39`** | `1133 / 1153 / 1151` |
-| `3.0 s` (`2.25 s` CD) | Morning | `271.13 ± 13.61` (vs `476.19`) | `293.59 ± 8.91` (vs `490.63`) | **`195.81 ± 8.05`** | `567.91 ± 41.08` | `2354 / 2277 / 1728` |
-| `3.0 s` (`2.25 s` CD) | Evening | `268.40 ± 9.68` (vs `471.33`) | `294.58 ± 9.84` (vs `488.45`) | **`197.17 ± 6.10`** | `561.73 ± 34.58` | `2348 / 2279 / 1725` |
-| `3.0 s` (`2.25 s` CD) | Off-Peak | `95.89 ± 16.42` (vs `479.54`) | `84.79 ± 12.37` (vs `469.57`) | **`24.18 ± 1.43`** | `33.24 ± 2.70` | `1126 / 1150 / 1146` |
-
-* **Takeaway for RL roadmap:** With a realistic `2.0 s` start-up delay, adding countdown compatibility turns **`Coordinated FT` (`67.3 s`) into the overall #1 peak performer** ahead of `Actuated Dual-Ring` (`114.7 s`, `-41%`) and `Max-Pressure` (`203.9 s`, `-67%`). Even at `3.0 s`, countdowns recover `~203–385 s` of wait across scenarios and outperform `Max-Pressure` by **~2x** in peaks. This strongly favors **`Stage D` cycle-level corridor RL** (which can both adapt green splits/offsets per cycle AND display accurate countdowns) over pure per-step switching.
-* **Artifacts:** `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), `results/startup_delay_val/` (`startup_summary.csv`, `startup_vs_mp_paired.csv`, `countdown_summary.csv`, `startup_delay_sensitivity.png`, `countdown_comparison.png`).
-* **Next (waiting for owner review):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the dual-ring environment, followed by Step 5 — cycle-level corridor PPO (`Stage D`).
+* **Key conclusions (stopping before any fix, for owner review):**
+  1. **Real collapse exposed (`Max-Pressure`, `3/10` peak runs `COLLAPSED`):** Under calibrated `4.21 s` start-up lost time + `1.99 s` headway, `Max-Pressure` still holds `~8.7 s` short peak greens (`3.48 cars/green`), spending half of its effective green starting up/clearing (`29.1%` greens leave residual queues up to `41–69` cars, building `102–104` stopped cars inside the corridor and failing `<95%` demand throughput on Morning `seed 905` [`94.34%`] and Evening `seeds 501, 804` [`94.49%`, `94.87%`]).
+  2. **`Actuated Dual-Ring` is completely stable (`0/15` collapsed, `0.00` residual queue):** Extends peak greens to `~14.85 s` (`~86 s` cycle), maintaining `0.00` leftover queue across all 15 runs (`41.98 / 40.70 / 17.39 s` wait).
+  3. **Bangkok Countdown turns `Coordinated FT` into a co-leader in peaks and rescues Off-Peak `8 s` greens:** Reducing `L1` from `4.21 s -> 2.91 s` cuts `Coordinated FT` peak wait to `42.23 / 41.72 s` (`3/5` Morning and `2/5` Evening wins vs `Actuated`, virtually tied with `41.98 / 40.70 s` and `-66–111 s` lower `maxWait` than without countdown), and slashes Off-Peak `8 s`-green wait by **55% / 49%** (`72.4 -> 32.3 s` FT, `84.9 -> 43.5 s` CFT) by clearing those `8 s` minimum greens reliably (`residual max 11.2 -> 1.0`).
+* **Artifacts:** `results/calibration/` (`calibration_summary.csv`, `calibration_per_car.csv`, `calibration_chart.png`), `results/dual_ring_baselines_val/` (`val_runs.csv`, `val_summary.csv`, `dual_ring_baselines_val.png`), `results/startup_delay_val/` (`countdown_runs.csv`, `countdown_summary.csv`, `countdown_paired_vs_actuated.csv`, `countdown_comparison.png`).
+* **Next (stopped for owner review):** Decide whether to address `Max-Pressure` peak collapse (e.g., short-green start-up penalty / switching hysteresis) or `Off-Peak` `8 s` fixed-time splits before proceeding to Step 4 (`Stage C1` retrain).

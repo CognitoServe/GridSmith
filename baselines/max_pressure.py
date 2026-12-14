@@ -133,8 +133,11 @@ def run_episode(
     scenario: Optional[str] = None,
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
+    countdown_enabled: bool = False,
 ) -> dict:
     """Run one dual-ring Max-Pressure episode and return telemetry."""
+    if countdown_enabled:
+        raise ValueError("Max-Pressure adjusts greens dynamically and cannot show a reliable countdown timer.")
     cfg = load_config(config_path)
     max_red_wait = int(cfg["baselines"]["max_pressure"]["max_red_wait"])
     env_kwargs: dict = {

@@ -33,8 +33,68 @@ CONTROLLER_MODULES = {
     "actuated_dual_ring": actuated_dual_ring,
 }
 CONTROLLERS = ["fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring"]
+PREDICTABLE_COUNTDOWN_CONTROLLERS = ("fixed_time", "coordinated_fixed_time")
 SCENARIOS = ["morning", "evening", "offpeak"]
 PHASE_SHORT = ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8")
+
+
+def count_demand_in_window(route_file: Path, warmup_s: int, total_s: int) -> float:
+    """Count scheduled vehicle departures in [warmup_s, total_s) normalized to vehicles/hour."""
+    root = ET.parse(route_file).getroot()
+    n_vehs = sum(1 for v in root.findall("vehicle") if warmup_s <= float(v.attrib["depart"]) < total_s)
+    measure_hours = max(1e-6, (total_s - warmup_s) / 3600.0)
+    return float(n_vehs) / measure_hours
+
+
+def read_route_startup_delay(route_file: Path) -> float:
+    """Read car vType startupDelay from a route XML file (SUMO default 0.0 if omitted)."""
+    root = ET.parse(route_file).getroot()
+    vt = root.find('./vType[@id="car"]') or root.find("vType")
+    if vt is None:
+        return 0.0
+    return float(vt.attrib.get("startupDelay", 0.0))
+
+
+def compute_entry_backlog_trend(pending_series: list[int]) -> dict[str, float | bool]:
+    """Summarize entry backlog at start/end of the hour and whether it is persistently growing."""
+    if not pending_series:
+        return {
+            "start": 0,
+            "end": 0,
+            "delta": 0,
+            "start_5m": 0.0,
+            "end_5m": 0.0,
+            "slope_per_h": 0.0,
+            "growing": False,
+        }
+    n = len(pending_series)
+    start_val = int(pending_series[0])
+    end_val = int(pending_series[-1])
+    win = min(300, n)
+    start_5m = sum(pending_series[:win]) / win
+    end_5m = sum(pending_series[-win:]) / win
+    mean_t = (n - 1) / 2.0 / 3600.0
+    mean_y = sum(pending_series) / n
+    num = 0.0
+    den = 0.0
+    for idx, val in enumerate(pending_series):
+        dt = (idx / 3600.0) - mean_t
+        num += dt * (val - mean_y)
+        den += dt * dt
+    slope_per_h = (num / den) if den > 1e-12 else 0.0
+    growing = bool(
+        (end_5m - start_5m >= 5.0 and end_val > 5 and slope_per_h > 5.0)
+        or (end_val - start_val >= 10 and slope_per_h > 5.0)
+    )
+    return {
+        "start": start_val,
+        "end": end_val,
+        "delta": end_val - start_val,
+        "start_5m": round(start_5m, 2),
+        "end_5m": round(end_5m, 2),
+        "slope_per_h": round(slope_per_h, 2),
+        "growing": growing,
+    }
 
 
 def load_phase_state_map(tll_file: Path, junction_ids: list[str]) -> dict[str, dict[str, str]]:
@@ -423,8 +483,13 @@ def evaluate_run(
     track_spillback_exposure: bool = False,
     bottleneck_cfg: dict | None = None,
     startup_delay_s: float | None = None,
+    countdown_enabled: bool = False,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
+    if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
+        raise ValueError(
+            f"Controller '{controller_name}' changes greens dynamically and cannot show a reliable countdown."
+        )
     demand_cfg = cfg["demand"]
     timings = dict(cfg["signal_timings"])
     if min_green_override is not None:
@@ -447,6 +512,8 @@ def evaluate_run(
     phase_switches = 0
     queue_samples: list[int] = []
     pending_samples: list[int] = []
+    residual_queues: list[int] = []
+    prev_mov_green_flags: dict[str, list[bool]] = {j: [False] * len(spec.movement_names) for j in j_ids}
     teleports = 0
     prev_in_vehs: dict[str, set[str]] = {j: set() for j in j_ids}
     prev_in_vehs_mov: dict[str, list[set[str]]] = {j: [set() for _ in spec.movement_names] for j in j_ids}
@@ -548,6 +615,17 @@ def evaluate_run(
                 queue_samples.append(sum(halting_by_lane.values()))
                 pending_samples.append(len(sumo.simulation.getPendingVehicles()))
 
+                for j_id in j_ids:
+                    st = states[j_id]
+                    prev_flags = prev_mov_green_flags[j_id]
+                    for m_idx, links in enumerate(spec.link_groups):
+                        ch = st[links[0]]
+                        is_g = ch in ("G", "g")
+                        if prev_flags[m_idx] and ch == "y":
+                            res_q = sum(halting_by_lane[l] for l in in_lanes_by_j_mov[j_id][m_idx])
+                            residual_queues.append(int(res_q))
+                        prev_flags[m_idx] = is_g
+
                 if collect_junction_stats:
                     for j_id in j_ids:
                         j_waits = veh_j_wait[j_id]
@@ -557,24 +635,27 @@ def evaluate_run(
                             for veh_id in lane_vehs_cache[lane]:
                                 if sumo.vehicle.getSpeed(veh_id) < 0.1:
                                     j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
+            else:
+                for j_id in j_ids:
+                    st = states[j_id]
+                    prev_flags = prev_mov_green_flags[j_id]
+                    for m_idx, links in enumerate(spec.link_groups):
+                        prev_flags[m_idx] = st[links[0]] in ("G", "g")
 
             prev_in_vehs.update(curr_by_j)
             prev_in_vehs_mov.update(curr_by_j_mov)
 
     runner_mod = CONTROLLER_MODULES[controller_name]
-    eff_startup = float(
-        cfg.get("startup_delay_study", {}).get("default_startup_delay_s", 0.0)
-        if startup_delay_s is None
-        else startup_delay_s
-    )
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_dir = Path(tmp)
         tripinfo_path = tmp_dir / "tripinfo.xml"
         run_route_file = route_file
         if startup_delay_s is not None:
             run_route_file = prepare_route_with_startup_delay(
-                Path(route_file), tmp_dir / "route_with_startup.rou.xml", eff_startup
+                Path(route_file), tmp_dir / "route_with_startup.rou.xml", float(startup_delay_s)
             )
+        eff_startup = read_route_startup_delay(Path(run_route_file))
+        demand_per_hour = count_demand_in_window(Path(run_route_file), warmup_s, total_s)
 
         def on_start(env) -> None:
             state_holder["sumo"] = env.sumo
@@ -593,6 +674,7 @@ def evaluate_run(
             scenario=scenario,
             spillback_enabled_override=spillback_enabled_override,
             track_spillback_exposure=track_spillback_exposure,
+            countdown_enabled=countdown_enabled,
         )
         avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
             tripinfo_path, warmup_s, total_s
@@ -608,6 +690,25 @@ def evaluate_run(
     avg_queue = sum(queue_samples) / len(queue_samples) if queue_samples else 0.0
     avg_pending = sum(pending_samples) / len(pending_samples) if pending_samples else 0.0
     max_pending = max(pending_samples) if pending_samples else 0
+    backlog = compute_entry_backlog_trend(pending_samples)
+    res_q_mean = sum(residual_queues) / len(residual_queues) if residual_queues else 0.0
+    res_q_max = max(residual_queues) if residual_queues else 0
+    pct_res_pos = (
+        100.0 * sum(1 for q in residual_queues if q > 0) / len(residual_queues)
+        if residual_queues
+        else 0.0
+    )
+    tput_pct_demand = 100.0 * throughput / max(1e-6, demand_per_hour)
+    min_tput_pct = float(cfg.get("startup_delay_study", {}).get("collapse_min_throughput_pct", 95.0))
+    low_tput = tput_pct_demand < min_tput_pct
+    growing_backlog = bool(backlog["growing"])
+    collapsed = bool(low_tput or growing_backlog)
+    reasons: list[str] = []
+    if low_tput:
+        reasons.append(f"LOW_THROUGHPUT (<{min_tput_pct:.0f}%)")
+    if growing_backlog:
+        reasons.append("GROWING_ENTRY_BACKLOG")
+    collapse_reason = "+".join(reasons) if reasons else "NONE"
     guard_overrides = int((ep_info or {}).get("guard_overrides", 0))
     yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(trace, warmup_s)
 
@@ -706,18 +807,34 @@ def evaluate_run(
         "min_green_s": min_green_s,
         "max_green_s": max_green_s,
         "startup_delay_s": round(eff_startup, 2),
+        "countdown_active": bool(countdown_enabled),
         "spillback_enabled": sb_enabled,
         "controller": controller_name,
         "scenario": scenario,
         "seed": seed,
+        "demand_per_hour": round(demand_per_hour, 1),
         "avg_travel_time_s": round(avg_travel, 2),
         "avg_waiting_time_s": round(avg_wait, 2),
         "max_waiting_time_s": round(max_wait, 2),
         "avg_queue_length": round(avg_queue, 2),
         "avg_waiting_to_enter": round(avg_pending, 2),
         "max_waiting_to_enter": int(max_pending),
+        "waiting_to_enter_start": int(backlog["start"]),
+        "waiting_to_enter_end": int(backlog["end"]),
+        "waiting_to_enter_delta": int(backlog["delta"]),
+        "waiting_to_enter_start_5m": float(backlog["start_5m"]),
+        "waiting_to_enter_end_5m": float(backlog["end_5m"]),
+        "waiting_to_enter_slope_per_h": float(backlog["slope_per_h"]),
+        "entry_backlog_growing": growing_backlog,
         "avg_depart_delay_s": round(avg_depart_delay, 2),
         "throughput_per_hour": round(throughput, 1),
+        "throughput_pct_demand": round(tput_pct_demand, 2),
+        "residual_queue_after_green_mean": round(res_q_mean, 2),
+        "residual_queue_after_green_max": int(res_q_max),
+        "pct_greens_with_residual": round(pct_res_pos, 2),
+        "residual_greens_total": len(residual_queues),
+        "collapsed": collapsed,
+        "collapse_reason": collapse_reason,
         "num_phase_switches": phase_switches,
         "movement_picks_total": mov_picks_total,
         "split_green_pct": split_pct,
@@ -749,15 +866,15 @@ def evaluate_run(
 
 def _format_row(res: dict) -> str:
     """Format one run summary line for console progress."""
+    cd_tag = " CD" if res.get("countdown_active") else ""
+    status = f" COLLAPSED({res['collapse_reason']})" if res.get("collapsed") else ""
     return (
-        f"maxG={res['max_green_s']}s | {res['controller']:22s} | {res['scenario']:7s} | "
-        f"seed={res['seed']:<3d} | travel={res['avg_travel_time_s']:6.1f}s | "
-        f"wait={res['avg_waiting_time_s']:5.1f}s | maxWait={res['max_waiting_time_s']:6.1f}s | "
-        f"q={res['avg_queue_length']:5.1f} | pend={res['avg_waiting_to_enter']:4.2f} | "
-        f"depDel={res['avg_depart_delay_s']:4.2f}s | tput={res['throughput_per_hour']:6.0f}/h | "
-        f"sw={res['num_phase_switches']:3d} | ov={res.get('guard_overrides', 0):2d} | "
-        f"sb={res.get('spillback_triggers', 0):2d}({res.get('spillback_blocked_s', 0):3d}s,{res.get('max_downstream_fullness_pct', 0.0):4.1f}%) | "
-        f"viol={res['safety_violations']} | tel={res['teleports']}"
+        f"maxG={res['max_green_s']}s | {res['controller']:22s}{cd_tag:3s} | {res['scenario']:7s} | "
+        f"seed={res['seed']:<3d} | wait={res['avg_waiting_time_s']:6.1f}s | maxW={res['max_waiting_time_s']:6.1f}s | "
+        f"tput={res['throughput_per_hour']:6.0f}/{res.get('demand_per_hour', 0):4.0f} ({res.get('throughput_pct_demand', 0):5.1f}%) | "
+        f"ent={res.get('waiting_to_enter_start', 0)}->{res.get('waiting_to_enter_end', 0)} | "
+        f"resQ={res.get('residual_queue_after_green_mean', 0.0):4.2f} | "
+        f"viol={res['safety_violations']} | tel={res['teleports']}{status}"
     )
 
 
@@ -938,10 +1055,10 @@ def build_val_paired_comparison(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
 
 
 def _run_task(
-    task: tuple[int, str, str, int, Optional[str], Optional[bool], bool, Optional[dict], Optional[float]],
+    task: tuple[int, str, str, int, Optional[str], Optional[bool], bool, Optional[dict], Optional[float], bool],
 ) -> tuple[dict, list[dict]]:
     """Worker entrypoint for parallel baseline execution."""
-    max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s = task
+    max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -961,20 +1078,30 @@ def _run_task(
         track_spillback_exposure=track_exp,
         bottleneck_cfg=bn_cfg,
         startup_delay_s=sd_s,
+        countdown_enabled=bool(cd_en),
     )
 
 
 def build_summary(df: pd.DataFrame, extra_group_cols: Optional[list[str]] = None) -> pd.DataFrame:
-    """Aggregate mean and std across seeds per controller, scenario, and timing setup."""
+    """Aggregate mean and std across seeds per controller, scenario, and collapse counts."""
     agg_cols = [
+        "demand_per_hour",
         "avg_travel_time_s",
         "avg_waiting_time_s",
         "max_waiting_time_s",
         "avg_queue_length",
         "avg_waiting_to_enter",
         "max_waiting_to_enter",
+        "waiting_to_enter_start",
+        "waiting_to_enter_end",
+        "waiting_to_enter_delta",
+        "waiting_to_enter_slope_per_h",
         "avg_depart_delay_s",
         "throughput_per_hour",
+        "throughput_pct_demand",
+        "residual_queue_after_green_mean",
+        "residual_queue_after_green_max",
+        "pct_greens_with_residual",
         "num_phase_switches",
         "movement_picks_total",
         "split_green_pct",
@@ -1009,6 +1136,16 @@ def build_summary(df: pd.DataFrame, extra_group_cols: Optional[list[str]] = None
     summary.columns = [
         f"{col}_{stat}" if stat else col for col, stat in summary.columns.to_flat_index()
     ]
+    if "collapsed" in df.columns:
+        c_agg = df.groupby(group_cols, as_index=False).agg(
+            collapsed_runs=("collapsed", "sum"),
+            entry_backlog_growing_runs=("entry_backlog_growing", "sum"),
+            total_runs=("collapsed", "count"),
+        )
+        c_agg["collapsed_runs"] = c_agg["collapsed_runs"].astype(int)
+        c_agg["entry_backlog_growing_runs"] = c_agg["entry_backlog_growing_runs"].astype(int)
+        c_agg["total_runs"] = c_agg["total_runs"].astype(int)
+        summary = summary.merge(c_agg, on=group_cols, how="left")
     return summary
 
 
@@ -1205,123 +1342,150 @@ def build_countdown_comparison(
     return cd_df, sum_df
 
 
-def make_startup_sensitivity_chart(startup_summary_df: pd.DataFrame, out_path: Path) -> None:
-    """Plot average wait across startupDelay = 0, 1, 2, 3 s for all 4 controllers per scenario."""
-    styles = [
-        ("fixed_time", "Fixed-Time (Webster DR)", "#636363", "o", "--"),
-        ("coordinated_fixed_time", "Coordinated FT (Webster DR)", "#e6550d", "s", "--"),
-        ("actuated_dual_ring", "Actuated Dual-Ring", "#2b83ba", "^", "-"),
-        ("max_pressure", "Max-Pressure Dual-Ring", "#1b7837", "D", "-"),
-    ]
-    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.8), sharey=False)
-    delays = sorted(startup_summary_df["startup_delay_s"].unique())
-
-    for ax, sc in zip(axes, SCENARIOS):
-        for ctrl, label, color, marker, ls in styles:
-            sub = startup_summary_df[
-                (startup_summary_df["controller"] == ctrl) & (startup_summary_df["scenario"] == sc)
-            ].sort_values("startup_delay_s")
+def build_calibrated_paired_table(all_df: pd.DataFrame) -> pd.DataFrame:
+    """Compare each (controller, countdown_active) paired seed-by-seed against Actuated Dual-Ring."""
+    act = all_df[
+        (all_df["controller"] == "actuated_dual_ring") & (~all_df["countdown_active"])
+    ].set_index(["scenario", "seed"])
+    rows: list[dict] = []
+    for cd_flag in (False, True):
+        for ctrl in CONTROLLERS:
+            sub = all_df[
+                (all_df["controller"] == ctrl) & (all_df["countdown_active"] == cd_flag)
+            ]
             if sub.empty:
                 continue
-            xs = sub["startup_delay_s"].tolist()
-            ys = sub["avg_waiting_time_s_mean"].tolist()
-            yerr = sub["avg_waiting_time_s_std"].tolist()
-            ax.errorbar(
-                xs, ys, yerr=yerr, label=label, color=color, marker=marker, linestyle=ls,
-                linewidth=1.8, markersize=5.5, capsize=3,
-            )
-            y_off = -11 if ctrl == "coordinated_fixed_time" else 6
-            for xv, yv in zip(xs, ys):
-                ax.annotate(f"{yv:.1f}", (xv, yv), textcoords="offset points", xytext=(0, y_off), ha="center", fontsize=7.5, color=color)
-        ax.set_xticks(delays)
-        ax.set_xlabel("SUMO vehicle startupDelay (s)")
-        ax.set_ylabel("Average Waiting Time (s)")
-        ax.set_title(f"{sc.capitalize()} Scenario")
-        ax.grid(True, linestyle="--", alpha=0.4)
-        cur_top = ax.get_ylim()[1]
-        ax.set_ylim(0, cur_top * 1.15)
+            sub_idx = sub.set_index(["scenario", "seed"])
+            for sc in SCENARIOS:
+                keys = [(sc, s) for (s_c, s) in sub_idx.index if s_c == sc and (sc, s) in act.index]
+                if not keys:
+                    continue
+                wins_vs_act, act_wins = 0, 0
+                diffs = []
+                for k in keys:
+                    r_c, r_a = sub_idx.loc[k], act.loc[k]
+                    diff = float(r_c["avg_waiting_time_s"]) - float(r_a["avg_waiting_time_s"])
+                    diffs.append(diff)
+                    c_ok = (int(r_c["teleports"]) == 0) and (not bool(r_c["collapsed"]))
+                    a_ok = (int(r_a["teleports"]) == 0) and (not bool(r_a["collapsed"]))
+                    if c_ok and not a_ok:
+                        wins_vs_act += 1
+                    elif a_ok and not c_ok:
+                        act_wins += 1
+                    elif c_ok and a_ok:
+                        if diff < 0:
+                            wins_vs_act += 1
+                        elif diff > 0:
+                            act_wins += 1
+                sc_sub = sub[sub["scenario"] == sc]
+                rows.append(
+                    {
+                        "controller": ctrl,
+                        "countdown_active": cd_flag,
+                        "scenario": sc,
+                        "seeds": len(keys),
+                        "ctrl_wins_vs_actuated": wins_vs_act,
+                        "actuated_wins": act_wins,
+                        "wait_diff_minus_actuated_s": round(sum(diffs) / len(diffs), 2),
+                        "ctrl_collapsed_runs": int(sc_sub["collapsed"].sum()),
+                        "ctrl_teleports_total": int(sc_sub["teleports"].sum()),
+                    }
+                )
+    return pd.DataFrame(rows)
 
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.94), ncol=4, fontsize=8.8)
-    fig.suptitle(
-        "Start-Up Delay Sensitivity (Validation Seeds 501-905 | startupDelay = 0, 1, 2, 3 s)",
-        fontsize=12.5,
-        y=0.99,
-    )
-    fig.tight_layout(rect=[0, 0, 1, 0.87])
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
 
-
-def make_countdown_chart(
-    startup_summary_df: pd.DataFrame, cd_summary_df: pd.DataFrame, out_path: Path
-) -> None:
-    """Plot effect of -25% Bangkok countdown timer on FT & CFT vs full-delay MP & Actuated."""
-    base_delays = sorted(cd_summary_df["base_startup_delay_s"].unique())
+def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
+    """Plot Avg Wait & Throughput % Demand across all 4 controllers (no countdown vs Bangkok countdown)."""
     series = [
-        ("fixed_time", False, "FT (No Countdown)", "#bdbdbd"),
-        ("fixed_time", True, "FT (Countdown -25%)", "#636363"),
-        ("coordinated_fixed_time", False, "Coord FT (No Countdown)", "#fdae6b"),
-        ("coordinated_fixed_time", True, "Coord FT (Countdown -25%)", "#e6550d"),
+        ("fixed_time", False, "FT (No CD)", "#bdbdbd"),
+        ("fixed_time", True, "FT (Countdown)", "#636363"),
+        ("coordinated_fixed_time", False, "Coord FT (No CD)", "#fdae6b"),
+        ("coordinated_fixed_time", True, "Coord FT (Countdown)", "#e6550d"),
         ("actuated_dual_ring", False, "Actuated DR (Dynamic)", "#2b83ba"),
         ("max_pressure", False, "Max-Pressure (Dynamic)", "#1b7837"),
     ]
-    fig, axes = plt.subplots(len(base_delays), 3, figsize=(15.5, 4.3 * len(base_delays)), squeeze=False)
-    for r_i, base_d in enumerate(base_delays):
-        for c_i, sc in enumerate(SCENARIOS):
-            ax = axes[r_i, c_i]
-            vals, errs, lbls, colors = [], [], [], []
-            for ctrl, is_cd, lbl, col in series:
-                if is_cd:
-                    row = cd_summary_df[
-                        (cd_summary_df["base_startup_delay_s"] == base_d)
-                        & (cd_summary_df["controller"] == ctrl)
-                        & (cd_summary_df["scenario"] == sc)
-                    ]
-                else:
-                    row = startup_summary_df[
-                        ((startup_summary_df["startup_delay_s"] - float(base_d)).abs() < 1e-6)
-                        & (startup_summary_df["controller"] == ctrl)
-                        & (startup_summary_df["scenario"] == sc)
-                    ]
-                vals.append(float(row["avg_waiting_time_s_mean"].iloc[0]) if not row.empty else 0.0)
-                errs.append(float(row["avg_waiting_time_s_std"].iloc[0]) if not row.empty else 0.0)
-                lbls.append(lbl)
-                colors.append(col)
-            xs = list(range(len(series)))
-            ax.bar(xs, vals, 0.68, yerr=errs, capsize=3, color=colors, edgecolor="black", linewidth=0.4)
-            top = max([v + e for v, e in zip(vals, errs)] + [1.0])
-            for xv, v, e in zip(xs, vals, errs):
-                ax.text(xv, v + e + 0.02 * top, f"{v:.1f}", ha="center", va="bottom", fontsize=7.5)
-            ax.set_ylim(0, 1.16 * top)
-            ax.set_xticks(xs)
-            ax.set_xticklabels(["FT", "FT\n-25%", "CFT", "CFT\n-25%", "Act\nDR", "MP\nDR"], fontsize=8)
-            ax.set_ylabel("Avg Wait (s)")
-            eff_cd = float(base_d) * 0.75
-            ax.set_title(f"{sc.capitalize()} | Base {base_d:.0f}s (CD={eff_cd:.2f}s)")
-            ax.grid(axis="y", linestyle="--", alpha=0.4)
+    fig, axes = plt.subplots(2, 3, figsize=(15.8, 8.6), squeeze=False)
+    for c_i, sc in enumerate(SCENARIOS):
+        ax_w = axes[0, c_i]
+        ax_t = axes[1, c_i]
+        w_vals, w_errs, t_vals, t_errs, colors, col_flags = [], [], [], [], [], []
+        for ctrl, is_cd, _lbl, col in series:
+            row = summary_df[
+                (summary_df["controller"] == ctrl)
+                & (summary_df["countdown_active"] == is_cd)
+                & (summary_df["scenario"] == sc)
+            ]
+            if row.empty:
+                w_vals.append(0.0); w_errs.append(0.0); t_vals.append(0.0); t_errs.append(0.0)
+                col_flags.append(0)
+            else:
+                w_vals.append(float(row["avg_waiting_time_s_mean"].iloc[0]))
+                w_errs.append(float(row["avg_waiting_time_s_std"].iloc[0]))
+                t_vals.append(float(row["throughput_pct_demand_mean"].iloc[0]))
+                t_errs.append(float(row["throughput_pct_demand_std"].iloc[0]))
+                col_flags.append(int(row.get("collapsed_runs", pd.Series([0])).iloc[0]))
+            colors.append(col)
+
+        xs = list(range(len(series)))
+        bars_w = ax_w.bar(xs, w_vals, 0.68, yerr=w_errs, capsize=3, color=colors, edgecolor="black", linewidth=0.5)
+        for bar, cf in zip(bars_w, col_flags):
+            if cf > 0:
+                bar.set_hatch("//")
+                bar.set_edgecolor("#b2182b")
+                bar.set_linewidth(1.3)
+        top_w = max([v + e for v, e in zip(w_vals, w_errs)] + [10.0])
+        for xv, v, e, cf in zip(xs, w_vals, w_errs, col_flags):
+            tag = f"{v:.1f}\n(COL {cf}/5)" if cf > 0 else f"{v:.1f}"
+            ax_w.text(xv, v + e + 0.02 * top_w, tag, ha="center", va="bottom", fontsize=7.3, fontweight="bold" if cf > 0 else "normal")
+        ax_w.set_ylim(0, 1.24 * top_w)
+        ax_w.set_xticks(xs)
+        ax_w.set_xticklabels(["FT", "FT\nCD", "CFT", "CFT\nCD", "Act\nDR", "MP\nDR"], fontsize=8)
+        ax_w.set_ylabel("Average Waiting Time (s)")
+        ax_w.set_title(f"{sc.capitalize()} — Avg Wait (Hatched = Collapsed)")
+        ax_w.grid(axis="y", linestyle="--", alpha=0.4)
+
+        bars_t = ax_t.bar(xs, t_vals, 0.68, yerr=t_errs, capsize=3, color=colors, edgecolor="black", linewidth=0.5)
+        for bar, cf in zip(bars_t, col_flags):
+            if cf > 0:
+                bar.set_hatch("//")
+                bar.set_edgecolor("#b2182b")
+                bar.set_linewidth(1.3)
+        ax_t.axhline(95.0, color="#b2182b", linestyle="--", linewidth=1.2, label="95% Collapse Threshold")
+        for xv, v, e in zip(xs, t_vals, t_errs):
+            ax_t.text(xv, v + e + 1.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.3)
+        ax_t.set_ylim(0, 114.0)
+        ax_t.set_xticks(xs)
+        ax_t.set_xticklabels(["FT", "FT\nCD", "CFT", "CFT\nCD", "Act\nDR", "MP\nDR"], fontsize=8)
+        ax_t.set_ylabel("Throughput (% of Demand)")
+        ax_t.set_title(f"{sc.capitalize()} — Throughput vs Demand")
+        ax_t.grid(axis="y", linestyle="--", alpha=0.4)
 
     from matplotlib.patches import Patch
     legend_items = [Patch(facecolor=col, edgecolor="black", label=lbl) for _, _, lbl, col in series]
     fig.legend(handles=legend_items, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=3, fontsize=8.5)
     fig.suptitle(
-        "Countdown Timer Effect (-25% Start-Up Delay for Timing-Predictable FT / Coordinated FT)",
-        fontsize=12.5,
+        "Calibrated Realistic Default (L1~4.2s, h~2.0s): No Countdown vs Bangkok Countdown (L1~2.9s) | Val Seeds 501-905",
+        fontsize=12.0,
         y=0.985,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.89])
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
 
 
 def main() -> None:
-    """Run baseline evaluations (--dual-ring-val, --spillback-stress, or --startup-delay-study)."""
+    """Run baseline evaluations (--dual-ring-val, --spillback-stress, or --startup-delay-study/--calibrated-countdown)."""
     parser = argparse.ArgumentParser(description="Run baseline traffic signal evaluations.")
-    parser.add_argument("--dual-ring-val", action="store_true", help="Run baselines on validation seeds only.")
+    parser.add_argument("--dual-ring-val", action="store_true", help="Run baselines on calibrated validation seeds only.")
     parser.add_argument("--spillback-stress", action="store_true", help="Run bottleneck OFF vs ON stress test on val seeds.")
-    parser.add_argument("--startup-delay-study", action="store_true", help="Run startupDelay sensitivity + -25% countdown study on val seeds.")
+    parser.add_argument(
+        "--startup-delay-study",
+        "--calibrated-countdown",
+        dest="calibrated_countdown",
+        action="store_true",
+        help="Run calibrated no-countdown vs Bangkok countdown comparison on val seeds.",
+    )
     parser.add_argument("--controllers", nargs="+", default=None, choices=CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
@@ -1330,7 +1494,8 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config()
-    if args.startup_delay_study:
+    cached_base_df = pd.DataFrame()
+    if args.calibrated_countdown:
         sd_cfg = cfg["startup_delay_study"]
         controllers = args.controllers or CONTROLLERS
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
@@ -1338,42 +1503,39 @@ def main() -> None:
         max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
         route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
         out_dir = ROOT / sd_cfg["results_dir"]
-        delays = [float(d) for d in sd_cfg["delays_s"]]
-        cd_frac = float(sd_cfg["countdown_reduction_frac"])
-        cd_bases = [float(b) for b in sd_cfg["countdown_base_delays_s"]]
-        cd_delays = sorted({round(b * (1.0 - cd_frac), 2) for b in cd_bases})
+        default_sd = float(cfg["demand"]["vehicle_type"]["startup_delay"])
 
         val_runs_path = ROOT / cfg["baselines"]["dual_ring_val_results_dir"] / "val_runs.csv"
-        cached_0s_df = pd.DataFrame()
-        if val_runs_path.exists() and 0.0 in delays:
+        if val_runs_path.exists():
             vdf = pd.read_csv(val_runs_path)
-            if "startup_delay_s" in vdf.columns:
+            if {"collapsed", "residual_queue_after_green_mean", "countdown_active", "startup_delay_s"} <= set(vdf.columns):
                 sub0 = vdf[
                     (vdf["controller"].isin(controllers))
                     & (vdf["scenario"].isin(scenarios))
                     & (vdf["seed"].isin(seeds))
                     & (vdf["max_green_s"].isin(max_greens))
-                    & (vdf["startup_delay_s"] == 0.0)
+                    & (~vdf["countdown_active"])
+                    & ((vdf["startup_delay_s"] - default_sd).abs() < 1e-6)
                 ]
                 if len(sub0) == len(controllers) * len(scenarios) * len(seeds) * len(max_greens):
-                    cached_0s_df = sub0.copy()
+                    cached_base_df = sub0.copy()
 
-        run_delays = [d for d in delays if not (d == 0.0 and not cached_0s_df.empty)]
-        tasks = [
-            (mg, ctrl, sc, seed, str(route_dir), True, False, None, d)
-            for d in run_delays
+        tasks = []
+        if cached_base_df.empty:
+            tasks.extend(
+                (mg, ctrl, sc, seed, str(route_dir), True, False, None, None, False)
+                for mg in max_greens
+                for sc in scenarios
+                for seed in seeds
+                for ctrl in controllers
+            )
+        tasks.extend(
+            (mg, ctrl, sc, seed, str(route_dir), True, False, None, None, True)
             for mg in max_greens
             for sc in scenarios
             for seed in seeds
-            for ctrl in controllers
-        ] + [
-            (mg, ctrl, sc, seed, str(route_dir), True, False, None, cd_d)
-            for cd_d in cd_delays
-            for mg in max_greens
-            for sc in scenarios
-            for seed in seeds
-            for ctrl in [c for c in controllers if c in ("fixed_time", "coordinated_fixed_time")]
-        ]
+            for ctrl in [c for c in controllers if c in PREDICTABLE_COUNTDOWN_CONTROLLERS]
+        )
     elif args.spillback_stress:
         sb_cfg = cfg["spillback_stress"]
         controllers = args.controllers or CONTROLLERS
@@ -1383,7 +1545,7 @@ def main() -> None:
         route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
         out_dir = ROOT / sb_cfg["results_dir"]
         tasks = [
-            (mg, ctrl, sc, seed, str(route_dir), enabled, True, sb_cfg, None)
+            (mg, ctrl, sc, seed, str(route_dir), enabled, True, sb_cfg, None, False)
             for enabled in (False, True)
             for mg in max_greens
             for sc in scenarios
@@ -1398,7 +1560,7 @@ def main() -> None:
         route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
         out_dir = ROOT / cfg["baselines"]["dual_ring_val_results_dir"]
         tasks = [
-            (mg, ctrl, sc, seed, str(route_dir), True, True, None, None)
+            (mg, ctrl, sc, seed, str(route_dir), True, True, None, None, False)
             for mg in max_greens
             for sc in scenarios
             for seed in seeds
@@ -1412,7 +1574,7 @@ def main() -> None:
         route_dir = ROOT / cfg["demand"]["output_dir"]
         out_dir = ROOT / cfg["baselines"]["results_dir"]
         tasks = [
-            (mg, ctrl, sc, seed, str(route_dir), None, False, None, None)
+            (mg, ctrl, sc, seed, str(route_dir), None, False, None, None, False)
             for mg in max_greens
             for sc in scenarios
             for seed in seeds
@@ -1444,11 +1606,10 @@ def main() -> None:
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
     ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
     new_df = pd.DataFrame(rows)
-    if args.startup_delay_study:
-        if not cached_0s_df.empty:
-            new_df = pd.concat([cached_0s_df, new_df], ignore_index=True)
+    if args.calibrated_countdown and not cached_base_df.empty:
+        new_df = pd.concat([cached_base_df, new_df], ignore_index=True)
     new_df = new_df.sort_values(
-        by=["startup_delay_s", "spillback_enabled", "max_green_s", "scenario", "seed", "controller"],
+        by=["countdown_active", "startup_delay_s", "spillback_enabled", "max_green_s", "scenario", "seed", "controller"],
         key=lambda col: (
             col.map(sc_order) if col.name == "scenario"
             else col.map(ctrl_order) if col.name == "controller"
@@ -1456,19 +1617,14 @@ def main() -> None:
         ),
     ).reset_index(drop=True)
 
-    if args.startup_delay_study:
-        new_df.to_csv(out_dir / "all_delay_runs.csv", index=False)
-        startup_df = new_df[new_df["startup_delay_s"].isin(delays)].copy()
-        startup_df.to_csv(out_dir / "startup_runs.csv", index=False)
-        startup_sum = build_summary(startup_df, extra_group_cols=["startup_delay_s"])
-        startup_sum.to_csv(out_dir / "startup_summary.csv", index=False)
-        build_startup_paired_vs_mp(startup_df).to_csv(out_dir / "startup_vs_mp_paired.csv", index=False)
-        cd_runs, cd_sum = build_countdown_comparison(new_df, cd_bases, cd_frac)
-        cd_runs.to_csv(out_dir / "countdown_runs.csv", index=False)
+    if args.calibrated_countdown:
+        new_df.to_csv(out_dir / "countdown_runs.csv", index=False)
+        cd_sum = build_summary(new_df, extra_group_cols=["countdown_active"])
         cd_sum.to_csv(out_dir / "countdown_summary.csv", index=False)
-        make_startup_sensitivity_chart(startup_sum, out_dir / "startup_delay_sensitivity.png")
-        make_countdown_chart(startup_sum, cd_sum, out_dir / "countdown_comparison.png")
-        print(f"Saved startup delay & countdown results ({len(new_df)} total rows) + charts to {out_dir}")
+        build_calibrated_paired_table(new_df).to_csv(out_dir / "countdown_paired_vs_actuated.csv", index=False)
+        make_calibrated_countdown_chart(cd_sum, out_dir / "countdown_comparison.png")
+        n_col = int(new_df["collapsed"].sum())
+        print(f"Saved calibrated countdown comparison ({len(new_df)} total rows, {n_col} collapsed runs) to {out_dir}")
         return
 
     if args.spillback_stress:
