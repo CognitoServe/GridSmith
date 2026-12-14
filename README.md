@@ -148,8 +148,9 @@ python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 4
 python agents/watch_checkpoint.py --controller exp_c --checkpoint ckpt_250000 --scenario evening --seed 101
 python agents/watch_checkpoint.py --model results/stage_a/best_stage_a_ppo.zip --scenario morning --seed 42
 
-# Watch any baseline on the same traffic
-python agents/watch_checkpoint.py --controller max_pressure --scenario morning --seed 42
+# Watch any baseline on the same traffic (validation seed 501 or test seed 42)
+python agents/watch_checkpoint.py --controller actuated_dual_ring --scenario morning --seed 501
+python agents/watch_checkpoint.py --controller max_pressure --scenario morning --seed 501
 python agents/watch_checkpoint.py --controller coordinated_fixed_time --scenario evening --seed 42
 
 # Optional: color by total trip wait instead of current red-light wait, or change GUI speed (--delay in ms)
@@ -166,15 +167,17 @@ python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 4
 - `network/synthetic_3j.*` — SUMO node, edge, connection, signal logic, and compiled `.net.xml` files
 - `demand/demo.rou.xml` — 10-minute light traffic route file for visual checking only
 - `demand/generate_demand.py` — generates the 15 seeded scenario route files (`morning`, `evening`, `offpeak`)
-- `demo.sumocfg` — SUMO config linking the network, demo routes, and 4-phase safe traffic signals
-- `envs/phases.md` — plain-English explanation of safe phases `P1`–`P4` and timings
-- `envs/safe_env.py` — `SafeSumoEnvironment` and `SafeTrafficSignal` wrapper enforcing safety rules
+- `demo.sumocfg` — SUMO config linking the network, demo routes, and safe 8-pair traffic signals
+- `envs/phases.md` — plain-English explanation of dual-ring movements, 8 allowed pairs (`P1`–`P8`), and timings
+- `envs/safe_env.py` — `SafeSumoEnvironment`, `DualRingMovementKernel`, and `SafeTrafficSignal` enforcing safety rules
 - `agents/watch_checkpoint.py` — launch `sumo-gui` on any checkpoint or baseline with vehicles coloured by wait time
-- `baselines/fixed_time.py` — Uncoordinated Fixed-Time baseline (`30 s` or `60 s` P1, `15 s` P2/P3/P4)
-- `baselines/coordinated_fixed_time.py` — Coordinated Fixed-Time green-wave baseline (`36 s` inter-junction lag)
-- `baselines/max_pressure.py` — Max-Pressure baseline (halting-queue pressure + anti-starvation)
-- `baselines/run_baselines.py` — runs all baseline evaluations and generates CSVs + comparison chart
-- `results/baselines/` — baseline per-run CSVs, summary CSVs, and `comparison.png`
+- `baselines/actuated_dual_ring.py` — Actuated Dual-Ring baseline (`+2.5 s` arrival extension, gap-out, skip empty movements)
+- `baselines/fixed_time.py` — Legacy Fixed-Time baseline controller
+- `baselines/coordinated_fixed_time.py` — Legacy Coordinated Fixed-Time green-wave baseline (`36 s` inter-junction lag)
+- `baselines/max_pressure.py` — Dual-Ring Max-Pressure baseline (per-movement pressure, empty skipping, `90 s` guard)
+- `baselines/run_baselines.py` — runs baseline and dual-ring validation evaluations and generates CSVs + comparison charts
+- `results/dual_ring_baselines_val/` — dual-ring Actuated vs Max-Pressure validation CSVs, movement breakdowns, and chart
 - `notes/experiment_log.md` — experiment notes, `max wait` definition, and tuning observations
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
-- `tests/test_safety_and_phases.py` — automated conflict, clearance, and max-green tests
+- `tests/test_safety_and_phases.py` — exhaustive 256-combination dual-ring safety, clearance, and min/max green tests
+- `tests/test_actuated_dual_ring.py` — green extension, gap-out, asymmetric join, and empty-skipping tests

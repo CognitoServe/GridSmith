@@ -1,7 +1,8 @@
-"""SUMO-RL wrapper that enforces all-red clearance and hard max_green from config."""
+"""SUMO-RL wrapper enforcing left-hand dual-ring safety, clearance, min/max green, and config timing."""
 
 import tomllib
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Union
 
@@ -14,6 +15,111 @@ from sumo_rl.environment.traffic_signal import TrafficSignal
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = ROOT / "config" / "settings.toml"
+
+_DEFAULT_MOVEMENTS = (
+    {"name": "EB_SL", "barrier": "MAIN", "ring": 1, "links": (10, 11, 12)},
+    {"name": "WB_SL", "barrier": "MAIN", "ring": 2, "links": (3, 4, 5)},
+    {"name": "EB_R", "barrier": "MAIN", "ring": 2, "links": (13,)},
+    {"name": "WB_R", "barrier": "MAIN", "ring": 1, "links": (6,)},
+    {"name": "NB_SL", "barrier": "CROSS", "ring": 1, "links": (0, 1)},
+    {"name": "SB_SL", "barrier": "CROSS", "ring": 2, "links": (7, 8)},
+    {"name": "NB_R", "barrier": "CROSS", "ring": 2, "links": (2,)},
+    {"name": "SB_R", "barrier": "CROSS", "ring": 1, "links": (9,)},
+)
+_DEFAULT_PAIR_NAMES = (
+    "P1_EW_SL", "P2_EW_R", "P3_EB_ALL", "P4_WB_ALL",
+    "P5_NS_SL", "P6_NS_R", "P7_NB_ALL", "P8_SB_ALL",
+)
+_DEFAULT_PAIR_STATES = (
+    "rrrGGGrrrrGGGr",
+    "rrrrrrGrrrrrrG",
+    "rrrrrrrrrrGGGG",
+    "rrrGGGGrrrrrrr",
+    "GGrrrrrGGrrrrr",
+    "rrGrrrrrrGrrrr",
+    "GGGrrrrrrrrrrr",
+    "rrrrrrrGGGrrrr",
+)
+_DEFAULT_PAIR_MOVEMENTS = (
+    ("EB_SL", "WB_SL"),
+    ("EB_R", "WB_R"),
+    ("EB_SL", "EB_R"),
+    ("WB_SL", "WB_R"),
+    ("NB_SL", "SB_SL"),
+    ("NB_R", "SB_R"),
+    ("NB_SL", "NB_R"),
+    ("SB_SL", "SB_R"),
+)
+
+
+@dataclass(frozen=True)
+class DualRingSpec:
+    """Immutable specification of movements, barriers, rings, and allowed combinations."""
+
+    num_links: int
+    movement_names: tuple[str, ...]
+    movement_index: dict[str, int]
+    barriers: tuple[str, ...]
+    rings: tuple[int, ...]
+    link_groups: tuple[tuple[int, ...], ...]
+    pair_names: tuple[str, ...]
+    pair_states: tuple[str, ...]
+    pair_movements: tuple[tuple[int, int], ...]
+    ring_movements: dict[tuple[str, int], tuple[int, ...]]
+    barrier_movements: dict[str, tuple[int, ...]]
+    legal_masks: frozenset[tuple[bool, ...]]
+
+
+def load_dual_ring_spec(cfg: Optional[dict] = None) -> DualRingSpec:
+    """Build DualRingSpec from config/settings.toml (with safe fallback defaults)."""
+    cfg = cfg or load_config()
+    dr_cfg = cfg.get("dual_ring", {})
+    ph_cfg = cfg.get("phases", {})
+
+    raw_movs = dr_cfg.get("movements", _DEFAULT_MOVEMENTS)
+    num_links = int(dr_cfg.get("num_links", 14))
+    names = tuple(str(m["name"]) for m in raw_movs)
+    mov_idx = {name: i for i, name in enumerate(names)}
+    barriers = tuple(str(m["barrier"]) for m in raw_movs)
+    rings = tuple(int(m["ring"]) for m in raw_movs)
+    link_groups = tuple(tuple(int(k) for k in m["links"]) for m in raw_movs)
+
+    pair_names = tuple(ph_cfg.get("names", _DEFAULT_PAIR_NAMES))
+    pair_states = tuple(ph_cfg.get("states", _DEFAULT_PAIR_STATES))
+    raw_pairs = dr_cfg.get("pair_movements", _DEFAULT_PAIR_MOVEMENTS)
+    pair_movements = tuple((mov_idx[p[0]], mov_idx[p[1]]) for p in raw_pairs)
+
+    ring_map: dict[tuple[str, int], list[int]] = {}
+    barrier_map: dict[str, list[int]] = {}
+    for idx, (bar, rng) in enumerate(zip(barriers, rings)):
+        ring_map.setdefault((bar, rng), []).append(idx)
+        barrier_map.setdefault(bar, []).append(idx)
+
+    legal: set[tuple[bool, ...]] = {tuple([False] * len(names))}
+    for idx in range(len(names)):
+        single = [False] * len(names)
+        single[idx] = True
+        legal.add(tuple(single))
+    for m1, m2 in pair_movements:
+        pair = [False] * len(names)
+        pair[m1] = True
+        pair[m2] = True
+        legal.add(tuple(pair))
+
+    return DualRingSpec(
+        num_links=num_links,
+        movement_names=names,
+        movement_index=mov_idx,
+        barriers=barriers,
+        rings=rings,
+        link_groups=link_groups,
+        pair_names=pair_names,
+        pair_states=pair_states,
+        pair_movements=pair_movements,
+        ring_movements={k: tuple(v) for k, v in ring_map.items()},
+        barrier_movements={k: tuple(v) for k, v in barrier_map.items()},
+        legal_masks=frozenset(legal),
+    )
 
 
 def load_config(config_path: Optional[Union[str, Path]] = None) -> dict:
@@ -73,6 +179,307 @@ def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple
             if j in foes_by_link[i]:
                 conflicts.append((i, j))
     return conflicts
+
+
+def check_right_vs_oncoming_straight(state: str) -> list[str]:
+    """Return violations if any right-turn link is green alongside oncoming straight traffic."""
+    # Links from network/synthetic_3j.net.xml:
+    # 6 (E->N right) vs 11,12 (W->E straight); 13 (W->S right) vs 4,5 (E->W straight)
+    # 2 (S->E right) vs 8 (N->S straight);     9 (N->W right) vs 1 (S->N straight)
+    opposite_straight = {
+        6: (11, 12),
+        13: (4, 5),
+        2: (8,),
+        9: (1,),
+    }
+    violations: list[str] = []
+    for right_idx, oncoming_indices in opposite_straight.items():
+        if state[right_idx] in ("G", "g"):
+            for straight_idx in oncoming_indices:
+                if state[straight_idx] in ("G", "g"):
+                    violations.append(
+                        f"right link {right_idx} green alongside oncoming straight link {straight_idx}"
+                    )
+    return violations
+
+
+def movement_foe_matrix(
+    spec: DualRingSpec, foes_by_link: Optional[list[set[int]]] = None
+) -> tuple[frozenset[int], ...]:
+    """Build per-movement conflict sets combining barrier separation and SUMO link foes."""
+    n_mov = len(spec.movement_names)
+    foes: list[set[int]] = [set() for _ in range(n_mov)]
+    for i in range(n_mov):
+        for j in range(i + 1, n_mov):
+            conflict = spec.barriers[i] != spec.barriers[j]
+            if not conflict and foes_by_link is not None:
+                for l1 in spec.link_groups[i]:
+                    for l2 in spec.link_groups[j]:
+                        if l2 in foes_by_link[l1]:
+                            conflict = True
+                            break
+                    if conflict:
+                        break
+            else:
+                # Without a net foe matrix, forbid pairs not present in any legal dual-ring mask.
+                pair_mask = tuple((k == i or k == j) for k in range(n_mov))
+                if pair_mask not in spec.legal_masks:
+                    conflict = True
+            if conflict:
+                foes[i].add(j)
+                foes[j].add(i)
+    return tuple(frozenset(s) for s in foes)
+
+
+def check_dual_ring_trace_safety(
+    trace: dict[str, list[str]],
+    foes: dict[str, list[set[int]]],
+    timings: dict,
+    max_green_s: Optional[int] = None,
+    spec: Optional[DualRingSpec] = None,
+    allow_initial_mid_cycle: bool = False,
+) -> int:
+    """Verify dual-ring safety: 0 conflicts, valid combos, per-movement min/max green, yellow, and clearance."""
+    spec = spec or load_dual_ring_spec()
+    yellow_s = int(timings["yellow_time"])
+    all_red_s = int(timings["all_red_time"])
+    min_green_s = int(timings["min_green"])
+    max_g = int(max_green_s if max_green_s is not None else timings["max_green"])
+    n_mov = len(spec.movement_names)
+    violations = 0
+
+    for j_id, states in trace.items():
+        if not states:
+            continue
+        mov_foes = movement_foe_matrix(spec, foes.get(j_id))
+        mov_chars: list[list[str]] = [[] for _ in range(n_mov)]
+
+        for t_idx, state in enumerate(states):
+            if len(state) != spec.num_links:
+                violations += 1
+                continue
+            if j_id in foes and find_state_conflicts(state, foes[j_id]):
+                violations += 1
+            if check_right_vs_oncoming_straight(state):
+                violations += 1
+
+            # Each movement's links must move atomically and match a legal subset / barrier.
+            active_green_mask = [False] * n_mov
+            active_barriers: set[str] = set()
+            for m_idx, links in enumerate(spec.link_groups):
+                chars = {state[k].upper() if state[k] == "g" else state[k] for k in links}
+                if len(chars) != 1:
+                    violations += 1
+                    ch = "r"
+                else:
+                    ch = next(iter(chars))
+                mov_chars[m_idx].append(ch)
+                if ch == "G":
+                    active_green_mask[m_idx] = True
+                if ch in ("G", "y"):
+                    active_barriers.add(spec.barriers[m_idx])
+
+            if len(active_barriers) > 1:
+                violations += 1
+            if tuple(active_green_mask) not in spec.legal_masks:
+                violations += 1
+
+        # Per-movement timing & foe-clearance verification.
+        total_len = len(states)
+        yellow_ends_at: list[list[int]] = [[] for _ in range(n_mov)]
+        for m_idx, chars in enumerate(mov_chars):
+            runs: list[tuple[str, int, int]] = []
+            for t_idx, ch in enumerate(chars):
+                if runs and runs[-1][0] == ch:
+                    prev_ch, start, dur = runs[-1]
+                    runs[-1] = (prev_ch, start, dur + 1)
+                else:
+                    runs.append((ch, t_idx, 1))
+
+            for idx, (ch, start, dur) in enumerate(runs):
+                is_first = idx == 0
+                is_last = idx == len(runs) - 1
+                if ch == "G":
+                    if dur > max_g:
+                        violations += 1
+                    if not is_last:
+                        min_ok = (dur >= min_green_s) or (allow_initial_mid_cycle and is_first)
+                        if not min_ok or runs[idx + 1][0] != "y":
+                            violations += 1
+                elif ch == "y":
+                    yellow_ends_at[m_idx].append(start + dur)
+                    if not is_last:
+                        if dur != yellow_s or runs[idx + 1][0] != "r":
+                            violations += 1
+                elif ch == "r" and idx > 0 and runs[idx - 1][0] == "y" and not is_last:
+                    if dur < all_red_s:
+                        violations += 1
+
+        for m_idx in range(n_mov):
+            for y_end in yellow_ends_at[m_idx]:
+                clr_end = min(total_len, y_end + all_red_s)
+                for tau in range(y_end, clr_end):
+                    for foe_m in mov_foes[m_idx]:
+                        if mov_chars[foe_m][tau] == "G":
+                            violations += 1
+
+    return violations
+
+
+class DualRingMovementKernel:
+    """Enforces independent per-movement green/yellow/clearance timers and conflict-free states."""
+
+    def __init__(
+        self,
+        sumo,
+        ts_id: str,
+        spec: DualRingSpec,
+        yellow_time: int,
+        all_red_time: int,
+        min_green: int,
+        max_green: int,
+        call_zone_m: float = 45.0,
+        foes_by_link: Optional[list[set[int]]] = None,
+    ) -> None:
+        self.sumo = sumo
+        self.ts_id = ts_id
+        self.spec = spec
+        self.yellow_time = int(yellow_time)
+        self.all_red_time = int(all_red_time)
+        self.min_green = int(min_green)
+        self.max_green = int(max_green)
+        self.call_zone_m = float(call_zone_m)
+        self.n_mov = len(spec.movement_names)
+        self.mov_foes = movement_foe_matrix(spec, foes_by_link)
+
+        links = sumo.trafficlight.getControlledLinks(ts_id)
+        in_lanes: list[tuple[str, ...]] = []
+        out_lanes: list[tuple[str, ...]] = []
+        lane_lens: dict[str, float] = {}
+        for link_group in spec.link_groups:
+            m_in: list[str] = []
+            m_out: list[str] = []
+            for k in link_group:
+                for l_in, l_out, _via in links[k]:
+                    if l_in not in m_in:
+                        m_in.append(l_in)
+                        if l_in not in lane_lens:
+                            lane_lens[l_in] = float(sumo.lane.getLength(l_in))
+                    if l_out not in m_out:
+                        m_out.append(l_out)
+            in_lanes.append(tuple(m_in))
+            out_lanes.append(tuple(m_out))
+        self.mov_in_lanes = tuple(in_lanes)
+        self.mov_out_lanes = tuple(out_lanes)
+        self.lane_lengths = lane_lens
+
+        self.states: list[str] = ["RED"] * self.n_mov
+        self.elapsed: list[int] = [0] * self.n_mov
+        self.cooldown_s: list[int] = [0] * self.n_mov
+
+    def reset_state(self, start_movements: Optional[set[int]] = None) -> None:
+        """Reset all movement state machines to RED or an approved initial movement set."""
+        self.states = ["RED"] * self.n_mov
+        self.elapsed = [0] * self.n_mov
+        self.cooldown_s = [0] * self.n_mov
+        if start_movements:
+            self.apply_target(start_movements)
+
+    def movement_halting_count(self, mov_idx: int) -> int:
+        """Return total stopped vehicles (speed < 0.1 m/s) across a movement's incoming lanes."""
+        return sum(int(self.sumo.lane.getLastStepHaltingNumber(l)) for l in self.mov_in_lanes[mov_idx])
+
+    def movement_has_call(self, mov_idx: int, zone_m: Optional[float] = None) -> bool:
+        """Return True if a movement has waiting cars or vehicles within call_zone_m of the stopbar."""
+        thresh = self.call_zone_m if zone_m is None else float(zone_m)
+        for lane in self.mov_in_lanes[mov_idx]:
+            if int(self.sumo.lane.getLastStepHaltingNumber(lane)) > 0:
+                return True
+            lane_len = self.lane_lengths[lane]
+            for veh_id in self.sumo.lane.getLastStepVehicleIDs(lane):
+                if float(self.sumo.vehicle.getSpeed(veh_id)) < 1.0:
+                    return True
+                if (lane_len - float(self.sumo.vehicle.getLanePosition(veh_id))) <= thresh:
+                    return True
+        return False
+
+    def active_green_movements(self) -> tuple[int, ...]:
+        """Return indices of currently GREEN movements."""
+        return tuple(i for i, st in enumerate(self.states) if st == "GREEN")
+
+    def any_clearing_or_yellow(self) -> bool:
+        """Return True if any movement is in YELLOW or CLEARING."""
+        return any(st in ("YELLOW", "CLEARING") for st in self.states)
+
+    def advance_timers(self) -> list[int]:
+        """Advance per-movement clocks by 1s, enforce max_green, and complete yellow/clearance."""
+        maxed_out: list[int] = []
+        for m in range(self.n_mov):
+            if self.cooldown_s[m] > 0:
+                self.cooldown_s[m] -= 1
+            st = self.states[m]
+            if st == "RED":
+                continue
+            self.elapsed[m] += 1
+            if st == "YELLOW":
+                if self.elapsed[m] >= self.yellow_time:
+                    if self.all_red_time > 0:
+                        self.states[m] = "CLEARING"
+                        self.elapsed[m] = 0
+                    else:
+                        self.states[m] = "RED"
+                        self.elapsed[m] = 0
+            elif st == "CLEARING":
+                if self.elapsed[m] >= self.all_red_time:
+                    self.states[m] = "RED"
+                    self.elapsed[m] = 0
+            elif st == "GREEN":
+                if self.elapsed[m] >= self.max_green:
+                    self.states[m] = "YELLOW"
+                    self.elapsed[m] = 0
+                    maxed_out.append(m)
+        return maxed_out
+
+    def apply_target(self, requested_movements: set[int]) -> str:
+        """Transition movements safely toward requested_movements and return SUMO signal string."""
+        req_mask = tuple(m in requested_movements for m in range(self.n_mov))
+        if req_mask not in self.spec.legal_masks:
+            raise ValueError(f"{self.ts_id}: illegal requested movement set {sorted(requested_movements)}")
+
+        for m in range(self.n_mov):
+            if self.states[m] == "GREEN" and m not in requested_movements:
+                if self.elapsed[m] >= self.min_green:
+                    self.states[m] = "YELLOW"
+                    self.elapsed[m] = 0
+
+        for m in sorted(requested_movements):
+            if self.states[m] == "RED":
+                if all(self.states[f] == "RED" for f in self.mov_foes[m]):
+                    self.states[m] = "GREEN"
+                    self.elapsed[m] = 0
+                    for f in self.mov_foes[m]:
+                        self.cooldown_s[f] = 0
+
+        return self.render_state()
+
+    def render_state(self) -> str:
+        """Render the 14-link SUMO state string from the 8 movement states."""
+        chars = ["r"] * self.spec.num_links
+        for m, st in enumerate(self.states):
+            ch = "G" if st == "GREEN" else ("y" if st == "YELLOW" else "r")
+            for k in self.spec.link_groups[m]:
+                chars[k] = ch
+        return "".join(chars)
+
+
+class NullObservationFunction(ObservationFunction):
+    """Lightweight no-op observation function for non-learning baselines."""
+
+    def __call__(self) -> np.ndarray:
+        return np.zeros(1, dtype=np.float32)
+
+    def observation_space(self) -> spaces.Box:
+        return spaces.Box(low=0.0, high=1.0, shape=(1,), dtype=np.float32)
 
 
 class SafeObservationFunction(ObservationFunction):
@@ -220,6 +627,15 @@ class SafeTrafficSignal(TrafficSignal):
         self.fairness_weight = float(fairness_weight)
         self.switch_penalty_weight = float(switch_penalty_weight)
         self.pressure_weight = float(pressure_weight)
+        self.skip_empty_movements = bool(getattr(env, "skip_empty_movements", True))
+        self.call_zone_m = float(getattr(env, "call_zone_m", 45.0))
+        self.dual_ring_spec = getattr(env, "dual_ring_spec", load_dual_ring_spec())
+        self.foes_by_link = getattr(env, "foes_by_link", {})
+        self.kernel: Optional[DualRingMovementKernel] = None
+        self.desired_pair = 0
+        self._manual_mode = False
+        self._manual_requested: frozenset[int] = frozenset()
+        self.max_active_green_elapsed = 0
         self._switched_last_step = False
         self.last_reward_parts = {
             "wait_reward": 0.0,
@@ -229,7 +645,7 @@ class SafeTrafficSignal(TrafficSignal):
             "neighbour_reward": 0.0,
             "total_reward": 0.0,
         }
-        self.phase_state = "GREEN"
+        self.phase_state = "ALL_RED" if self.skip_empty_movements else "GREEN"
         self.green_elapsed = 0
         self.clearance_elapsed = 0
         self.target_green_phase = 0
@@ -339,13 +755,8 @@ class SafeTrafficSignal(TrafficSignal):
         return total_r
 
     def _build_phases(self) -> None:
-        """Load safe green phases (ignoring yellow/all-red) and build transition states."""
-        phases = self.sumo.trafficlight.getAllProgramLogics(self.id)[0].phases
-        green_states = [
-            p.state
-            for p in phases
-            if "y" not in p.state and (p.state.count("r") + p.state.count("s") != len(p.state))
-        ]
+        """Load 8 dual-ring allowed pairs and attach the per-movement safety kernel."""
+        green_states = list(self.dual_ring_spec.pair_states)
         if self.env.fixed_ts:
             self.num_green_phases = len(green_states)
             return
@@ -354,86 +765,116 @@ class SafeTrafficSignal(TrafficSignal):
         self.num_green_phases = len(self.green_phases)
         self.all_red_state = "r" * len(green_states[0])
         self.all_phases = self.green_phases.copy()
-        self.yellow_dict = {}
 
-        for i, p1 in enumerate(self.green_phases):
-            for j, p2 in enumerate(self.green_phases):
-                if i == j:
+        self.kernel = DualRingMovementKernel(
+            sumo=self.sumo,
+            ts_id=self.id,
+            spec=self.dual_ring_spec,
+            yellow_time=self.yellow_time,
+            all_red_time=self.all_red_time,
+            min_green=self.min_green,
+            max_green=self.max_green,
+            call_zone_m=self.call_zone_m,
+            foes_by_link=self.foes_by_link.get(self.id),
+        )
+        start_movs = None if self.skip_empty_movements else set(self.dual_ring_spec.pair_movements[0])
+        self.kernel.reset_state(start_movs)
+        self.desired_pair = 0
+        self.green_phase = 0
+        self.target_green_phase = 0
+        self._refresh_summary_state(self.kernel.render_state())
+        self.sumo.trafficlight.setRedYellowGreenState(self.id, self.kernel.render_state())
+
+    def _refresh_summary_state(self, state_str: str) -> None:
+        """Synchronize scalar status fields with the underlying movement kernel."""
+        assert self.kernel is not None
+        active = self.kernel.active_green_movements()
+        if active:
+            self.phase_state = "GREEN"
+            self.is_yellow = False
+            self.green_elapsed = min(self.kernel.elapsed[m] for m in active)
+            self.max_active_green_elapsed = max(self.kernel.elapsed[m] for m in active)
+        elif "YELLOW" in self.kernel.states:
+            self.phase_state = "YELLOW"
+            self.is_yellow = True
+            self.green_elapsed = 0
+            self.max_active_green_elapsed = 0
+        else:
+            self.phase_state = "ALL_RED"
+            self.is_yellow = False
+            self.green_elapsed = 0
+            self.max_active_green_elapsed = 0
+
+    def _sync_kernel_target(self) -> None:
+        """Translate manual requests or desired_pair + empty-skipping into safe movement targets."""
+        assert self.kernel is not None
+        requested: set[int] = set()
+        for m in range(self.kernel.n_mov):
+            if self.kernel.states[m] == "GREEN" and self.kernel.elapsed[m] < self.min_green:
+                requested.add(m)
+
+        if self._manual_mode:
+            for m in sorted(self._manual_requested):
+                if any(f in requested for f in self.kernel.mov_foes[m]):
                     continue
-                yellow_state = "".join(
-                    "y" if (p1.state[k] in ("G", "g") and p2.state[k] in ("r", "s")) else p1.state[k]
-                    for k in range(len(p1.state))
-                )
-                self.yellow_dict[(i, j)] = len(self.all_phases)
-                self.all_phases.append(self.sumo.trafficlight.Phase(self.yellow_time, yellow_state))
+                if self.kernel.cooldown_s[m] > 0:
+                    continue
+                requested.add(m)
+        else:
+            pair_movs = self.dual_ring_spec.pair_movements[self.desired_pair]
+            for m in pair_movs:
+                if any(f in requested for f in self.kernel.mov_foes[m]):
+                    continue
+                if self.kernel.cooldown_s[m] > 0:
+                    continue
+                if self.skip_empty_movements and not self.kernel.movement_has_call(m):
+                    continue
+                requested.add(m)
 
-        logic = self.sumo.trafficlight.getAllProgramLogics(self.id)[0]
-        logic.type = 0
-        logic.phases = self.all_phases
-        self.sumo.trafficlight.setProgramLogic(self.id, logic)
-        self.sumo.trafficlight.setRedYellowGreenState(self.id, self.green_phases[0].state)
-
-    def _start_transition(self, new_phase: int) -> None:
-        """Begin yellow clearance before switching to new_phase."""
-        yellow_idx = self.yellow_dict[(self.green_phase, new_phase)]
-        self.sumo.trafficlight.setRedYellowGreenState(self.id, self.all_phases[yellow_idx].state)
-        self.target_green_phase = new_phase
-        self.green_phase = new_phase
-        self.phase_state = "YELLOW"
-        self.is_yellow = True
-        self.clearance_elapsed = 0
-        self.time_since_last_phase_change = 0
+        state_str = self.kernel.apply_target(requested)
+        self.green_phase = self.desired_pair
+        self._refresh_summary_state(state_str)
+        self.sumo.trafficlight.setRedYellowGreenState(self.id, state_str)
 
     def update(self) -> None:
-        """Advance signal timers by 1 simulation second and enforce clearance/max_green."""
+        """Advance movement timers by 1s, enforce max_green, and activate ready movements."""
+        assert self.kernel is not None
         self.time_since_last_phase_change += 1
+        maxed_out = self.kernel.advance_timers()
+        if maxed_out:
+            has_other_call = any(
+                m not in maxed_out and self.kernel.movement_has_call(m)
+                for m in range(self.kernel.n_mov)
+            )
+            if has_other_call or not self.skip_empty_movements:
+                for m in maxed_out:
+                    self.kernel.cooldown_s[m] = self.min_green
+            if not self._manual_mode and not self.skip_empty_movements:
+                self.desired_pair = (self.desired_pair + 1) % self.num_green_phases
+                self.target_green_phase = self.desired_pair
+        self._sync_kernel_target()
 
-        if self.phase_state == "YELLOW":
-            self.clearance_elapsed += 1
-            if self.clearance_elapsed >= self.yellow_time:
-                if self.all_red_time > 0:
-                    self.sumo.trafficlight.setRedYellowGreenState(self.id, self.all_red_state)
-                    self.phase_state = "ALL_RED"
-                    self.is_yellow = False
-                    self.clearance_elapsed = 0
-                else:
-                    self._activate_target_green()
-            return
-
-        if self.phase_state == "ALL_RED":
-            self.clearance_elapsed += 1
-            if self.clearance_elapsed >= self.all_red_time:
-                self._activate_target_green()
-            return
-
-        if self.phase_state == "GREEN":
-            self.green_elapsed += 1
-            if self.green_elapsed >= self.max_green:
-                next_phase = (self.green_phase + 1) % self.num_green_phases
-                self._start_transition(next_phase)
-
-    def _activate_target_green(self) -> None:
-        """Switch signal from clearance to the target green phase."""
-        self.sumo.trafficlight.setRedYellowGreenState(
-            self.id, self.green_phases[self.target_green_phase].state
-        )
-        self.phase_state = "GREEN"
-        self.is_yellow = False
-        self.green_elapsed = 0
-
-    def set_next_phase(self, new_phase: int) -> None:
-        """Accept a phase change only while GREEN and after min_green has elapsed."""
+    def set_next_phase(self, new_phase) -> None:
+        """Select the desired dual-ring pair or manual movement set; kernel enforces safety."""
         self.next_action_time = self.env.sim_step + self.delta_time
         self._switched_last_step = False
-        if self.phase_state != "GREEN":
-            return
+        assert self.kernel is not None
 
-        new_phase = int(new_phase)
-        if new_phase == self.green_phase or self.green_elapsed < self.min_green:
-            return
-
-        self._switched_last_step = True
-        self._start_transition(new_phase)
+        prev_active = set(self.kernel.active_green_movements())
+        prev_pair = self.desired_pair
+        if isinstance(new_phase, (set, frozenset, tuple, list)):
+            self._manual_mode = True
+            self._manual_requested = frozenset(int(m) for m in new_phase)
+        else:
+            self._manual_mode = False
+            self.desired_pair = int(new_phase) % self.num_green_phases
+            self.target_green_phase = self.desired_pair
+        self._sync_kernel_target()
+        curr_active = set(self.kernel.active_green_movements())
+        if prev_active - curr_active:
+            self._switched_last_step = True
+        if self._switched_last_step:
+            self.time_since_last_phase_change = 0
 
 
 class SafeSumoEnvironment(SumoEnvironment):
@@ -468,12 +909,21 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.guard_override_count = 0
 
         resolved_net = net_file or str(ROOT / cfg["network"]["net_file"])
+        dr_cfg = cfg.get("dual_ring", {})
+        self.dual_ring_spec = load_dual_ring_spec(cfg)
+        self.foes_by_link = load_network_foes(resolved_net)
+        self.skip_empty_movements = bool(kwargs.pop("skip_empty_movements", dr_cfg.get("skip_empty_movements", True)))
+        self.call_zone_m = float(kwargs.pop("call_zone_m", dr_cfg.get("call_zone_m", 45.0)))
+
         kwargs.setdefault("delta_time", int(timings["delta_time"]))
         kwargs.setdefault("yellow_time", int(timings["yellow_time"]))
         kwargs.setdefault("min_green", int(timings["min_green"]))
         kwargs.setdefault("max_green", int(timings["max_green"]))
         kwargs.setdefault("time_to_teleport", int(timings.get("time_to_teleport", 300)))
         kwargs.setdefault("observation_class", SafeObservationFunction)
+
+        requested_dt = int(kwargs["delta_time"])
+        kwargs["delta_time"] = max(requested_dt, int(kwargs["yellow_time"]) + 1)
 
         raw_reward_fn = kwargs.get("reward_fn", "diff-waiting-time")
         if raw_reward_fn in (
@@ -484,6 +934,7 @@ class SafeSumoEnvironment(SumoEnvironment):
             kwargs["reward_fn"] = "diff-waiting-time"
 
         super().__init__(net_file=resolved_net, route_file=route_file, **kwargs)
+        self.delta_time = requested_dt
         self.reward_fn = raw_reward_fn
 
     def reset(self, seed: Optional[int] = None, **kwargs):
@@ -614,7 +1065,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         return shared
 
     def _sumo_step(self) -> None:
-        """Advance SUMO by 1 second and optionally report live signal states."""
+        """Advance SUMO by 1 second and report the signal state active during that second."""
         super()._sumo_step()
         if self.step_callback is not None:
             states = {ts: self.sumo.trafficlight.getRedYellowGreenState(ts) for ts in self.ts_ids}

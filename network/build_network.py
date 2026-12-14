@@ -17,10 +17,14 @@ NETWORK_DIR = ROOT / "network"
 #  7: N->E (left), 8: N->S (straight), 9: N->W (right)
 # 10: W->N (left), 11..12: W->E (straight), 13: W->S (right)
 SAFE_GREEN_STATES = [
-    "rrrGGGrrrrGGGr",  # P1: E-W straight + left, both directions
-    "rrrrrrGrrrrrrG",  # P2: E-W right turns only, both directions
-    "GGrrrrrGGrrrrr",  # P3: N-S straight + left, both directions
-    "rrGrrrrrrGrrrr",  # P4: N-S right turns only, both directions
+    "rrrGGGrrrrGGGr",  # P1: Main EB_SL + WB_SL
+    "rrrrrrGrrrrrrG",  # P2: Main EB_R + WB_R
+    "rrrrrrrrrrGGGG",  # P3: Main EB_SL + EB_R (all eastbound)
+    "rrrGGGGrrrrrrr",  # P4: Main WB_SL + WB_R (all westbound)
+    "GGrrrrrGGrrrrr",  # P5: Cross NB_SL + SB_SL
+    "rrGrrrrrrGrrrr",  # P6: Cross NB_R + SB_R
+    "GGGrrrrrrrrrrr",  # P7: Cross NB_SL + NB_R (all northbound)
+    "rrrrrrrGGGrrrr",  # P8: Cross SB_SL + SB_R (all southbound)
 ]
 
 
@@ -138,20 +142,22 @@ def write_connections(cfg: dict, path: Path) -> None:
 
 
 def write_tllogic(cfg: dict, path: Path) -> None:
-    """Write the 4-phase safe traffic light cycle (P1-P4 + yellow + all-red) for J1, J2, J3."""
+    """Write the 8 approved dual-ring safe pairs (+ yellow + all-red) for J1, J2, J3."""
     timings = cfg["signal_timings"]
     yellow_s = str(timings["yellow_time"])
     all_red_s = str(timings["all_red_time"])
     min_green_s = str(timings["min_green"])
     max_green_s = str(timings["max_green"])
-    green_durations = cfg["baselines"]["fixed_time"]["green_durations"]
-    all_red_state = "r" * len(SAFE_GREEN_STATES[0])
+    green_states = list(cfg.get("phases", {}).get("states", SAFE_GREEN_STATES))
+    ft_cfg = cfg["baselines"]["fixed_time"]
+    green_durations = list(ft_cfg.get("demo_green_durations", [timings["min_green"]] * len(green_states)))
+    all_red_state = "r" * len(green_states[0])
 
     root = ET.Element("tlLogics")
     for j_id in cfg["network"]["junction_ids"]:
         tl = ET.SubElement(root, "tlLogic", id=j_id, type="static", programID="0", offset="0")
-        for idx, green_state in enumerate(SAFE_GREEN_STATES):
-            dur = str(green_durations[idx])
+        for idx, green_state in enumerate(green_states):
+            dur = str(green_durations[idx] if idx < len(green_durations) else timings["min_green"])
             ET.SubElement(
                 tl, "phase", duration=dur, minDur=min_green_s, maxDur=max_green_s, state=green_state
             )

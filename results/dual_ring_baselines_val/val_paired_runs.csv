@@ -1,0 +1,16 @@
+scenario,seed,actuated_wait_s,max_pressure_wait_s,wait_diff_act_minus_mp_s,actuated_max_wait_s,max_pressure_max_wait_s,actuated_teleports,max_pressure_teleports,pair_winner
+morning,501,36.39,30.0,6.39,181.0,150.0,0,0,max_pressure
+morning,602,35.13,29.45,5.68,187.0,184.0,0,0,max_pressure
+morning,703,33.06,27.18,5.88,160.0,174.0,0,0,max_pressure
+morning,804,33.62,29.59,4.03,174.0,150.0,0,0,max_pressure
+morning,905,32.37,30.62,1.75,185.0,144.0,0,0,max_pressure
+evening,501,34.25,31.12,3.13,193.0,149.0,0,0,max_pressure
+evening,602,33.28,31.99,1.29,167.0,149.0,0,0,max_pressure
+evening,703,32.67,28.87,3.8,197.0,148.0,0,0,max_pressure
+evening,804,38.22,30.94,7.28,218.0,163.0,0,0,max_pressure
+evening,905,37.15,31.25,5.9,203.0,175.0,0,0,max_pressure
+offpeak,501,16.87,14.23,2.64,95.0,115.0,0,0,max_pressure
+offpeak,602,15.59,13.85,1.74,100.0,108.0,0,0,max_pressure
+offpeak,703,15.98,14.12,1.86,124.0,106.0,0,0,max_pressure
+offpeak,804,17.46,14.02,3.44,108.0,115.0,0,0,max_pressure
+offpeak,905,14.73,13.71,1.02,86.0,104.0,0,0,max_pressure

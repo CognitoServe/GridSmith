@@ -403,3 +403,41 @@ All eligible controllers had `0` safety violations and `0` teleports; `Stage A P
      - Morning Peak: **`49.66 ± 0.39 s [49.21–49.88 s]`** — beats `Exp C` (`2.50x` spread, `3/3`), `Stage B` (`2.89x` spread, `3/3`), and **`Max-Pressure` (`-1.73 ± 0.39 s`, `3/3` runs, `11/15` seed pairs)**. (`Stage C1` vs `Stage C2` individually in Morning is `within noise` at `0.80x` spread because `C2`'s `s1000` dipped to `48.71 s` while `C2` hit `52.04 s` on `s2000`, giving `C1` `4.5x` tighter spread!)
      - Zero teleports (`0` across all `12` RL runs' chosen checkpoints and test sets), `0` safety violations, `0` guard overrides.
 - **Artifacts:** `results/robustness/` (`per_run_validation.csv`, `per_run_test_summary.csv`, `robustness_summary.csv`, `paired_vs_max_pressure_robustness.csv`, `method_vs_method_robustness.csv`, `robustness_wait_and_spread.png`).
+
+---
+
+## 2026-12-14 — Phase Design Change: Dual-Ring Left-Hand Control + Validation Baselines (`8 s` Min Green)
+
+### Why the 4 Fixed Phases Were Replaced
+
+* **Old design limits:** In the old 4 fixed symmetrical phases (`P1–P4`), opposing approaches (`EB` + `WB` or `NB` + `SB`) always turned green and ended together, and `min_green = 15 s` (`~19 s` under `5 s` RL steps) held empty right-turn or minor approaches open far longer than needed while asymmetric peak traffic (`1250 vs 400 veh/h`) queued.
+* **New Dual-Ring Design:** Replaced the fixed 4-phase plan with **two independent left-hand rings behind a Main/Cross barrier** across the **8 approved safe combinations** (`4` Main pairs: `EB_SL+WB_SL`, `EB_R+WB_R`, `EB_SL+EB_R`, `WB_SL+WB_R`; `4` Cross pairs: `NB_SL+SB_SL`, `NB_R+SB_R`, `NB_SL+NB_R`, `SB_SL+SB_R`), plus single-movement continuations/skips:
+  * **Main vs Cross barrier:** Main and Cross roads are never green (or yellow together).
+  * **Right-vs-oncoming-straight protection:** Right turns never overlap oncoming straight traffic.
+  * **Independent side termination:** One side of a pair (e.g. `WB_SL`) can end (`4 s` yellow -> `2 s` intergreen clearance) while the compatible partner (`EB_SL`) stays continuously green and `EB_R` joins immediately after `WB_SL` clears.
+  * **Updated hard timing rules (from `config/settings.toml`):** `min_green = 8 s` per movement, `yellow_time = 4 s`, `all_red_time = 2 s`, `max_green = 60 s` continuous per movement, and **`skip_empty_movements = true`** (movements with `0` waiting/calling cars stay red).
+* **Safety verification:** Updated [tests/test_safety_and_phases.py](file:///d:/Traffic_Management/tests/test_safety_and_phases.py) to test all `2^8 = 256` movement bitmasks (`17` valid states: all-red + `8` singletons + `8` pairs; `239` rejected), negative timing/overlap checks, `EB_SL` continuous hold across `WB_SL -> EB_R` transitions, and empty-movement skipping, plus [tests/test_actuated_dual_ring.py](file:///d:/Traffic_Management/tests/test_actuated_dual_ring.py) (`29/29` unit tests passing).
+
+### Dual-Ring Baseline Results on Validation Seeds ONLY (`[501, 602, 703, 804, 905]`)
+
+Evaluated `baselines/actuated_dual_ring.py` (`1 s` loop detection, `+2.5 s` green extension per arriving car inside `45 m`, `3.5 s` gap-out, `skip_empty_movements=true`, `min_green=8 s`, `max_green=60 s`) and updated `baselines/max_pressure.py` (`8` dual-ring pairs every `5 s`, per-movement `90 s` guard, `skip_empty_movements=true`):
+
+| Scenario | Controller | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Avg Queue (veh) | Throughput (/h) | Mean Cycle (s) | Avg Mov Green (s) | Split Green (%) | Guard Overrides | Safety Viol. | Teleports |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Morning | `actuated_dual_ring` | `145.87 ± 2.24` | `34.11 ± 1.63` | `177.4 ± 10.9` | `26.00 ± 1.33` | `2726.2 ± 29.7` | `76.82 ± 1.42` | `12.83 ± 0.13` | `50.5%` | `0.0` | `0` | **`0`** |
+| Morning | `max_pressure` | `144.47 ± 2.12` | **`29.37 ± 1.30`** | **`160.4 ± 17.5`** | `22.38 ± 1.16` | `2723.6 ± 38.6` | `43.42 ± 0.87` | `8.11 ± 0.01` | `27.3%` | `2.2` | `0` | **`0`** |
+| Evening | `actuated_dual_ring` | `146.75 ± 2.70` | `35.11 ± 2.44` | `195.6 ± 18.6` | `26.61 ± 2.02` | `2733.4 ± 22.1` | `77.82 ± 1.58` | `12.97 ± 0.29` | `50.8%` | `0.0` | `0` | **`0`** |
+| Evening | `max_pressure` | `146.86 ± 2.46` | **`30.83 ± 1.17`** | **`156.8 ± 11.9`** | `23.44 ± 1.11` | `2726.8 ± 29.6` | `43.13 ± 0.69` | `8.12 ± 0.01` | `28.1%` | `2.8` | `0` | **`0`** |
+| Off-Peak | `actuated_dual_ring` | `118.72 ± 1.10` | `16.13 ± 1.07` | **`102.6 ± 14.4`** | `5.20 ± 0.42` | `1151.2 ± 33.1` | `53.19 ± 0.82` | `8.84 ± 0.03` | `63.9%` | `0.0` | `0` | **`0`** |
+| Off-Peak | `max_pressure` | `117.05 ± 0.64` | **`13.99 ± 0.21`** | `109.6 ± 5.1` | `4.51 ± 0.16` | `1149.8 ± 31.9` | `44.05 ± 1.18` | `8.06 ± 0.01` | `57.3%` | `0.0` | `0` | **`0`** |
+
+* **Paired Seed Comparison (`Actuated Dual-Ring` vs `Max-Pressure`, 5 validation seeds each):**
+  * **Morning (`5/5` Max-Pressure):** `Max-Pressure` leads every seed by **`4.75 ± 1.89 s`** (`range +1.75 to +6.39 s`).
+  * **Evening (`5/5` Max-Pressure):** `Max-Pressure` leads every seed by **`4.28 ± 2.35 s`** (`range +1.29 to +7.28 s`).
+  * **Off-Peak (`5/5` Max-Pressure):** `Max-Pressure` leads every seed by **`2.14 ± 0.93 s`** (`range +1.02 to +3.44 s`).
+* **What drove the huge jump over the old 4-phase setup (which ran `~50–54 s` wait in peak and `~34–36 s` in off-peak on test seeds):**
+  1. **Asymmetric green allocation worked immediately:** Under `actuated_dual_ring`, heavy peak `EB_SL` (Morning `J1`: `39.8 s`, `38.0%` green time; `26.4 cars/green`) and `WB_SL` (Evening `J3`: `40.2 s`, `37.9%` green time; `27.0 cars/green`) stayed green while the lighter opposing direction ended around `12–13 s` and right turns ran `8.2–14.5 s` — running split (one-side) states `50.5–63.9%` of active green seconds.
+  2. **Skipping empty movements eliminated wasted greens & starvation:** With `8 s` `min_green` + empty skipping (`~4,740–14,100` movement skips per hour in actuated), `Max-Pressure`'s anti-starvation `90 s` guard dropped from `~50–68` overrides/h down to `0.0–2.8` overrides/h, with `0` teleports and `0` safety violations everywhere.
+  3. **Why Dual-Ring Max-Pressure beat Actuated Dual-Ring on average wait:** Actuated extended platoons up to `~40 s` (`~77 s` cycle), saving `20%` lost clearance time (`~4,000 s vs ~4,800 s`) and matching peak throughput (`~2,726–2,733/h`) & Evening travel time (`146.75 vs 146.86 s`), whereas Max-Pressure cycled faster (`~43–44 s` cycle, `8.1 s` greens) and used downstream queue pressure (`q_in - q_out`), cutting red queues for minor movements.
+* **Artifacts:** `results/dual_ring_baselines_val/` (`val_runs.csv`, `val_summary.csv`, `val_paired_runs.csv`, `val_paired_summary.csv`, `val_movements.csv`, `val_movement_summary.csv`, `dual_ring_baselines_val.png`).
+* **Next (waiting for owner OK):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the new 8-pair dual-ring environment, followed by Step 5 — cycle-level corridor PPO (`Stage D`).

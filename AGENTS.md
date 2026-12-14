@@ -53,27 +53,32 @@ We have no real Chandigarh traffic counts, so demand is made up but realistic:
   * queue length per incoming lane
   * lane density per incoming lane
   * (Phase B onward) a summary of its neighbours' queues and phases
-* **Action**: choose the next green phase from that junction's **approved safe phase list**. Nothing else.
-* **Decision step**: every \~5 seconds of sim time (setting in config).
+* **Action**: choose the next allowed movement pair (from the dual-ring safe pair list) or extend/gap out active non-conflicting movements within the barrier. Empty movements (0 waiting cars) are skipped. Nothing else.
+* **Decision step**: every \~5 seconds of sim time for step-based controllers (setting in config); 1 second for actuated loop detection.
 
 ### 4.4 Teamwork between agents (build in this order)
 
 * **Stage A, independent:** each agent learns alone using only its own junction. This is the baseline for RL.
 * **Stage B, neighbour-aware:** each agent also sees its neighbours' queues and current phase.
-* **Stage C, shared goal:** the reward includes downstream effects (pressure-based), so an agent is rewarded for not flooding the next junction. This is where green waves should appear.
-* Compare A vs B vs C. Only move to the next stage once the current one works.
+* **Stage C, shared goal:** the reward includes downstream effects (`queue-balance penalty` on Stage C1, or shared rewards on Stage C2), so an agent is rewarded for not flooding the next junction.
+* **Stage D, cycle-level corridor control:** one central agent for the whole road picks, once per cycle, the active movement pairs, their order, green lengths per junction, and corridor offsets for J2 and J3.
+* Compare A vs B vs C vs D against the baselines. Only move to the next stage once the current one works.
 
 ## 5\. Safety rules (HARD, never in the reward, never changeable by the AI)
 
-Safety comes from rules, not from the score. These are enforced by the environment, not learned:
+Safety comes from rules, not from the score. These are enforced by the environment at every 1-second simulation tick, never learned:
 
-1. Each junction has a fixed list of **safe phases**. Two crossing directions can never be green together, because that option does not exist in the action list.
-2. **Yellow** is always shown before red (default 3 s, set in config).
-3. **All-red clearance** between phases (default 2 s).
-4. **Minimum green** (default 10 s). The agent cannot switch before this.
-5. **Maximum green** (default 90 s). The phase is forced to change after this.
+1. **Dual-ring safe combinations (left-hand traffic):** Main and Cross roads are never green together, and a right turn is never green with oncoming straight traffic. Allowed pairs:
+   * Main road (4 pairs): `EB straight+left + WB straight+left`, `EB right + WB right`, `EB straight+left + EB right`, `WB straight+left + WB right`.
+   * Cross road (4 pairs): `NB straight+left + SB straight+left`, `NB right + SB right`, `NB straight+left + NB right`, `SB straight+left + SB right`.
+   * Each side of a pair can end on its own (e.g., `WB straight+left` ends with `4 s yellow -> 2 s clearance` while `EB straight+left` continues green seamlessly and `EB right` joins after clearance).
+2. **Yellow** is always shown before red (`4 s`, set in config) whenever any movement turns off.
+3. **All-red / intergreen clearance** (`2 s`, set in config): a turning-off movement waits `2 s` after yellow before any conflicting movement may turn green (non-conflicting partner movements may stay green).
+4. **Safety minimum green** (`8 s`, set in config — updated from `15 s` with owner approval for dual-ring responsiveness). Every movement that turns green stays green at least `8 s`.
+5. **Maximum green** (`60 s`, set in config). Every movement is forced to turn yellow after `60 s` of continuous green.
+6. **Skip empty movements:** Do not turn green any movement with no waiting cars.
 
-Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Add automated tests that fail if a conflicting green ever happens in a simulation run.
+Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Automated tests fail if any conflicting green, right-vs-oncoming-straight overlap, missing clearance, or `< 8 s` / `> 60 s` green ever happens.
 
 ## 6\. Reward (the score), built step by step
 
@@ -164,9 +169,13 @@ project-root/
 ## 13\. Open decisions
 
 * Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
-* Timings: yellow 4s, all-red 2s, min green 15s, max green 60s (chosen after 30s vs 60s baseline test)
+* Timings: yellow 4s, all-red 2s, safety min green 8s, max green 60s, skip empty movements (all set in config)
 * Stage A algorithm: PPO
-* **Base policy for Stage B onward:** Keep **Exp C** (`obs_include_max_wait = true`, fairness penalty above `90 s`, `switch_penalty_weight = 0.0`, **no hard guard**).
+* **Phase design change (Dual-Ring Control replacing 4 fixed phases):**
+  * **Old setup (dropped):** Fixed 4 symmetrical phases (`P1..P4`) forced opposing directions (`EB` + `WB`, or `NB` + `SB`) to start and end together and held minimum greens at `15 s` (19 s in 5 s RL steps). In directional peaks (`1250 vs 400 veh/h`) and sparse cross/right turns, opposing empty sides wasted green while busy directions waited.
+  * **New design:** Dual-ring left-hand control over the `8` approved pairs (4 main + 4 cross) where Ring 1 and Ring 2 sides can end independently (e.g., `WB` gaps out while `EB` keeps green and `EB` right joins), empty movements with `0` waiting cars are skipped, safety `min_green = 8 s`, `yellow = 4 s`, `all_red = 2 s`, `max_green = 60 s`.
+  * **New baseline & roadmap:** Actuated dual-ring baseline (`+2.5 s` per arriving car, gap-out, skip empty movements) + Max-Pressure re-run on the dual-ring design (validation seeds only), followed by Stage C1 retrain (3 runs) and Stage D cycle-level continuous PPO (3 runs).
+* **Base policy for Stage B / C onward:** Keep **Exp C** foundation (`obs_include_max_wait = true`, fairness penalty above `90 s`, `switch_penalty_weight = 0.0`, **no hard guard**), and **`Stage C1`** (`queue-balance penalty`) as the Stage C per-step design before Stage D.
   * *Why `Exp D` was dropped:* re-adding the `90 s` guard still triggered `45–66` overrides/episode without improving over Exp C.
   * *Why `Exp E` was a negative result:* adding a switching penalty (`w = 0.2 / 0.5 / 1.5`) made average waiting time worse than `Exp C` (morning `0/5` seeds, `+4.24 s`), showing that `~19 s` peak greens in `Exp C` were responsive demand-following switching rather than waste. Keep `switch_penalty_weight = 0.0`.
 

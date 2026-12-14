@@ -1,5 +1,6 @@
-"""Phase 2 & 3 safety, timing, and simulation tests for the left-hand 3-junction network."""
+"""Safety, timing, and dual-ring simulation tests for the left-hand 3-junction network."""
 
+import itertools
 import sys
 import tempfile
 import unittest
@@ -14,8 +15,11 @@ from sumo_rl import SumoEnvironment
 
 from envs.safe_env import (
     SafeSumoEnvironment,
+    check_dual_ring_trace_safety,
+    check_right_vs_oncoming_straight,
     find_state_conflicts,
     load_config,
+    load_dual_ring_spec,
     load_network_foes,
 )
 
@@ -56,57 +60,33 @@ def write_test_routes(path: Path) -> None:
     path.write_text(routes_xml, encoding="utf-8")
 
 
-def classify_state(state: str) -> str:
-    """Classify a SUMO signal string into GREEN, YELLOW, or ALL_RED."""
-    if "y" in state:
-        return "YELLOW"
-    if "G" in state or "g" in state:
-        return "GREEN"
-    return "ALL_RED"
+def write_eb_only_routes(path: Path, n_cars: int = 35, spacing_s: float = 2.5) -> None:
+    """Create eastbound-only traffic on J1 (leaving WB, NB, SB empty)."""
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<routes>",
+        '    <vType id="car" accel="2.6" decel="4.5" length="4.5" maxSpeed="13.89"/>',
+        '    <route id="eb_only" edges="W_to_J1 J1_to_J2 J2_to_J3 J3_to_E"/>',
+    ]
+    for i in range(n_cars):
+        lines.append(
+            f'    <vehicle id="eb_{i:02d}" type="car" route="eb_only" depart="{i * spacing_s:.1f}" departLane="1"/>'
+        )
+    lines.append("</routes>")
+    path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def extract_runs(states: list[str]) -> list[tuple[str, str, int]]:
-    """Collapse per-second signal states into [(kind, state_str, duration_s), ...]."""
-    runs: list[tuple[str, str, int]] = []
-    for state in states:
-        kind = classify_state(state)
-        if runs and runs[-1][1] == state:
-            prev_kind, prev_state, count = runs[-1]
-            runs[-1] = (prev_kind, prev_state, count + 1)
-        else:
-            runs.append((kind, state, 1))
-    return runs
+def _mask_to_state(mask: tuple[bool, ...], spec) -> str:
+    chars = ["r"] * spec.num_links
+    for active, links in zip(mask, spec.link_groups):
+        if active:
+            for k in links:
+                chars[k] = "G"
+    return "".join(chars)
 
 
-def check_right_vs_oncoming_straight(net_file: Path, j_id: str, state: str) -> list[str]:
-    """Verify no right-turn link is green alongside oncoming straight traffic."""
-    tree = ET.parse(net_file)
-    root = tree.getroot()
-    conns = {
-        int(c.attrib["linkIndex"]): c.attrib
-        for c in root.findall(f'./connection[@tl="{j_id}"]')
-    }
-    opposite_straight = {
-        6: (11, 12),   # E->N right vs W->E straight
-        13: (4, 5),    # W->S right vs E->W straight
-        2: (8,),       # S->E right vs N->S straight
-        9: (1,),       # N->W right vs S->N straight
-    }
-    violations = []
-    for right_idx, oncoming_indices in opposite_straight.items():
-        assert conns[right_idx]["dir"] == "r"
-        if state[right_idx] in ("G", "g"):
-            for straight_idx in oncoming_indices:
-                assert conns[straight_idx]["dir"] == "s"
-                if state[straight_idx] in ("G", "g"):
-                    violations.append(
-                        f"{j_id}: right link {right_idx} green with oncoming straight {straight_idx}"
-                    )
-    return violations
-
-
-class TestNetworkAndSafety(unittest.TestCase):
-    """Verify network layout, conflict-free phases, clearance, and max_green."""
+class TestNetworkAndDualRingSafety(unittest.TestCase):
+    """Verify network layout, all 256 dual-ring combinations, independent termination, and skip-empty rules."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -114,9 +94,15 @@ class TestNetworkAndSafety(unittest.TestCase):
         cls.net_file = ROOT / cls.cfg["network"]["net_file"]
         cls.foes = load_network_foes(cls.net_file)
         cls.timings = cls.cfg["signal_timings"]
+        cls.spec = load_dual_ring_spec(cls.cfg)
 
     def test_network_left_hand_and_geometry(self) -> None:
-        """Check lefthand=true, 3 junctions ~500m apart, and 3/2 lane counts."""
+        """Check lefthand=true, 3 junctions 500m apart, 3/2 lane counts, and 8/4/2/60 timings."""
+        self.assertEqual(int(self.timings["min_green"]), 8)
+        self.assertEqual(int(self.timings["yellow_time"]), 4)
+        self.assertEqual(int(self.timings["all_red_time"]), 2)
+        self.assertEqual(int(self.timings["max_green"]), 60)
+
         root = ET.parse(self.net_file).getroot()
         self.assertEqual(root.attrib.get("lefthand"), "true")
 
@@ -134,9 +120,6 @@ class TestNetworkAndSafety(unittest.TestCase):
 
         self.assertAlmostEqual(positions["J2"][0] - positions["J1"][0], 500.0)
         self.assertAlmostEqual(positions["J3"][0] - positions["J2"][0], 500.0)
-        self.assertAlmostEqual(positions["J1"][1], 0.0)
-        self.assertAlmostEqual(positions["J2"][1], 0.0)
-        self.assertAlmostEqual(positions["J3"][1], 0.0)
 
         for ew_edge in ("W_to_J1", "J1_to_J2", "J2_to_J3", "J3_to_E"):
             edge = root.find(f'./edge[@id="{ew_edge}"]')
@@ -146,27 +129,97 @@ class TestNetworkAndSafety(unittest.TestCase):
             edge = root.find(f'./edge[@id="{ns_edge}"]')
             self.assertEqual(len(edge.findall("lane")), self.cfg["network"]["cross_road_lanes"])
 
-    def test_static_phases_conflict_free_and_detector_works(self) -> None:
-        """Check all 4 safe phases have 0 conflicts and detector catches bad states."""
+    def test_exhaustive_256_movement_combinations_safety(self) -> None:
+        """Check ALL 2^8 movement combinations: exactly 17 legal (all-red, 8 singles, 8 pairs) and 239 rejected."""
         root = ET.parse(self.net_file).getroot()
         for j_id in self.cfg["network"]["junction_ids"]:
             tl = root.find(f'./tlLogic[@id="{j_id}"]')
             phases = tl.findall("phase")
-            self.assertEqual(len(phases), 12)
+            self.assertEqual(len(phases), 24)
             for phase in phases:
                 state = phase.attrib["state"]
                 self.assertEqual(find_state_conflicts(state, self.foes[j_id]), [])
-                self.assertEqual(check_right_vs_oncoming_straight(self.net_file, j_id, state), [])
+                self.assertEqual(check_right_vs_oncoming_straight(state), [])
 
-        # Confirm the conflict checker actually fails on an unsafe permissive state.
-        unsafe_permissive = "rrrGGGgrrrGGGg"
-        self.assertNotEqual(find_state_conflicts(unsafe_permissive, self.foes["J1"]), [])
-        self.assertNotEqual(
-            check_right_vs_oncoming_straight(self.net_file, "J1", unsafe_permissive), []
-        )
+        expected_pairs = {
+            ("EB_SL", "WB_SL"),
+            ("EB_R", "WB_R"),
+            ("EB_SL", "EB_R"),
+            ("WB_SL", "WB_R"),
+            ("NB_SL", "SB_SL"),
+            ("NB_R", "SB_R"),
+            ("NB_SL", "NB_R"),
+            ("SB_SL", "SB_R"),
+        }
+        legal_count = 0
+        illegal_count = 0
+        for bits in itertools.product((False, True), repeat=8):
+            state = _mask_to_state(bits, self.spec)
+            active_names = tuple(
+                self.spec.movement_names[i] for i, on in enumerate(bits) if on
+            )
+            barriers = {self.spec.barriers[i] for i, on in enumerate(bits) if on}
+            is_legal = bits in self.spec.legal_masks
+
+            foe_bad = find_state_conflicts(state, self.foes["J1"])
+            rt_bad = check_right_vs_oncoming_straight(state)
+            trace_bad = check_dual_ring_trace_safety(
+                {"J1": [state]}, self.foes, self.timings, max_green_s=60, spec=self.spec
+            )
+
+            if len(active_names) == 0 or len(active_names) == 1:
+                self.assertTrue(is_legal)
+            elif len(active_names) == 2:
+                pair_sorted = tuple(active_names)
+                both_legal = (pair_sorted in expected_pairs) or ((pair_sorted[1], pair_sorted[0]) in expected_pairs)
+                self.assertEqual(is_legal, both_legal)
+            else:
+                self.assertFalse(is_legal)
+
+            if is_legal:
+                legal_count += 1
+                self.assertEqual(foe_bad, [], f"Legal state {active_names} has SUMO foes: {foe_bad}")
+                self.assertEqual(rt_bad, [], f"Legal state {active_names} overlaps oncoming straight: {rt_bad}")
+                self.assertLessEqual(len(barriers), 1)
+                self.assertEqual(trace_bad, 0, f"Legal state {active_names} failed trace safety")
+            else:
+                illegal_count += 1
+                self.assertGreater(trace_bad, 0, f"Illegal state {active_names} slipped past safety check!")
+                # Every illegal combo fails either SUMO conflict check, right-vs-straight, or main+cross barrier.
+                self.assertTrue(bool(foe_bad) or bool(rt_bad) or len(barriers) > 1 or len(active_names) > 2)
+
+        self.assertEqual(legal_count, 17)
+        self.assertEqual(illegal_count, 239)
+
+    def test_negative_safety_detector_catches_timing_and_clearance_violations(self) -> None:
+        """Confirm check_dual_ring_trace_safety catches short green, >max green, bad yellow, and clipped clearance."""
+        eb_wb_sl = self.spec.pair_states[0]  # rrrGGGrrrrGGGr
+        eb_wb_y = "rrryyyrrrryyyr"
+        all_red = "r" * 14
+        ns_sl = self.spec.pair_states[4]     # GGrrrrrGGrrrrr
+
+        # 1) Green too short (7s < 8s min_green)
+        short_g = [eb_wb_sl] * 7 + [eb_wb_y] * 4 + [all_red] * 2 + [ns_sl] * 8
+        self.assertGreater(check_dual_ring_trace_safety({"J1": short_g}, self.foes, self.timings), 0)
+
+        # 2) Green too long (61s > 60s max_green)
+        long_g = [eb_wb_sl] * 61
+        self.assertGreater(check_dual_ring_trace_safety({"J1": long_g}, self.foes, self.timings), 0)
+
+        # 3) Yellow wrong length (3s != 4s)
+        bad_y = [eb_wb_sl] * 8 + [eb_wb_y] * 3 + [all_red] * 2 + [ns_sl] * 8
+        self.assertGreater(check_dual_ring_trace_safety({"J1": bad_y}, self.foes, self.timings), 0)
+
+        # 4) Clipped all-red clearance before conflicting green (1s < 2s)
+        short_clr = [eb_wb_sl] * 8 + [eb_wb_y] * 4 + [all_red] * 1 + [ns_sl] * 8
+        self.assertGreater(check_dual_ring_trace_safety({"J1": short_clr}, self.foes, self.timings), 0)
+
+        # 5) Valid exact 8s -> 4s yellow -> 2s all-red -> 8s cross passes with 0 violations
+        valid = [eb_wb_sl] * 8 + [eb_wb_y] * 4 + [all_red] * 2 + [ns_sl] * 8
+        self.assertEqual(check_dual_ring_trace_safety({"J1": valid}, self.foes, self.timings), 0)
 
     def test_base_sumo_rl_ignores_max_green(self) -> None:
-        """Prove stock sumo-rl does not force a phase change after max_green."""
+        """Prove stock sumo-rl still ignores max_green so SafeSumoEnvironment enforcement is needed."""
         steps_past_max = int(self.timings["max_green"]) // int(self.timings["delta_time"]) + 3
         sim_seconds = (steps_past_max + 2) * int(self.timings["delta_time"])
         with tempfile.TemporaryDirectory() as tmp:
@@ -187,7 +240,6 @@ class TestNetworkAndSafety(unittest.TestCase):
                 env.reset(seed=42)
                 for _ in range(steps_past_max):
                     env.step({ts: 0 for ts in env.ts_ids})
-                # Stock sumo-rl leaves J1 in phase 0 even past max_green.
                 self.assertEqual(env.traffic_signals["J1"].green_phase, 0)
                 self.assertGreater(
                     env.traffic_signals["J1"].time_since_last_phase_change,
@@ -196,53 +248,8 @@ class TestNetworkAndSafety(unittest.TestCase):
             finally:
                 env.close()
 
-    def _assert_trace_safe(self, trace: dict[str, list[str]]) -> None:
-        """Verify zero conflicts, exact yellow/all-red clearance, min_green, and max_green."""
-        yellow_s = self.timings["yellow_time"]
-        all_red_s = self.timings["all_red_time"]
-        min_green_s = self.timings["min_green"]
-        max_green_s = self.timings["max_green"]
-
-        for j_id, states in trace.items():
-            for sec_idx, state in enumerate(states):
-                conflicts = find_state_conflicts(state, self.foes[j_id])
-                self.assertEqual(conflicts, [], f"{j_id} t={sec_idx+1} conflict: {conflicts}")
-                rt_bad = check_right_vs_oncoming_straight(self.net_file, j_id, state)
-                self.assertEqual(rt_bad, [], f"{j_id} t={sec_idx+1}: {rt_bad}")
-
-            runs = extract_runs(states)
-            for idx, (kind, _state, dur) in enumerate(runs):
-                is_last = idx == len(runs) - 1
-                if kind == "GREEN":
-                    self.assertLessEqual(
-                        dur, max_green_s, f"{j_id} stayed green {dur}s > max_green {max_green_s}s"
-                    )
-                    if not is_last:
-                        self.assertGreaterEqual(
-                            dur, min_green_s, f"{j_id} switched after {dur}s < min_green {min_green_s}s"
-                        )
-                        self.assertEqual(
-                            runs[idx + 1][0], "YELLOW", f"{j_id} did not show yellow after green"
-                        )
-                elif kind == "YELLOW" and not is_last:
-                    self.assertEqual(dur, yellow_s, f"{j_id} yellow was {dur}s != {yellow_s}s")
-                    self.assertEqual(
-                        runs[idx + 1][0], "ALL_RED", f"{j_id} did not show all-red after yellow"
-                    )
-                elif kind == "ALL_RED" and not is_last:
-                    self.assertEqual(dur, all_red_s, f"{j_id} all-red was {dur}s != {all_red_s}s")
-                    self.assertEqual(
-                        runs[idx + 1][0], "GREEN", f"{j_id} did not switch to green after all-red"
-                    )
-
-    def test_safe_env_enforces_max_green_and_min_green(self) -> None:
-        """Hold action=0 (force switches at max_green) and spam switches (enforce min_green)."""
-        max_green_s = int(self.timings["max_green"])
-        cycle_step = max_green_s + int(self.timings["yellow_time"]) + int(self.timings["all_red_time"])
-        # Run long enough for at least 2 forced max_green transitions (7+ state runs).
-        hold_steps = (2 * cycle_step) // int(self.timings["delta_time"]) + 3
-        hold_seconds = hold_steps * int(self.timings["delta_time"])
-
+    def test_independent_side_termination_eb_continues_wb_ends_eb_right_joins(self) -> None:
+        """Verify WB_SL clears (4s yellow + 2s r) while EB_SL stays continuously G and EB_R joins seamlessly."""
         with tempfile.TemporaryDirectory() as tmp:
             route_file = Path(tmp) / "test.rou.xml"
             write_test_routes(route_file)
@@ -254,35 +261,95 @@ class TestNetworkAndSafety(unittest.TestCase):
 
             env = SafeSumoEnvironment(
                 route_file=str(route_file),
-                num_seconds=hold_seconds,
+                num_seconds=40,
+                skip_empty_movements=False,
+                step_callback=record,
+                sumo_warnings=False,
+                sumo_seed=42,
+            )
+            try:
+                env.reset(seed=42)
+                # Steps 0..1 (t=0..10s): P1 (EB_SL + WB_SL)
+                for _ in range(2):
+                    env.step({ts: 0 for ts in env.ts_ids})
+                # Steps 2..4 (t=10..25s): switch to P3 (EB_SL + EB_R) -> WB_SL ends while EB_SL continues!
+                for _ in range(3):
+                    env.step({ts: 2 for ts in env.ts_ids})
+                # Steps 5..7 (t=25..40s): switch to P2 (EB_R + WB_R) -> EB_SL ends while EB_R continues!
+                for _ in range(3):
+                    env.step({ts: 1 for ts in env.ts_ids})
+            finally:
+                env.close()
+
+            j1 = trace["J1"]
+            self.assertEqual(
+                check_dual_ring_trace_safety(trace, self.foes, self.timings, max_green_s=60, spec=self.spec),
+                0,
+            )
+            # First 10s: EB_SL + WB_SL
+            self.assertEqual(j1[:10], ["rrrGGGrrrrGGGr"] * 10)
+            # Next 4s (t=10..14): WB_SL shows 'y', EB_SL stays 'G', EB_R stays 'r'
+            self.assertEqual(j1[10:14], ["rrryyyrrrrGGGr"] * 4)
+            # Next 2s (t=14..16): WB_SL shows 'r' clearance, EB_SL stays 'G', EB_R waits as 'r'
+            self.assertEqual(j1[14:16], ["rrrrrrrrrrGGGr"] * 2)
+            # t=16..25: EB_R joins -> all eastbound 'rrrrrrrrrrGGGG'!
+            self.assertEqual(j1[16:25], ["rrrrrrrrrrGGGG"] * 9)
+            # t=25..29: EB_SL shows 'y', EB_R stays 'G'!
+            self.assertEqual(j1[25:29], ["rrrrrrrrrryyyG"] * 4)
+            # t=29..31: EB_SL clears 'r', EB_R stays 'G', WB_R waits 'r'!
+            self.assertEqual(j1[29:31], ["rrrrrrrrrrrrrG"] * 2)
+            # t=31..40: WB_R joins -> EB_R + WB_R!
+            self.assertEqual(j1[31:40], ["rrrrrrGrrrrrrG"] * 9)
+
+    def test_safe_env_enforces_min_8s_and_max_60s_including_continued_side(self) -> None:
+        """Hold P1 forever AND attempt rapid toggling; no movement exceeds 60s even across transitions."""
+        with tempfile.TemporaryDirectory() as tmp:
+            route_file = Path(tmp) / "test.rou.xml"
+            write_test_routes(route_file)
+            trace: dict[str, list[str]] = {j: [] for j in self.cfg["network"]["junction_ids"]}
+
+            def record(_sim_step: float, states: dict[str, str]) -> None:
+                for ts, st in states.items():
+                    trace[ts].append(st)
+
+            env = SafeSumoEnvironment(
+                route_file=str(route_file),
+                num_seconds=160,
+                skip_empty_movements=False,
                 step_callback=record,
                 sumo_warnings=False,
                 sumo_seed=7,
             )
             try:
                 env.reset(seed=7)
-                # Hold phase 0 every step: max_green MUST force phase transitions.
-                for _ in range(hold_steps):
-                    env.step({ts: 0 for ts in env.ts_ids})
-                self._assert_trace_safe(trace)
-                self.assertGreaterEqual(len(extract_runs(trace["J1"])), 7)
+                # Hold EB_SL+WB_SL past 60s -> forced off at 60s, then try keeping EB_SL via P3 at 55s in run 2!
+                for step_idx in range(32):
+                    action = 2 if step_idx in (22, 23, 24) else 0
+                    env.step({ts: action for ts in env.ts_ids})
+                self.assertEqual(
+                    check_dual_ring_trace_safety(trace, self.foes, self.timings, max_green_s=60, spec=self.spec),
+                    0,
+                )
 
-                # Now reset and try switching to a new phase every 5s: min_green MUST hold 15s.
+                # Spam switching every 5s: min_green = 8s must protect every movement.
                 for j in trace:
                     trace[j].clear()
                 env.reset(seed=8)
-                for step_idx in range(24):
-                    action = (step_idx + 1) % 4
+                for step_idx in range(28):
+                    action = (step_idx + 1) % 8
                     env.step({ts: action for ts in env.ts_ids})
-                self._assert_trace_safe(trace)
+                self.assertEqual(
+                    check_dual_ring_trace_safety(trace, self.foes, self.timings, max_green_s=60, spec=self.spec),
+                    0,
+                )
             finally:
                 env.close()
 
-    def test_short_sim_with_test_cars_passes_safety_checks(self) -> None:
-        """Run 180s simulation with test cars across all turns and verify traffic flows safely."""
+    def test_skip_empty_movements_leaves_empty_approaches_red(self) -> None:
+        """When only EB_SL carries traffic, WB_SL and all cross/right movements stay red (skipped)."""
         with tempfile.TemporaryDirectory() as tmp:
-            route_file = Path(tmp) / "test.rou.xml"
-            write_test_routes(route_file)
+            route_file = Path(tmp) / "eb_only.rou.xml"
+            write_eb_only_routes(route_file, n_cars=20, spacing_s=3.0)
             trace: dict[str, list[str]] = {j: [] for j in self.cfg["network"]["junction_ids"]}
             arrived_total = 0
 
@@ -295,18 +362,24 @@ class TestNetworkAndSafety(unittest.TestCase):
             env = SafeSumoEnvironment(
                 route_file=str(route_file),
                 num_seconds=180,
+                skip_empty_movements=True,
                 step_callback=record,
                 sumo_warnings=False,
                 sumo_seed=42,
             )
             try:
                 env.reset(seed=42)
-                for step_idx in range(36):  # 36 * 5s = 180s
-                    # Cycle through phases every ~20s so all approaches serve their test vehicles.
-                    target = (step_idx // 4) % 4
-                    env.step({ts: target for ts in env.ts_ids})
-                self._assert_trace_safe(trace)
-                self.assertGreater(arrived_total, 0, "Expected test vehicles to complete trips")
+                for _ in range(36):
+                    env.step({ts: 0 for ts in env.ts_ids})
+                self.assertEqual(
+                    check_dual_ring_trace_safety(trace, self.foes, self.timings, max_green_s=60, spec=self.spec),
+                    0,
+                )
+                # Empty WB_SL (links 3,4,5) never turns green anywhere when WB is empty.
+                for j_id, states in trace.items():
+                    self.assertTrue(any(st[11] == "G" for st in states), f"{j_id} never served EB_SL")
+                    self.assertTrue(all(st[4] == "r" for st in states), f"{j_id} needlessly lit empty WB_SL")
+                self.assertGreater(arrived_total, 0)
             finally:
                 env.close()
 

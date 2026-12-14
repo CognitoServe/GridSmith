@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-12T10:00:02.343191+05:30 by Eclipse SUMO netconvert 1.29.0
+<!-- generated on 2026-12-14T19:37:11.948576+05:30 by Eclipse SUMO netconvert 1.29.0
 <netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
 
     <input>
@@ -234,45 +234,81 @@
     </edge>
 
     <tlLogic id="J1" type="static" programID="0" offset="0">
-        <phase duration="60" state="rrrGGGrrrrGGGr"/>
+        <phase duration="25" state="rrrGGGrrrrGGGr"/>
         <phase duration="4"  state="rrryyyrrrryyyr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrrrrrGrrrrrrG"/>
+        <phase duration="10" state="rrrrrrGrrrrrrG"/>
         <phase duration="4"  state="rrrrrryrrrrrry"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrrrrrrrrGGGG"/>
+        <phase duration="4"  state="rrrrrrrrrryyyy"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrGGGGrrrrrrr"/>
+        <phase duration="4"  state="rrryyyyrrrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
         <phase duration="15" state="GGrrrrrGGrrrrr"/>
         <phase duration="4"  state="yyrrrrryyrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrGrrrrrrGrrrr"/>
+        <phase duration="8"  state="rrGrrrrrrGrrrr"/>
         <phase duration="4"  state="rryrrrrrryrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="GGGrrrrrrrrrrr"/>
+        <phase duration="4"  state="yyyrrrrrrrrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="rrrrrrrGGGrrrr"/>
+        <phase duration="4"  state="rrrrrrryyyrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="J2" type="static" programID="0" offset="0">
-        <phase duration="60" state="rrrGGGrrrrGGGr"/>
+        <phase duration="25" state="rrrGGGrrrrGGGr"/>
         <phase duration="4"  state="rrryyyrrrryyyr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrrrrrGrrrrrrG"/>
+        <phase duration="10" state="rrrrrrGrrrrrrG"/>
         <phase duration="4"  state="rrrrrryrrrrrry"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrrrrrrrrGGGG"/>
+        <phase duration="4"  state="rrrrrrrrrryyyy"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrGGGGrrrrrrr"/>
+        <phase duration="4"  state="rrryyyyrrrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
         <phase duration="15" state="GGrrrrrGGrrrrr"/>
         <phase duration="4"  state="yyrrrrryyrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrGrrrrrrGrrrr"/>
+        <phase duration="8"  state="rrGrrrrrrGrrrr"/>
         <phase duration="4"  state="rryrrrrrryrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="GGGrrrrrrrrrrr"/>
+        <phase duration="4"  state="yyyrrrrrrrrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="rrrrrrrGGGrrrr"/>
+        <phase duration="4"  state="rrrrrrryyyrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="J3" type="static" programID="0" offset="0">
-        <phase duration="60" state="rrrGGGrrrrGGGr"/>
+        <phase duration="25" state="rrrGGGrrrrGGGr"/>
         <phase duration="4"  state="rrryyyrrrryyyr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrrrrrGrrrrrrG"/>
+        <phase duration="10" state="rrrrrrGrrrrrrG"/>
         <phase duration="4"  state="rrrrrryrrrrrry"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrrrrrrrrGGGG"/>
+        <phase duration="4"  state="rrrrrrrrrryyyy"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="15" state="rrrGGGGrrrrrrr"/>
+        <phase duration="4"  state="rrryyyyrrrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
         <phase duration="15" state="GGrrrrrGGrrrrr"/>
         <phase duration="4"  state="yyrrrrryyrrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
-        <phase duration="15" state="rrGrrrrrrGrrrr"/>
+        <phase duration="8"  state="rrGrrrrrrGrrrr"/>
         <phase duration="4"  state="rryrrrrrryrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="GGGrrrrrrrrrrr"/>
+        <phase duration="4"  state="yyyrrrrrrrrrrr"/>
+        <phase duration="2"  state="rrrrrrrrrrrrrr"/>
+        <phase duration="10" state="rrrrrrrGGGrrrr"/>
+        <phase duration="4"  state="rrrrrrryyyrrrr"/>
         <phase duration="2"  state="rrrrrrrrrrrrrr"/>
     </tlLogic>
 

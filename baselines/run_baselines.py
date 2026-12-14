@@ -7,6 +7,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
+from typing import Optional
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -15,18 +16,25 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines import coordinated_fixed_time, fixed_time, max_pressure
-from envs.safe_env import find_state_conflicts, load_config, load_network_foes
+from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure
+from envs.safe_env import (
+    check_dual_ring_trace_safety,
+    find_state_conflicts,
+    load_config,
+    load_dual_ring_spec,
+    load_network_foes,
+)
 
 
 CONTROLLER_MODULES = {
     "fixed_time": fixed_time,
     "coordinated_fixed_time": coordinated_fixed_time,
     "max_pressure": max_pressure,
+    "actuated_dual_ring": actuated_dual_ring,
 }
-CONTROLLERS = ["fixed_time", "coordinated_fixed_time", "max_pressure"]
+CONTROLLERS = ["fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring"]
 SCENARIOS = ["morning", "evening", "offpeak"]
-PHASE_SHORT = ("P1", "P2", "P3", "P4")
+PHASE_SHORT = ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8")
 
 
 def load_phase_state_map(tll_file: Path, junction_ids: list[str]) -> dict[str, dict[str, str]]:
@@ -79,23 +87,163 @@ def summarize_trace_lost_time(
 
 def aggregate_junction_summary(j_df: pd.DataFrame) -> pd.DataFrame:
     """Aggregate per-seed junction telemetry across seeds per controller/scenario/junction/phase."""
-    return (
-        j_df.groupby(["controller", "scenario", "junction_id", "phase"], as_index=False)
-        .agg(
-            picks_mean=("picks", "mean"),
-            picks_std=("picks", "std"),
-            pick_pct_mean=("pick_pct", "mean"),
-            avg_green_s_mean=("avg_green_s", "mean"),
-            avg_green_s_std=("avg_green_s", "std"),
-            green_time_pct_mean=("green_time_pct", "mean"),
-            junction_overall_avg_green_s_mean=("junction_overall_avg_green_s", "mean"),
-            junction_yellow_s_mean=("junction_yellow_s", "mean"),
-            junction_all_red_s_mean=("junction_all_red_s", "mean"),
-            junction_lost_time_s_mean=("junction_lost_time_s", "mean"),
-            junction_max_wait_s_mean=("junction_max_wait_s", "mean"),
-            junction_max_wait_s_worst=("junction_max_wait_s", "max"),
-        )
+    agg_kwargs = dict(
+        picks_mean=("picks", "mean"),
+        picks_std=("picks", "std"),
+        pick_pct_mean=("pick_pct", "mean"),
+        avg_green_s_mean=("avg_green_s", "mean"),
+        avg_green_s_std=("avg_green_s", "std"),
+        green_time_pct_mean=("green_time_pct", "mean"),
+        junction_overall_avg_green_s_mean=("junction_overall_avg_green_s", "mean"),
+        junction_yellow_s_mean=("junction_yellow_s", "mean"),
+        junction_all_red_s_mean=("junction_all_red_s", "mean"),
+        junction_lost_time_s_mean=("junction_lost_time_s", "mean"),
+        junction_max_wait_s_mean=("junction_max_wait_s", "mean"),
+        junction_max_wait_s_worst=("junction_max_wait_s", "max"),
     )
+    if "cars_served_per_green" in j_df.columns:
+        agg_kwargs["cars_served_per_green_mean"] = ("cars_served_per_green", "mean")
+        agg_kwargs["cars_served_per_green_std"] = ("cars_served_per_green", "std")
+    if "cars_served_green_total" in j_df.columns:
+        agg_kwargs["cars_served_green_total_mean"] = ("cars_served_green_total", "mean")
+    return j_df.groupby(["controller", "scenario", "junction_id", "phase"], as_index=False).agg(**agg_kwargs)
+
+
+def aggregate_movement_summary(m_df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate per-movement dual-ring telemetry across seeds per controller/scenario/junction/movement."""
+    return m_df.groupby(
+        ["controller", "scenario", "junction_id", "barrier", "ring", "movement"],
+        as_index=False,
+    ).agg(
+        picks_mean=("picks", "mean"),
+        picks_std=("picks", "std"),
+        avg_green_s_mean=("avg_green_s", "mean"),
+        avg_green_s_std=("avg_green_s", "std"),
+        green_time_s_mean=("green_time_s", "mean"),
+        green_time_pct_mean=("green_time_pct", "mean"),
+        cars_served_total_mean=("cars_served_green_total", "mean"),
+        cars_served_per_green_mean=("cars_served_per_green", "mean"),
+        junction_cycle_length_s_mean=("junction_cycle_length_s", "mean"),
+        junction_barrier_cycles_mean=("junction_barrier_cycles", "mean"),
+        junction_split_green_pct_mean=("junction_split_green_pct", "mean"),
+    )
+
+
+def summarize_movement_metrics(
+    trace: dict[str, list[str]],
+    j_ids: list[str],
+    warmup_s: int,
+    scenario: str,
+    seed: int,
+    controller_name: str,
+    served_by_j_mov: dict[str, list[int]],
+    spec=None,
+) -> list[dict]:
+    """Compute per-junction, per-movement green picks, durations, splits, and barrier cycle lengths."""
+    spec = spec or load_dual_ring_spec()
+    rows: list[dict] = []
+    n_mov = len(spec.movement_names)
+    measure_s = max(1, len(trace[j_ids[0]]) - warmup_s)
+
+    for j_id in j_ids:
+        states = trace[j_id]
+        mov_runs: list[list[tuple[str, int, int]]] = [[] for _ in range(n_mov)]
+        split_secs = 0
+        total_active_secs = 0
+        barrier_seq: list[str] = []
+
+        for t_idx, st in enumerate(states, start=1):
+            active_m = [
+                m for m, links in enumerate(spec.link_groups)
+                if st[links[0]] in ("G", "g")
+            ]
+            if t_idx > warmup_s and active_m:
+                total_active_secs += 1
+                if len(active_m) == 1:
+                    split_secs += 1
+            if t_idx > warmup_s:
+                if active_m:
+                    barrier_seq.append(spec.barriers[active_m[0]])
+                elif not barrier_seq or barrier_seq[-1] != "ALL_RED":
+                    barrier_seq.append("ALL_RED")
+
+            for m_idx, links in enumerate(spec.link_groups):
+                ch = "G" if st[links[0]] in ("G", "g") else ("y" if st[links[0]] == "y" else "r")
+                runs = mov_runs[m_idx]
+                if runs and runs[-1][0] == ch:
+                    c, s, d = runs[-1]
+                    runs[-1] = (c, s, d + 1)
+                else:
+                    runs.append((ch, t_idx, 1))
+
+        # Count barrier cycles: entering MAIN green after having visited CROSS.
+        seen_cross = False
+        barrier_cycles = 0
+        prev_bar = None
+        for b in barrier_seq:
+            if b == "ALL_RED":
+                continue
+            if b == "CROSS":
+                seen_cross = True
+            elif b == "MAIN" and prev_bar != "MAIN" and seen_cross:
+                barrier_cycles += 1
+                seen_cross = False
+            prev_bar = b
+        j_cycle_s = round(measure_s / barrier_cycles, 2) if barrier_cycles > 0 else float("nan")
+        split_pct = round(100.0 * split_secs / total_active_secs, 2) if total_active_secs > 0 else 0.0
+
+        total_mov_green_secs = sum(
+            max(0, min(s + d - 1, len(states)) - max(s, warmup_s + 1) + 1)
+            for runs in mov_runs
+            for c, s, d in runs
+            if c == "G"
+        )
+        for m_idx, m_name in enumerate(spec.movement_names):
+            picks = 0
+            completed_durs: list[int] = []
+            green_s = 0
+            runs = mov_runs[m_idx]
+            for r_i, (ch, start_step, dur) in enumerate(runs):
+                if ch != "G":
+                    continue
+                end_step = start_step + dur - 1
+                overlap = max(0, min(end_step, len(states)) - max(start_step, warmup_s + 1) + 1)
+                green_s += overlap
+                if start_step > warmup_s:
+                    picks += 1
+                    if r_i < len(runs) - 1:
+                        completed_durs.append(dur)
+
+            avg_g = round(sum(completed_durs) / len(completed_durs), 2) if completed_durs else float("nan")
+            served_m = int(served_by_j_mov[j_id][m_idx])
+            served_per_g = (
+                round((served_m / green_s) * avg_g, 2)
+                if (green_s > 0 and avg_g == avg_g)
+                else float("nan")
+            )
+            rows.append(
+                {
+                    "controller": controller_name,
+                    "scenario": scenario,
+                    "seed": seed,
+                    "junction_id": j_id,
+                    "barrier": spec.barriers[m_idx],
+                    "ring": spec.rings[m_idx],
+                    "movement": m_name,
+                    "picks": picks,
+                    "avg_green_s": avg_g,
+                    "green_time_s": green_s,
+                    "green_time_pct": round(100.0 * green_s / total_mov_green_secs, 2)
+                    if total_mov_green_secs
+                    else 0.0,
+                    "cars_served_green_total": served_m,
+                    "cars_served_per_green": served_per_g,
+                    "junction_cycle_length_s": j_cycle_s,
+                    "junction_barrier_cycles": barrier_cycles,
+                    "junction_split_green_pct": split_pct,
+                }
+            )
+    return rows
 
 
 def summarize_junction_metrics(
@@ -107,6 +255,7 @@ def summarize_junction_metrics(
     scenario: str,
     seed: int,
     controller_name: str = "stage_a_ppo",
+    served_counts: dict[str, dict[str, int]] | None = None,
 ) -> list[dict]:
     """Compute per-junction P1-P4 pick counts, avg green durations, lost time, and max wait."""
     rows: list[dict] = []
@@ -144,6 +293,14 @@ def summarize_junction_metrics(
 
         for phase_name in PHASE_SHORT:
             p_durs = durs[phase_name]
+            avg_g_p = round(sum(p_durs) / len(p_durs), 2) if p_durs else float("nan")
+            served_p = int(served_counts[j_id].get(phase_name, 0)) if served_counts else 0
+            g_sec_p = green_secs[phase_name]
+            served_per_g_p = (
+                round((served_p / g_sec_p) * avg_g_p, 2)
+                if (served_counts is not None and g_sec_p > 0 and avg_g_p == avg_g_p)
+                else float("nan")
+            )
             rows.append(
                 {
                     "controller": controller_name,
@@ -153,12 +310,14 @@ def summarize_junction_metrics(
                     "phase": phase_name,
                     "picks": picks[phase_name],
                     "pick_pct": round(100.0 * picks[phase_name] / total_picks, 2) if total_picks else 0.0,
-                    "avg_green_s": round(sum(p_durs) / len(p_durs), 2) if p_durs else float("nan"),
+                    "avg_green_s": avg_g_p,
                     "completed_greens": len(p_durs),
-                    "green_time_s": green_secs[phase_name],
-                    "green_time_pct": round(100.0 * green_secs[phase_name] / total_green_secs, 2)
+                    "green_time_s": g_sec_p,
+                    "green_time_pct": round(100.0 * g_sec_p / total_green_secs, 2)
                     if total_green_secs
                     else 0.0,
+                    "cars_served_green_total": served_p,
+                    "cars_served_per_green": served_per_g_p,
                     "junction_overall_avg_green_s": round(overall_avg_green, 2),
                     "junction_total_switches": total_picks,
                     "junction_yellow_s": j_yellow_s,
@@ -186,44 +345,14 @@ def check_trace_safety(
     max_green_s: int,
     allow_initial_mid_cycle: bool = False,
 ) -> int:
-    """Count safety violations (conflicts, skipped yellow/all-red, min/max green breaches)."""
-    violations = 0
-    yellow_s = int(timings["yellow_time"])
-    all_red_s = int(timings["all_red_time"])
-    min_green_s = int(timings["min_green"])
-
-    for _j_id, states in trace.items():
-        for state in states:
-            if find_state_conflicts(state, foes[_j_id]):
-                violations += 1
-
-        runs: list[tuple[str, str, int]] = []
-        for state in states:
-            kind = classify_state(state)
-            if runs and runs[-1][1] == state:
-                k, s, c = runs[-1]
-                runs[-1] = (k, s, c + 1)
-            else:
-                runs.append((kind, state, 1))
-
-        for idx, (kind, _s, dur) in enumerate(runs):
-            is_first = idx == 0
-            is_last = idx == len(runs) - 1
-            if kind == "GREEN":
-                if dur > max_green_s:
-                    violations += 1
-                if not is_last:
-                    min_ok = (dur >= min_green_s) or (allow_initial_mid_cycle and is_first)
-                    if not min_ok or runs[idx + 1][0] != "YELLOW":
-                        violations += 1
-            elif kind == "YELLOW" and not is_last:
-                if dur != yellow_s or runs[idx + 1][0] != "ALL_RED":
-                    violations += 1
-            elif kind == "ALL_RED" and not is_last:
-                if dur != all_red_s or runs[idx + 1][0] != "GREEN":
-                    violations += 1
-
-    return violations
+    """Delegate dual-ring per-movement safety verification to the canonical checker."""
+    return check_dual_ring_trace_safety(
+        trace=trace,
+        foes=foes,
+        timings=timings,
+        max_green_s=max_green_s,
+        allow_initial_mid_cycle=allow_initial_mid_cycle,
+    )
 
 
 def parse_tripinfo(
@@ -271,15 +400,27 @@ def evaluate_run(
     foes: dict[str, list[set[int]]],
     phase_map: dict[str, dict[str, str]] | None = None,
     collect_junction_stats: bool = False,
+    min_green_override: int | None = None,
+    green_durations_override: list[int] | None = None,
+    route_dir: Path | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     demand_cfg = cfg["demand"]
-    timings = cfg["signal_timings"]
+    timings = dict(cfg["signal_timings"])
+    if min_green_override is not None:
+        timings["min_green"] = int(min_green_override)
+    min_green_s = int(timings["min_green"])
     warmup_s = int(demand_cfg["warmup_seconds"])
     measure_s = int(demand_cfg["measure_seconds"])
     total_s = warmup_s + measure_s
-    route_file = str(ROOT / demand_cfg["output_dir"] / f"{scenario}_seed{seed}.rou.xml")
+    r_dir = route_dir if route_dir is not None else (ROOT / demand_cfg["output_dir"])
+    route_file = str(r_dir / f"{scenario}_seed{seed}.rou.xml")
 
+    if phase_map is None:
+        tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
+        phase_map = load_phase_state_map(tll_file, list(cfg["network"]["junction_ids"]))
+
+    spec = load_dual_ring_spec(cfg)
     j_ids = list(cfg["network"]["junction_ids"])
     trace: dict[str, list[str]] = {j: [] for j in j_ids}
     prev_kind: dict[str, str] = {}
@@ -287,16 +428,29 @@ def evaluate_run(
     queue_samples: list[int] = []
     pending_samples: list[int] = []
     teleports = 0
+    prev_in_vehs: dict[str, set[str]] = {j: set() for j in j_ids}
+    prev_in_vehs_mov: dict[str, list[set[str]]] = {j: [set() for _ in spec.movement_names] for j in j_ids}
+    served_by_j_phase: dict[str, dict[str, int]] = {j: {p: 0 for p in PHASE_SHORT} for j in j_ids}
+    served_by_j_mov: dict[str, list[int]] = {j: [0] * len(spec.movement_names) for j in j_ids}
 
     net_root = ET.parse(ROOT / cfg["network"]["net_file"]).getroot()
     in_lanes_by_j: dict[str, list[str]] = {}
+    in_lanes_by_j_mov: dict[str, list[list[str]]] = {}
     in_lane_set: set[str] = set()
+    link_to_mov = {
+        k: m_idx
+        for m_idx, links in enumerate(spec.link_groups)
+        for k in links
+    }
     for j_id in j_ids:
-        j_lanes = {
-            f"{conn.attrib['from']}_{conn.attrib['fromLane']}"
-            for conn in net_root.findall(f'./connection[@tl="{j_id}"]')
-        }
+        conns = net_root.findall(f'./connection[@tl="{j_id}"]')
+        j_lanes = {f"{c.attrib['from']}_{c.attrib['fromLane']}" for c in conns}
+        mov_lane_sets: list[set[str]] = [set() for _ in spec.movement_names]
+        for c in conns:
+            m_idx = link_to_mov[int(c.attrib["linkIndex"])]
+            mov_lane_sets[m_idx].add(f"{c.attrib['from']}_{c.attrib['fromLane']}")
         in_lanes_by_j[j_id] = sorted(j_lanes)
+        in_lanes_by_j_mov[j_id] = [sorted(s) for s in mov_lane_sets]
         in_lane_set.update(j_lanes)
     in_lanes = sorted(in_lane_set)
     veh_j_wait: dict[str, dict[str, int]] = {j: {} for j in j_ids}
@@ -306,7 +460,10 @@ def evaluate_run(
     def on_step(sim_step: float, states: dict[str, str]) -> None:
         nonlocal phase_switches, teleports
         sumo = state_holder["sumo"]
+        teleported_now: set[str] = set()
         if sumo is not None:
+            tp_ids = sumo.simulation.getStartingTeleportIDList()
+            teleported_now = set(tp_ids)
             teleports += int(sumo.simulation.getStartingTeleportNumber())
 
         for j_id, state in states.items():
@@ -316,20 +473,56 @@ def evaluate_run(
                 phase_switches += 1
             prev_kind[j_id] = kind
 
-        if sim_step > warmup_s and sumo is not None:
-            halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in in_lanes}
-            queue_samples.append(sum(halting_by_lane.values()))
-            pending_samples.append(len(sumo.simulation.getPendingVehicles()))
+        if sumo is not None:
+            curr_by_j: dict[str, set[str]] = {}
+            curr_by_j_mov: dict[str, list[set[str]]] = {}
+            lane_vehs_cache: dict[str, list[str]] = {}
+            for lane in in_lanes:
+                lane_vehs_cache[lane] = list(sumo.lane.getLastStepVehicleIDs(lane))
 
-            if collect_junction_stats:
+            for j_id in j_ids:
+                vehs: set[str] = set()
+                for lane in in_lanes_by_j[j_id]:
+                    vehs.update(lane_vehs_cache[lane])
+                curr_by_j[j_id] = vehs
+                mov_sets: list[set[str]] = []
+                for m_lanes in in_lanes_by_j_mov[j_id]:
+                    mv: set[str] = set()
+                    for lane in m_lanes:
+                        mv.update(lane_vehs_cache[lane])
+                    mov_sets.append(mv)
+                curr_by_j_mov[j_id] = mov_sets
+
+            if sim_step > warmup_s:
                 for j_id in j_ids:
-                    j_waits = veh_j_wait[j_id]
-                    for lane in in_lanes_by_j[j_id]:
-                        if halting_by_lane[lane] <= 0:
-                            continue
-                        for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
-                            if sumo.vehicle.getSpeed(veh_id) < 0.1:
-                                j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
+                    crossed = (prev_in_vehs[j_id] - curr_by_j[j_id]) - teleported_now
+                    st = states[j_id]
+                    if classify_state(st) == "GREEN":
+                        p_name = phase_map[j_id].get(st)
+                        if p_name is not None:
+                            served_by_j_phase[j_id][p_name] += len(crossed)
+
+                    for m_idx, links in enumerate(spec.link_groups):
+                        if st[links[0]] in ("G", "g"):
+                            crossed_m = (prev_in_vehs_mov[j_id][m_idx] - curr_by_j_mov[j_id][m_idx]) - teleported_now
+                            served_by_j_mov[j_id][m_idx] += len(crossed_m)
+
+                halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in in_lanes}
+                queue_samples.append(sum(halting_by_lane.values()))
+                pending_samples.append(len(sumo.simulation.getPendingVehicles()))
+
+                if collect_junction_stats:
+                    for j_id in j_ids:
+                        j_waits = veh_j_wait[j_id]
+                        for lane in in_lanes_by_j[j_id]:
+                            if halting_by_lane[lane] <= 0:
+                                continue
+                            for veh_id in lane_vehs_cache[lane]:
+                                if sumo.vehicle.getSpeed(veh_id) < 0.1:
+                                    j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
+
+            prev_in_vehs.update(curr_by_j)
+            prev_in_vehs_mov.update(curr_by_j_mov)
 
     runner_mod = CONTROLLER_MODULES[controller_name]
     with tempfile.TemporaryDirectory() as tmp:
@@ -346,6 +539,8 @@ def evaluate_run(
             tripinfo_file=str(tripinfo_path),
             on_start=on_start,
             max_green_override=max_green_s,
+            min_green_override=min_green_override,
+            green_durations_override=green_durations_override,
             scenario=scenario,
         )
         avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
@@ -366,28 +561,73 @@ def evaluate_run(
     yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(trace, warmup_s)
 
     junction_rows: list[dict] = []
-    avg_green_all = float("nan")
-    if collect_junction_stats and phase_map is not None:
-        junction_rows = summarize_junction_metrics(
-            trace, veh_j_wait, phase_map, j_ids, warmup_s, scenario, seed, controller_name=controller_name
-        )
-        completed_greens = [r["junction_overall_avg_green_s"] for r in junction_rows[:: len(PHASE_SHORT)]]
-        avg_green_all = round(sum(completed_greens) / len(completed_greens), 2) if completed_greens else float("nan")
+    movement_rows: list[dict] = []
+    total_green_secs_all = sum(
+        1 for states in trace.values() for st in states[warmup_s:] if classify_state(st) == "GREEN"
+    )
+    total_served_mov = sum(served_by_j_mov[j][m] for j in j_ids for m in range(len(spec.movement_names)))
+
+    computed_j_rows = summarize_junction_metrics(
+        trace,
+        veh_j_wait,
+        phase_map,
+        j_ids,
+        warmup_s,
+        scenario,
+        seed,
+        controller_name=controller_name,
+        served_counts=served_by_j_phase,
+    )
+    computed_m_rows = summarize_movement_metrics(
+        trace,
+        j_ids,
+        warmup_s,
+        scenario,
+        seed,
+        controller_name=controller_name,
+        served_by_j_mov=served_by_j_mov,
+        spec=spec,
+    )
+    n_mov = len(spec.movement_names)
+    mov_avg_greens = [r["avg_green_s"] for r in computed_m_rows if r["avg_green_s"] == r["avg_green_s"]]
+    avg_green_all = round(sum(mov_avg_greens) / len(mov_avg_greens), 2) if mov_avg_greens else float("nan")
+    cycle_vals = [r["junction_cycle_length_s"] for r in computed_m_rows[::n_mov] if r["junction_cycle_length_s"] == r["junction_cycle_length_s"]]
+    emp_cycle_s = round(sum(cycle_vals) / len(cycle_vals), 2) if cycle_vals else float("nan")
+    split_vals = [r["junction_split_green_pct"] for r in computed_m_rows[::n_mov]]
+    split_pct = round(sum(split_vals) / len(split_vals), 2) if split_vals else 0.0
+    mov_picks_total = sum(int(r["picks"]) for r in computed_m_rows)
+    if collect_junction_stats:
+        junction_rows = computed_j_rows
+        movement_rows = computed_m_rows
+
+    if controller_name in ("fixed_time", "coordinated_fixed_time"):
+        greens_used = green_durations_override or fixed_time.resolve_fixed_green_durations(cfg, max_green_s)
+        cycle_length_s = float(sum(greens_used) + len(greens_used) * (int(timings["yellow_time"]) + int(timings["all_red_time"])))
+    else:
+        cycle_length_s = emp_cycle_s
+
+    total_mov_green_secs = sum(int(r["green_time_s"]) for r in computed_m_rows)
+    cars_served_per_movement_green = (
+        round((total_served_mov / total_mov_green_secs) * avg_green_all, 2)
+        if total_mov_green_secs > 0 and avg_green_all == avg_green_all
+        else 0.0
+    )
 
     if teleports > 0:
         print(
-            f"  [FLAG: TELEPORTS={teleports}] maxG={max_green_s}s | {controller_name} | "
+            f"  [FLAG: TELEPORTS={teleports}] minG={min_green_s}s maxG={max_green_s}s | {controller_name} | "
             f"{scenario} | seed={seed} -- demand may be too heavy or blocked!",
             flush=True,
         )
     if safety_violations > 0:
         print(
-            f"  [FLAG: SAFETY VIOLATIONS={safety_violations}] maxG={max_green_s}s | "
+            f"  [FLAG: SAFETY VIOLATIONS={safety_violations}] minG={min_green_s}s maxG={max_green_s}s | "
             f"{controller_name} | {scenario} | seed={seed}",
             flush=True,
         )
 
     row = {
+        "min_green_s": min_green_s,
         "max_green_s": max_green_s,
         "controller": controller_name,
         "scenario": scenario,
@@ -401,15 +641,24 @@ def evaluate_run(
         "avg_depart_delay_s": round(avg_depart_delay, 2),
         "throughput_per_hour": round(throughput, 1),
         "num_phase_switches": phase_switches,
+        "movement_picks_total": mov_picks_total,
+        "split_green_pct": split_pct,
         "yellow_time_total_s": yellow_s,
         "all_red_time_total_s": all_red_s,
         "lost_time_total_s": lost_time_total_s,
         "lost_time_per_junction_s": round(lost_time_total_s / len(j_ids), 2),
         "avg_green_length_s": avg_green_all,
+        "cycle_length_s": cycle_length_s,
+        "cars_served_green_total": total_served_mov,
+        "cars_served_per_green": cars_served_per_movement_green,
+        "gap_outs": int((ep_info or {}).get("gap_outs", 0)),
+        "extensions_granted": int((ep_info or {}).get("extensions_granted", 0)),
+        "empty_skips": int((ep_info or {}).get("empty_skips", 0)),
         "guard_overrides": guard_overrides,
         "safety_violations": safety_violations,
         "teleports": teleports,
     }
+    row["_movement_rows"] = movement_rows
     return row, junction_rows
 
 
@@ -484,13 +733,124 @@ def make_comparison_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
     plt.close(fig)
 
 
-def _run_task(task: tuple[int, str, str, int]) -> tuple[dict, list[dict]]:
+def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame, out_path: Path) -> None:
+    """Render 2x3 comparison chart for Actuated Dual-Ring vs Max-Pressure on validation seeds."""
+    series = [
+        ("actuated_dual_ring", "Actuated Dual-Ring (8s minG)", "#2b83ba"),
+        ("max_pressure", "Max-Pressure Dual-Ring (8s minG)", "#1b7837"),
+    ]
+    metrics = [
+        ("avg_waiting_time_s", "Seconds", "Average Waiting Time (Val 5 seeds)"),
+        ("max_waiting_time_s", "Seconds", "Max Waiting Time (Trip Total)"),
+        ("avg_travel_time_s", "Seconds", "Average Travel Time"),
+        ("avg_queue_length", "Stopped Cars (J1+J2+J3)", "Average Queue Length"),
+        ("throughput_per_hour", "Vehicles / Hour", "Throughput per Hour"),
+        ("cycle_length_s", "Seconds", "Mean Barrier Cycle Length"),
+    ]
+
+    fig, axes = plt.subplots(2, 3, figsize=(14.5, 8.2))
+    x = list(range(len(SCENARIOS)))
+    width = 0.34
+
+    for ax, (col, ylabel, title) in zip(axes.flat, metrics):
+        for idx, (ctrl, label, color) in enumerate(series):
+            means, stds = [], []
+            for sc in SCENARIOS:
+                row = summary_df[(summary_df["controller"] == ctrl) & (summary_df["scenario"] == sc)]
+                means.append(float(row[f"{col}_mean"].iloc[0]) if not row.empty else 0.0)
+                stds.append(float(row[f"{col}_std"].iloc[0]) if not row.empty else 0.0)
+            offset = (idx - 0.5) * width
+            xs = [pos + offset for pos in x]
+            ax.bar(xs, means, width, yerr=stds, capsize=3, label=label, color=color, edgecolor="black", linewidth=0.4)
+            y_span = max([m + s for m, s in zip(means, stds)] + [1.0])
+            for pos, m, s in zip(xs, means, stds):
+                ax.text(pos, m + s + 0.015 * y_span, f"{m:.1f}", ha="center", va="bottom", fontsize=8)
+        ax.set_ylim(0, max(ax.get_ylim()[1], 1.12 * max(m + s for m, s in zip(means, stds)) if means else 1.0))
+
+        ax.set_xticks(x)
+        ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=2, fontsize=9.5)
+    fig.suptitle(
+        "Dual-Ring Baselines (Validation Seeds 501-905 | minG=8s, Y=4s, AR=2s, maxG=60s)",
+        fontsize=12.5,
+        y=0.985,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def build_val_paired_comparison(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare Actuated Dual-Ring vs Max-Pressure seed-by-seed on validation seeds."""
+    act = df[df["controller"] == "actuated_dual_ring"].set_index(["scenario", "seed"])
+    mp = df[df["controller"] == "max_pressure"].set_index(["scenario", "seed"])
+    common = sorted(set(act.index) & set(mp.index), key=lambda k: (SCENARIOS.index(k[0]), k[1]))
+    pair_rows: list[dict] = []
+    for sc, seed in common:
+        a = act.loc[(sc, seed)]
+        m = mp.loc[(sc, seed)]
+        a_tel = int(a["teleports"])
+        m_tel = int(m["teleports"])
+        diff = float(a["avg_waiting_time_s"]) - float(m["avg_waiting_time_s"])
+        if a_tel > 0 and m_tel == 0:
+            winner = "max_pressure"
+        elif m_tel > 0 and a_tel == 0:
+            winner = "actuated_dual_ring"
+        elif a_tel > 0 and m_tel > 0:
+            winner = "DISQUALIFIED"
+        else:
+            winner = "actuated_dual_ring" if diff < 0 else ("max_pressure" if diff > 0 else "tie")
+        pair_rows.append(
+            {
+                "scenario": sc,
+                "seed": seed,
+                "actuated_wait_s": float(a["avg_waiting_time_s"]),
+                "max_pressure_wait_s": float(m["avg_waiting_time_s"]),
+                "wait_diff_act_minus_mp_s": round(diff, 2),
+                "actuated_max_wait_s": float(a["max_waiting_time_s"]),
+                "max_pressure_max_wait_s": float(m["max_waiting_time_s"]),
+                "actuated_teleports": a_tel,
+                "max_pressure_teleports": m_tel,
+                "pair_winner": winner,
+            }
+        )
+    pair_df = pd.DataFrame(pair_rows)
+    if pair_df.empty:
+        return pair_df, pd.DataFrame()
+    sum_rows = []
+    for sc in SCENARIOS:
+        sub = pair_df[pair_df["scenario"] == sc]
+        if sub.empty:
+            continue
+        sum_rows.append(
+            {
+                "scenario": sc,
+                "seeds": len(sub),
+                "actuated_wins": int((sub["pair_winner"] == "actuated_dual_ring").sum()),
+                "max_pressure_wins": int((sub["pair_winner"] == "max_pressure").sum()),
+                "wait_diff_mean_s": round(float(sub["wait_diff_act_minus_mp_s"].mean()), 2),
+                "wait_diff_std_s": round(float(sub["wait_diff_act_minus_mp_s"].std()), 2),
+                "actuated_teleports_total": int(sub["actuated_teleports"].sum()),
+                "max_pressure_teleports_total": int(sub["max_pressure_teleports"].sum()),
+            }
+        )
+    return pair_df, pd.DataFrame(sum_rows)
+
+
+def _run_task(task: tuple[int, str, str, int, Optional[str]]) -> tuple[dict, list[dict]]:
     """Worker entrypoint for parallel baseline execution."""
-    max_green_s, ctrl, scenario, seed = task
+    max_green_s, ctrl, scenario, seed, route_dir_str = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
     phase_map = load_phase_state_map(tll_file, list(cfg["network"]["junction_ids"]))
+    r_dir = Path(route_dir_str) if route_dir_str else None
     return evaluate_run(
         ctrl,
         scenario,
@@ -500,11 +860,12 @@ def _run_task(task: tuple[int, str, str, int]) -> tuple[dict, list[dict]]:
         foes,
         phase_map=phase_map,
         collect_junction_stats=(int(max_green_s) == 60),
+        route_dir=r_dir,
     )
 
 
 def build_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Aggregate mean and std across seeds per (max_green_s, controller, scenario)."""
+    """Aggregate mean and std across seeds per controller, scenario, and timing setup."""
     agg_cols = [
         "avg_travel_time_s",
         "avg_waiting_time_s",
@@ -515,19 +876,26 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
         "avg_depart_delay_s",
         "throughput_per_hour",
         "num_phase_switches",
+        "movement_picks_total",
+        "split_green_pct",
         "yellow_time_total_s",
         "all_red_time_total_s",
         "lost_time_total_s",
         "lost_time_per_junction_s",
         "avg_green_length_s",
+        "cycle_length_s",
+        "cars_served_green_total",
+        "cars_served_per_green",
+        "gap_outs",
+        "extensions_granted",
+        "empty_skips",
         "guard_overrides",
         "safety_violations",
         "teleports",
     ]
+    group_cols = ["min_green_s", "max_green_s", "controller", "scenario"] if "min_green_s" in df.columns else ["max_green_s", "controller", "scenario"]
     present_cols = [c for c in agg_cols if c in df.columns]
-    summary = df.groupby(["max_green_s", "controller", "scenario"], as_index=False)[present_cols].agg(
-        ["mean", "std"]
-    )
+    summary = df.groupby(group_cols, as_index=False)[present_cols].agg(["mean", "std"])
     summary.columns = [
         f"{col}_{stat}" if stat else col for col, stat in summary.columns.to_flat_index()
     ]
@@ -535,23 +903,34 @@ def build_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    """Run baseline evaluations, save 30s/60s/combined CSVs, and render comparison chart."""
-    parser = argparse.ArgumentParser(description="Run Phase 5 baseline evaluations.")
+    """Run baseline evaluations (legacy test suite or --dual-ring-val on validation seeds)."""
+    parser = argparse.ArgumentParser(description="Run baseline traffic signal evaluations.")
+    parser.add_argument("--dual-ring-val", action="store_true", help="Run Actuated Dual-Ring & Max-Pressure on validation seeds only.")
     parser.add_argument("--controllers", nargs="+", default=None, choices=CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
-    parser.add_argument("--max-greens", nargs="+", type=int, default=[30, 60])
+    parser.add_argument("--max-greens", nargs="+", type=int, default=None)
     parser.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 1))
     args = parser.parse_args()
 
     cfg = load_config()
-    controllers = args.controllers or CONTROLLERS
-    scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
-    seeds = args.seeds or [int(s) for s in cfg["demand"]["seeds"]]
-    max_greens = [int(m) for m in args.max_greens]
+    if args.dual_ring_val:
+        controllers = args.controllers or ["actuated_dual_ring", "max_pressure"]
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / cfg["baselines"]["dual_ring_val_results_dir"]
+    else:
+        controllers = args.controllers or CONTROLLERS
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["demand"]["seeds"]]
+        max_greens = [int(m) for m in (args.max_greens or [30, 60])]
+        route_dir = ROOT / cfg["demand"]["output_dir"]
+        out_dir = ROOT / cfg["baselines"]["results_dir"]
 
     tasks = [
-        (mg, ctrl, sc, seed)
+        (mg, ctrl, sc, seed, str(route_dir))
         for mg in max_greens
         for sc in scenarios
         for seed in seeds
@@ -559,27 +938,63 @@ def main() -> None:
     ]
     rows: list[dict] = []
     j_rows_60s: list[dict] = []
+    m_rows_60s: list[dict] = []
+
+    def handle_result(res: dict, j_rows: list[dict]) -> None:
+        m_rows = res.pop("_movement_rows", [])
+        rows.append(res)
+        j_rows_60s.extend(j_rows)
+        m_rows_60s.extend(m_rows)
+        print(_format_row(res), flush=True)
 
     if args.workers <= 1 or len(tasks) <= 1:
         for task in tasks:
             res, j_rows = _run_task(task)
-            rows.append(res)
-            j_rows_60s.extend(j_rows)
-            print(_format_row(res), flush=True)
+            handle_result(res, j_rows)
     else:
         with ProcessPoolExecutor(max_workers=min(args.workers, len(tasks))) as pool:
             futures = [pool.submit(_run_task, task) for task in tasks]
             for fut in as_completed(futures):
                 res, j_rows = fut.result()
-                rows.append(res)
-                j_rows_60s.extend(j_rows)
-                print(_format_row(res), flush=True)
+                handle_result(res, j_rows)
 
-    out_dir = ROOT / cfg["baselines"]["results_dir"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    runs_path = out_dir / "runs.csv"
+    sc_order = {name: i for i, name in enumerate(SCENARIOS)}
+    ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
+    new_df = pd.DataFrame(rows).sort_values(
+        by=["max_green_s", "scenario", "seed", "controller"],
+        key=lambda col: (
+            col.map(sc_order) if col.name == "scenario"
+            else col.map(ctrl_order) if col.name == "controller"
+            else col
+        ),
+    ).reset_index(drop=True)
+    summary = build_summary(new_df)
 
-    new_df = pd.DataFrame(rows)
+    if args.dual_ring_val:
+        new_df.to_csv(out_dir / "val_runs.csv", index=False)
+        summary.to_csv(out_dir / "val_summary.csv", index=False)
+        pair_runs, pair_sum = build_val_paired_comparison(new_df)
+        pair_runs.to_csv(out_dir / "val_paired_runs.csv", index=False)
+        pair_sum.to_csv(out_dir / "val_paired_summary.csv", index=False)
+
+        if j_rows_60s:
+            j_df = pd.DataFrame(j_rows_60s)
+            j_df.to_csv(out_dir / "val_junction_phases.csv", index=False)
+            aggregate_junction_summary(j_df).to_csv(out_dir / "val_junction_summary.csv", index=False)
+        m_sum = pd.DataFrame()
+        if m_rows_60s:
+            m_df = pd.DataFrame(m_rows_60s)
+            m_df.to_csv(out_dir / "val_movements.csv", index=False)
+            m_sum = aggregate_movement_summary(m_df)
+            m_sum.to_csv(out_dir / "val_movement_summary.csv", index=False)
+
+        chart_path = out_dir / "dual_ring_baselines_val.png"
+        make_dual_ring_val_chart(summary, m_sum, chart_path)
+        print(f"Saved dual-ring validation results ({len(new_df)} runs) + chart to {out_dir}")
+        return
+
+    runs_path = out_dir / "runs.csv"
     if (controllers != CONTROLLERS or set(max_greens) != {30, 60}) and runs_path.exists():
         old_df = pd.read_csv(runs_path)
         keys = set(zip(new_df["max_green_s"], new_df["controller"], new_df["scenario"], new_df["seed"]))
@@ -590,54 +1005,16 @@ def main() -> None:
         df = pd.concat([old_df[keep_mask], new_df], ignore_index=True)
     else:
         df = new_df
-
-    sc_order = {name: i for i, name in enumerate(SCENARIOS)}
-    ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
-    df = df.sort_values(
-        by=["max_green_s", "scenario", "seed", "controller"],
-        key=lambda col: (
-            col.map(sc_order) if col.name == "scenario"
-            else col.map(ctrl_order) if col.name == "controller"
-            else col
-        ),
-    ).reset_index(drop=True)
-
     df.to_csv(runs_path, index=False)
-    summary = build_summary(df)
-    summary.to_csv(out_dir / "summary.csv", index=False)
-
+    build_summary(df).to_csv(out_dir / "summary.csv", index=False)
     for mg in sorted(df["max_green_s"].unique()):
         sub = df[df["max_green_s"] == mg]
         sub.to_csv(out_dir / f"runs_{int(mg)}s.csv", index=False)
         build_summary(sub).to_csv(out_dir / f"summary_{int(mg)}s.csv", index=False)
-
-    if set(df["max_green_s"].unique()) >= {30, 60} and set(df["scenario"].unique()) == set(SCENARIOS):
-        chart_path = out_dir / "comparison.png"
-        make_comparison_chart(summary, chart_path)
-        print(f"Saved chart: {chart_path}")
-
     if j_rows_60s:
-        j_new = pd.DataFrame(j_rows_60s)
-        j_path = out_dir / "junction_phases_60s.csv"
-        if controllers != CONTROLLERS and j_path.exists():
-            j_old = pd.read_csv(j_path)
-            j_keys = set(zip(j_new["controller"], j_new["scenario"], j_new["seed"], j_new["junction_id"], j_new["phase"]))
-            j_mask = [
-                (r.controller, r.scenario, r.seed, r.junction_id, r.phase) not in j_keys
-                for r in j_old.itertuples(index=False)
-            ]
-            j_df = pd.concat([j_old[j_mask], j_new], ignore_index=True)
-        else:
-            j_df = j_new
-        j_df = j_df.sort_values(
-            by=["scenario", "seed", "controller", "junction_id", "phase"],
-            key=lambda c: c.map(sc_order) if c.name == "scenario" else c.map(ctrl_order) if c.name == "controller" else c,
-        ).reset_index(drop=True)
-        j_df.to_csv(j_path, index=False)
-
-        j_sum = aggregate_junction_summary(j_df)
-        j_sum.to_csv(out_dir / "junction_summary_60s.csv", index=False)
-
+        j_df = pd.DataFrame(j_rows_60s)
+        j_df.to_csv(out_dir / "junction_phases_60s.csv", index=False)
+        aggregate_junction_summary(j_df).to_csv(out_dir / "junction_summary_60s.csv", index=False)
     print(f"Saved {len(df)} total rows ({len(new_df)} newly run) to {out_dir}")
 
 

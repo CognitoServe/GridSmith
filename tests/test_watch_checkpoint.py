@@ -45,12 +45,12 @@ class TestWatchCheckpoint(unittest.TestCase):
             self.assertEqual(src_val, "validation demand")
             self.assertTrue(route_val.exists())
 
-    def test_watch_headless_smoke_exp_c_and_max_pressure(self) -> None:
-        stats_rl = watch(controller="exp_c", scenario="offpeak", seed=42, seconds=30, delay_ms=0, use_gui=False)
-        self.assertGreater(stats_rl["steps"], 0)
-        self.assertEqual(stats_rl["teleports"], 0)
+    def test_watch_headless_smoke_actuated_dual_ring_and_max_pressure(self) -> None:
+        stats_act = watch(controller="actuated_dual_ring", scenario="offpeak", seed=501, seconds=60, delay_ms=0, use_gui=False)
+        self.assertGreater(stats_act["steps"], 0)
+        self.assertEqual(stats_act["teleports"], 0)
 
-        stats_mp = watch(controller="max_pressure", scenario="offpeak", seed=42, seconds=30, delay_ms=0, use_gui=False)
+        stats_mp = watch(controller="max_pressure", scenario="offpeak", seed=501, seconds=60, delay_ms=0, use_gui=False)
         self.assertGreater(stats_mp["steps"], 0)
         self.assertEqual(stats_mp["teleports"], 0)
 

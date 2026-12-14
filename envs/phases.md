@@ -1,53 +1,56 @@
-# Safe Traffic Signal Phases (`J1`, `J2`, `J3`)
+# Dual-Ring Left-Hand Signal Phases (`J1`, `J2`, `J3`)
 
-All three junctions (`J1`, `J2`, `J3`) share the exact same 4-way geometry, **left-hand (India) driving rules**, and safe signal phase list.
+All three junctions (`J1`, `J2`, `J3`) use **left-hand (India) driving rules** and share the same 8 individual lane movements, grouped into two independent rings behind a Main vs. Cross road barrier.
 
-## Lane Layout at Every Junction
+## Lane Layout and the 8 Movements at Every Junction
 
-* **East–West main road (3 lanes each way):**
-  * **Lane 0 (outermost left):** Left turn + Straight (`P1`)
-  * **Lane 1 (middle):** Straight (`P1`)
-  * **Lane 2 (innermost right, by center median):** Dedicated Right turn (`P2`)
-* **North–South cross road (2 lanes each way):**
-  * **Lane 0 (outermost left):** Left turn + Straight (`P3`)
-  * **Lane 1 (innermost right, by center median):** Dedicated Right turn (`P4`)
+Each approach has dedicated turn separation so right-turning vehicles never block straight cars and every movement maps cleanly to its own incoming lanes:
 
-Keeping right turns in dedicated rightmost lanes prevents waiting right-turn vehicles from blocking straight traffic.
+| Movement | Barrier | Ring | Approach & Allowed Turns | Incoming Lane(s) | SUMO Link Indices |
+| --- | --- | --- | --- | --- | --- |
+| `EB_SL` | `MAIN` | `1` | Eastbound Left + Straight (`W->N`, `W->E`) | `west_to_j_0`, `west_to_j_1` | `10, 11, 12` |
+| `EB_R` | `MAIN` | `2` | Eastbound Right (`W->S`) | `west_to_j_2` | `13` |
+| `WB_SL` | `MAIN` | `2` | Westbound Left + Straight (`E->S`, `E->W`) | `east_to_j_0`, `east_to_j_1` | `3, 4, 5` |
+| `WB_R` | `MAIN` | `1` | Westbound Right (`E->N`) | `east_to_j_2` | `6` |
+| `NB_SL` | `CROSS` | `1` | Northbound Left + Straight (`S->W`, `S->N`) | `S_to_J_0` | `0, 1` |
+| `NB_R` | `CROSS` | `2` | Northbound Right (`S->E`) | `S_to_J_1` | `2` |
+| `SB_SL` | `CROSS` | `2` | Southbound Left + Straight (`N->E`, `N->S`) | `N_to_J_0` | `7, 8` |
+| `SB_R` | `CROSS` | `1` | Southbound Right (`N->W`) | `N_to_J_1` | `9` |
 
-## The 4 Approved Safe Phases
+Notice why the two rings never conflict within a road:
+* On Main Road, Ring 1 (`EB_SL` or `WB_R`) is always conflict-free with Ring 2 (`WB_SL` or `EB_R`).
+* On Cross Road, Ring 1 (`NB_SL` or `SB_R`) is always conflict-free with Ring 2 (`SB_SL` or `NB_R`).
 
-Because traffic drives on the **left**, turning **left** hugs the left curb and does not cross opposing traffic, whereas turning **right** crosses the oncoming straight lanes. Therefore, right turns have their own dedicated phases (`P2` and `P4`) and are **never** green at the same time as oncoming straight traffic.
+## The 8 Allowed Safe Pairs (and Independent Side Termination)
 
-| Phase | Action ID | Movements Allowed | SUMO Signal State (14 links) |
+Crossing Ring 1 x Ring 2 gives all 8 conflict-free pairs (4 Main + 4 Cross):
+
+| Pair ID | Name | Movements Allowed | SUMO Signal State (14 links) |
 | --- | --- | --- | --- |
-| **P1** | `0` | **East–West straight + left**, both directions (`W->E`, `W->N`, `E->W`, `E->S`) | `rrrGGGrrrrGGGr` |
-| **P2** | `1` | **East–West right turns only**, both directions (`W->S`, `E->N`) | `rrrrrrGrrrrrrG` |
-| **P3** | `2` | **North–South straight + left**, both directions (`S->N`, `S->W`, `N->S`, `N->E`) | `GGrrrrrGGrrrrr` |
-| **P4** | `3` | **North–South right turns only**, both directions (`S->E`, `N->W`) | `rrGrrrrrrGrrrr` |
+| `0` | `P1_EW_SL` | `EB_SL + WB_SL` (East–West straight + left) | `rrrGGGrrrrGGGr` |
+| `1` | `P2_EW_R` | `EB_R + WB_R` (East–West right turns) | `rrrrrrGrrrrrrG` |
+| `2` | `P3_EB_ALL` | `EB_SL + EB_R` (All Eastbound) | `rrrrrrrrrrGGGG` |
+| `3` | `P4_WB_ALL` | `WB_SL + WB_R` (All Westbound) | `rrrGGGGrrrrrrr` |
+| `4` | `P5_NS_SL` | `NB_SL + SB_SL` (North–South straight + left) | `GGrrrrrGGrrrrr` |
+| `5` | `P6_NS_R` | `NB_R + SB_R` (North–South right turns) | `rrGrrrrrrGrrrr` |
+| `6` | `P7_NB_ALL` | `NB_SL + NB_R` (All Northbound) | `GGGrrrrrrrrrrr` |
+| `7` | `P8_SB_ALL` | `SB_SL + SB_R` (All Southbound) | `rrrrrrrGGGrrrr` |
+
+When one side of a pair has no waiting cars (skipped) or finishes early (gaps out), **only that side ends**: it shows `4 s` yellow then `2 s` clearance while the non-conflicting side stays green continuously, and a compatible movement (such as `EB_R` after `WB_SL` clears) can join smoothly without interrupting ongoing green traffic.
 
 ### Link Index Order (0 to 13)
 
 SUMO orders the 14 controlled links clockwise starting from South:
-
-* `0`: South -> West (left)
-* `1`: South -> North (straight)
-* `2`: South -> East (right)
-* `3`: East -> South (left)
-* `4, 5`: East -> West (straight, 2 lanes)
-* `6`: East -> North (right)
-* `7`: North -> East (left)
-* `8`: North -> South (straight)
-* `9`: North -> West (right)
-* `10`: West -> North (left)
-* `11, 12`: West -> East (straight, 2 lanes)
-* `13`: West -> South (right)
+* `0`: South -> West (left), `1`: South -> North (straight), `2`: South -> East (right)
+* `3`: East -> South (left), `4, 5`: East -> West (straight), `6`: East -> North (right)
+* `7`: North -> East (left), `8`: North -> South (straight), `9`: North -> West (right)
+* `10`: West -> North (left), `11, 12`: West -> East (straight), `13`: West -> South (right)
 
 ## Hard Timing Rules (from `config/settings.toml`)
 
-These rules are enforced in code on every 1-second simulation tick and cannot be skipped by any RL agent:
-
-* **Yellow:** `4 s` before every phase switch (turning active `G` links to `y`)
-* **All-Red clearance:** `2 s` after yellow (`rrrrrrrrrrrrrr`) before the next green starts
-* **Minimum green:** `15 s` — an agent cannot switch out of a phase earlier
-* **Maximum green:** `30 s` — if an agent stays in one phase for `30 s`, the wrapper automatically forces a transition (`4 s` yellow -> `2 s` all-red -> next phase)
-* **Decision step (`delta_time`):** `5 s` between agent decisions
+Enforced on every 1-second simulation tick per movement:
+* **Safety minimum green:** `8 s` — no movement can end sooner than `8 s` after turning green.
+* **Maximum green:** `60 s` — any movement reaching `60 s` of continuous green is forced into yellow.
+* **Yellow:** `4 s` whenever any active green movement turns off.
+* **All-red / intergreen clearance:** `2 s` after yellow before any conflicting movement may turn green.
+* **Skip empty movements:** Any movement with `0` waiting/calling cars is kept red instead of wasting minimum green.

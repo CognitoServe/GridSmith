@@ -14,25 +14,68 @@ cross_road_speed_mps = 11.11  # ~40 km/h
 lefthand = true               # Left-hand traffic (India)
 
 [signal_timings]
-delta_time = 5                # Agent decision step in seconds
+delta_time = 5                # Step-based controller decision step in seconds
 yellow_time = 4               # Yellow clearance duration in seconds
-all_red_time = 2              # All-red clearance duration in seconds
-min_green = 15                # Minimum green time in seconds
-max_green = 60                # Maximum green time in seconds (hard enforced)
+all_red_time = 2              # All-red / intergreen clearance duration in seconds
+min_green = 8                 # Safety minimum green time per movement in seconds
+max_green = 60                # Maximum green time per movement in seconds (hard enforced)
 time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
 
 [phases]
 names = [
-  "P1_EW_straight_left",
-  "P2_EW_right",
-  "P3_NS_straight_left",
-  "P4_NS_right",
+  "P1_EW_SL",
+  "P2_EW_R",
+  "P3_EB_ALL",
+  "P4_WB_ALL",
+  "P5_NS_SL",
+  "P6_NS_R",
+  "P7_NB_ALL",
+  "P8_SB_ALL",
 ]
 descriptions = [
-  "East-west straight + left turns, both directions",
-  "East-west right turns only, both directions",
-  "North-south straight + left turns, both directions",
-  "North-south right turns only, both directions",
+  "Main road: EB straight+left + WB straight+left",
+  "Main road: EB right + WB right",
+  "Main road: EB straight+left + EB right (all of eastbound)",
+  "Main road: WB straight+left + WB right (all of westbound)",
+  "Cross road: NB straight+left + SB straight+left",
+  "Cross road: NB right + SB right",
+  "Cross road: NB straight+left + NB right (all of northbound)",
+  "Cross road: SB straight+left + SB right (all of southbound)",
+]
+states = [
+  "rrrGGGrrrrGGGr",
+  "rrrrrrGrrrrrrG",
+  "rrrrrrrrrrGGGG",
+  "rrrGGGGrrrrrrr",
+  "GGrrrrrGGrrrrr",
+  "rrGrrrrrrGrrrr",
+  "GGGrrrrrrrrrrr",
+  "rrrrrrrGGGrrrr",
+]
+
+[dual_ring]
+skip_empty_movements = true   # Skip / keep red any movement with 0 waiting or approaching cars
+call_zone_m = 45.0            # Stopbar call/presence detection zone in meters from stop line
+num_links = 14
+movements = [
+  { name = "EB_SL", barrier = "MAIN",  ring = 1, links = [10, 11, 12] },
+  { name = "WB_SL", barrier = "MAIN",  ring = 2, links = [3, 4, 5] },
+  { name = "EB_R",  barrier = "MAIN",  ring = 2, links = [13] },
+  { name = "WB_R",  barrier = "MAIN",  ring = 1, links = [6] },
+  { name = "NB_SL", barrier = "CROSS", ring = 1, links = [0, 1] },
+  { name = "SB_SL", barrier = "CROSS", ring = 2, links = [7, 8] },
+  { name = "NB_R",  barrier = "CROSS", ring = 2, links = [2] },
+  { name = "SB_R",  barrier = "CROSS", ring = 1, links = [9] },
+]
+pair_movements = [
+  ["EB_SL", "WB_SL"],
+  ["EB_R",  "WB_R"],
+  ["EB_SL", "EB_R"],
+  ["WB_SL", "WB_R"],
+  ["NB_SL", "SB_SL"],
+  ["NB_R",  "SB_R"],
+  ["NB_SL", "NB_R"],
+  ["SB_SL", "SB_R"],
 ]
 
 [demand]
@@ -63,17 +106,27 @@ cross_arm_vehs_per_hour = 90  # Light cross-road approaches (each N/S arm)
 
 [baselines]
 results_dir = "results/baselines"
+dual_ring_val_results_dir = "results/dual_ring_baselines_val"
 
 [baselines.fixed_time]
-# Sensible 4-phase plan: max 60s green for main E-W straight+left (P1), 15s for P2/P3/P4
+# Historical 4-phase durations kept for reference; dual-ring demo durations cover all 8 pairs
 green_durations = [60, 15, 15, 15]
+demo_green_durations = [25, 10, 15, 15, 15, 8, 10, 10]
 
 [baselines.coordinated_fixed_time]
 # Same phases & durations as fixed_time, with peak-direction green-wave offsets
 offset_mode = "peak_direction"  # Eastbound (0,36,72) in morning/offpeak, Westbound (72,36,0) in evening
 
 [baselines.max_pressure]
-max_red_wait = 90             # Anti-starvation cap in seconds when a phase has waiting cars
+max_red_wait = 90             # Anti-starvation cap in seconds when a movement has waiting cars
+
+[baselines.actuated_dual_ring]
+step_seconds = 1              # 1-second loop detector polling step
+detector_zone_m = 45.0        # Upstream passage/dilemma-zone ahead of stop line (m)
+stopbar_hold_m = 12.0         # Queue-discharge presence zone near stop line (m)
+green_extension_s = 2.5       # Extend green by ~2.5 s per newly arriving car
+max_gap_s = 3.5               # End movement when gap since last active car >= max_gap_s
+skip_empty_movements = true   # Skip movements with no waiting/calling cars
 
 [training.stage_a]
 algorithm = "PPO"

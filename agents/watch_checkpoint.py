@@ -13,13 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.coordinated_fixed_time import apply_offsets_at_start, compute_green_wave_lags
 from baselines.fixed_time import apply_fixed_time_program, resolve_fixed_green_durations
 from baselines.max_pressure import MaxPressureController
 from demand.generate_demand import generate_scenario_file
-from envs.safe_env import SafeSumoEnvironment, load_config
+from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config
 
-BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure")
+BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring")
 
 
 def color_for_wait_time(wait_s: float, threshold_s: float = 90.0) -> tuple[int, int, int, int]:
@@ -225,6 +226,13 @@ def watch(
 
         if is_baseline:
             env_kwargs["fixed_ts"] = controller in ("fixed_time", "coordinated_fixed_time")
+            env_kwargs["observation_class"] = NullObservationFunction
+            env_kwargs["reward_fn"] = lambda _ts: 0.0
+            if controller == "actuated_dual_ring":
+                env_kwargs["delta_time"] = int(cfg["baselines"]["actuated_dual_ring"].get("step_seconds", 1))
+                env_kwargs["skip_empty_movements"] = bool(
+                    cfg["baselines"]["actuated_dual_ring"].get("skip_empty_movements", True)
+                )
         else:
             env_kwargs["fixed_ts"] = False
             env_kwargs["reward_fn"] = str(exp_cfg["reward_fn"])
@@ -277,6 +285,7 @@ def watch(
                 _center_corridor_camera(env.sumo)
 
             mp_ctrl: Optional[MaxPressureController] = None
+            act_ctrl: Optional[ActuatedDualRingController] = None
             if controller == "fixed_time":
                 apply_fixed_time_program(env, resolve_fixed_green_durations(cfg, max_green_override))
             elif controller == "coordinated_fixed_time":
@@ -284,6 +293,8 @@ def watch(
                 apply_offsets_at_start(env, durs, compute_green_wave_lags(cfg, scenario))
             elif controller == "max_pressure":
                 mp_ctrl = MaxPressureController(env, max_red_wait=int(cfg["baselines"]["max_pressure"]["max_red_wait"]))
+            elif controller == "actuated_dual_ring":
+                act_ctrl = ActuatedDualRingController(env, cfg)
 
             done = {"__all__": False}
             while not done["__all__"]:
@@ -291,6 +302,8 @@ def watch(
                     actions = {}
                 elif controller == "max_pressure" and mp_ctrl is not None:
                     actions = mp_ctrl.select_actions()
+                elif controller == "actuated_dual_ring" and act_ctrl is not None:
+                    actions = act_ctrl.select_actions()
                 else:
                     assert model is not None
                     obs_arr = np.stack([obs_dict[j] for j in j_ids], axis=0).astype(np.float32)

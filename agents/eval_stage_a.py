@@ -362,8 +362,9 @@ def plot_validation_curve(
 
 def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Path, title_label: str) -> None:
     """Plot per-junction P1-P4 pick share (%) and average green length (s)."""
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8))
-    phase_colors = {"P1": "#1f77b4", "P2": "#ff7f0e", "P3": "#2ca02c", "P4": "#d62728"}
+    fig, axes = plt.subplots(1, 2, figsize=(14.5, 4.8))
+    palette = ("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f")
+    phase_colors = {p: palette[i % len(palette)] for i, p in enumerate(PHASE_SHORT)}
     combos = [(sc, j_id) for sc in SCENARIOS for j_id in j_ids]
     labels = [f"{sc[:3].title()}-{j}" for sc, j in combos]
     x = list(range(len(combos)))
@@ -385,12 +386,12 @@ def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Pat
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(labels, rotation=30, ha="right", fontsize=8.5)
     axes[0].set_ylabel("Share of Phase Activations (%)")
-    axes[0].set_title("How Often Each Phase (P1-P4) Is Picked")
+    axes[0].set_title(f"How Often Each Phase ({PHASE_SHORT[0]}-{PHASE_SHORT[-1]}) Is Picked")
     axes[0].set_ylim(0, 105)
     axes[0].legend(ncol=4, fontsize=8.5)
     axes[0].grid(axis="y", linestyle="--", alpha=0.4)
 
-    bar_w = 0.2
+    bar_w = min(0.2, 0.8 / max(1, len(PHASE_SHORT)))
     for idx, phase in enumerate(PHASE_SHORT):
         vals = [
             float(
@@ -402,9 +403,9 @@ def plot_phase_usage(j_summary_df: pd.DataFrame, j_ids: list[str], out_path: Pat
             )
             for sc, j in combos
         ]
-        xs = [pos + (idx - 1.5) * bar_w for pos in x]
+        xs = [pos + (idx - (len(PHASE_SHORT) - 1) / 2.0) * bar_w for pos in x]
         axes[1].bar(xs, vals, bar_w, color=phase_colors[phase], label=phase, edgecolor="black", linewidth=0.3)
-    axes[1].axhline(15, color="gray", linestyle=":", linewidth=1.2, label="min_green (15s)")
+    axes[1].axhline(8, color="gray", linestyle=":", linewidth=1.2, label="min_green (8s)")
     axes[1].axhline(60, color="black", linestyle="--", linewidth=1.2, label="max_green (60s)")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(labels, rotation=30, ha="right", fontsize=8.5)
