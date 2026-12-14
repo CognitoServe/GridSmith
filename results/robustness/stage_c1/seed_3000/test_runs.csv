@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,yellow_time_total_s,all_red_time_total_s,lost_time_total_s,lost_time_per_junction_s,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,evening,42,169.56,54.18,188.0,41.17,0.03,2,0.53,2732.0,428,1712,856,2568,856.0,19.23,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,evening,101,164.42,51.61,195.0,39.07,0.03,3,0.53,2702.0,428,1716,857,2573,857.67,19.24,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,evening,202,165.57,51.75,189.0,39.49,0.03,2,0.53,2713.0,429,1716,858,2574,858.0,19.19,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,evening,303,168.1,53.28,224.0,41.19,0.03,2,0.53,2747.0,432,1724,863,2587,862.33,19.08,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,evening,404,162.44,48.26,164.0,36.66,0.03,2,0.54,2726.0,428,1708,855,2563,854.33,19.21,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,morning,42,161.6,48.35,239.0,37.07,0.03,3,0.53,2721.0,428,1712,856,2568,856.0,19.2,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,morning,101,162.81,50.27,193.0,37.97,0.03,4,0.54,2722.0,428,1712,856,2568,856.0,19.24,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,morning,202,163.57,50.59,203.0,38.33,0.03,3,0.53,2700.0,429,1720,859,2579,859.67,19.11,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,morning,303,169.58,53.94,213.0,41.56,0.03,2,0.53,2773.0,427,1712,855,2567,855.67,19.22,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,morning,404,158.65,46.25,201.0,35.38,0.02,2,0.53,2728.0,427,1708,854,2562,854.0,19.25,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,offpeak,42,138.86,34.47,168.0,10.54,0.0,1,0.51,1095.0,400,1600,800,2400,800.0,20.96,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,offpeak,101,137.62,35.21,138.0,11.32,0.0,1,0.49,1159.0,406,1628,813,2441,813.67,20.56,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,offpeak,202,138.73,35.96,163.0,11.9,0.0,1,0.51,1182.0,406,1628,813,2441,813.67,20.56,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,offpeak,303,140.79,34.88,160.0,10.97,0.0,1,0.51,1118.0,410,1636,819,2455,818.33,20.35,0,0,0
+test,best_stage_c1_ppo,300000,60,stage_c1_pressure,offpeak,404,140.59,37.28,170.0,11.55,0.0,1,0.52,1126.0,415,1648,827,2475,825.0,20.1,0,0,0

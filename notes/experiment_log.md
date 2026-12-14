@@ -364,3 +364,15 @@ All eligible controllers had `0` safety violations and `0` teleports; `Stage A P
   - **Evening:** `50.86 ± 1.53 s` (range `49.12–51.96 s`) | vs Max-Pressure (`53.82 s`): **`-2.96 ± 1.53 s`** (`3/3` runs beat MP; `13/15` seed pairs: `s1000:5/5, s2000:4/5, s3000:4/5`)
   - **Off-Peak:** `35.72 ± 0.65 s` (range `34.97–36.11 s`) | vs Max-Pressure (`34.55 s`): `+1.17 ± 0.65 s` (`0/3` runs beat MP; `3/15` seed pairs: `s1000:0/5, s2000:1/5, s3000:2/5`)
 - **Preliminary check (`Stage B` vs `Exp C` across `3` seeds):** Peak differences (`-0.30 s` morning, `+0.79 s` evening) sit well inside `~1.0–1.5 s` run-to-run noise; only Off-Peak (`35.72` vs `36.79 s`, non-overlapping `[34.97–36.11]` vs `[36.38–37.62]`) shows a consistent advantage beyond run-to-run spread.
+
+### Method 3: `Stage C1` (`queue-balance penalty`, `3` runs complete — `0` teleports, `0` violations, `0` guard overrides)
+
+- **Validation checkpoints (`0` val teleports rule):**
+  - `s1000` (`results/stage_c1_pressure`): `ckpt_350000` (`val_wait = 45.081 s`)
+  - `s2000` (`results/robustness/stage_c1/seed_2000`): `ckpt_300000` (`val_wait = 45.045 s`)
+  - `s3000` (`results/robustness/stage_c1/seed_3000`): `ckpt_300000` (`val_wait = 45.554 s`)
+- **Test performance across the `3` training runs (`mean ± std`, `5` test seeds each):**
+  - **Morning:** **`49.66 ± 0.39 s`** (range `49.21–49.88 s`) | vs Max-Pressure (`51.38 s`): **`-1.73 ± 0.39 s`** (`3/3` runs beat MP; `11/15` seed pairs: `s1000:3/5, s2000:4/5, s3000:4/5`)
+  - **Evening:** **`51.25 ± 0.53 s`** (range `50.76–51.82 s`) | vs Max-Pressure (`53.82 s`): **`-2.57 ± 0.53 s`** (`3/3` runs beat MP; `13/15` seed pairs: `s1000:5/5, s2000:4/5, s3000:4/5`)
+  - **Off-Peak:** **`35.64 ± 0.16 s`** (range `35.54–35.82 s`) | vs Max-Pressure (`34.55 s`): `+1.09 ± 0.16 s` (`0/3` runs beat MP; `1/15` seed pairs: `s1000:1/5, s2000:0/5, s3000:0/5`)
+- **Finding so far (`Stage C1` vs `Exp C` & `Stage B`):** Not only does `Stage C1`'s queue-balance penalty cut run-to-run std sharply (`0.16–0.53 s` vs `0.65–1.53 s`), its Morning (`[49.21–49.88 s]`) and Overall 3-scenario (`45.52 ± 0.21 s [45.39–45.75 s]`) gains exceed run-to-run spread cleanly against both `Exp C` (`46.66 s`, `2.81x` spread) and `Stage B` (`46.14 s`, `2.99x` spread), winning `3/3` runs on both! Evening stays within noise (`0.39–0.40 s`) across all three methods.
