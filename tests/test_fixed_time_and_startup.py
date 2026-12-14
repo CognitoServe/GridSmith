@@ -375,6 +375,35 @@ class FixedTimeAndStartupTests(unittest.TestCase):
         demand_h = count_demand_in_window(m501, 300, 3900)
         self.assertGreater(demand_h, 2500.0)
 
+    def test_official_max_pressure_min_green_from_config(self) -> None:
+        """Official Max-Pressure uses [baselines.max_pressure].min_green (12 s) while global safety min_green remains 8 s."""
+        self.assertEqual(int(self.cfg["signal_timings"]["min_green"]), 8)
+        mp_min_g = int(self.cfg["baselines"]["max_pressure"]["min_green"])
+        self.assertEqual(mp_min_g, 12)
+
+        val_route = str(ROOT / "demand" / "val" / "morning_seed501.rou.xml")
+        mp_timings = dict(self.cfg["signal_timings"])
+        mp_timings["min_green"] = mp_min_g
+        trace: dict[str, list[str]] = {j: [] for j in self.cfg["network"]["junction_ids"]}
+        recorded_min_g: list[int] = []
+
+        def _capture_min_green(env) -> None:
+            first_ts = next(iter(env.traffic_signals.values()))
+            recorded_min_g.append(int(first_ts.min_green))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            max_pressure.run_episode(
+                route_file=val_route,
+                seed=501,
+                total_seconds=220,
+                step_callback=lambda _t, states: [trace[j].append(s) for j, s in states.items()],
+                tripinfo_file=str(Path(tmpdir) / "mp_12s.xml"),
+                on_start=_capture_min_green,
+            )
+
+        self.assertEqual(recorded_min_g, [mp_min_g])
+        self.assertEqual(check_dual_ring_trace_safety(trace, self.foes, mp_timings, spec=self.spec), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -140,15 +140,19 @@ def run_episode(
         raise ValueError("Max-Pressure adjusts greens dynamically and cannot show a reliable countdown timer.")
     cfg = load_config(config_path)
     max_red_wait = int(cfg["baselines"]["max_pressure"]["max_red_wait"])
+    eff_min_green = (
+        int(min_green_override)
+        if min_green_override is not None
+        else int(cfg["baselines"]["max_pressure"].get("min_green", cfg["signal_timings"]["min_green"]))
+    )
     env_kwargs: dict = {
         "observation_class": NullObservationFunction,
         "reward_fn": lambda _ts: 0.0,
+        "min_green": eff_min_green,
         "track_spillback_exposure": bool(track_spillback_exposure),
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
-    if min_green_override is not None:
-        env_kwargs["min_green"] = int(min_green_override)
     if spillback_enabled_override is not None:
         env_kwargs["spillback_enabled"] = bool(spillback_enabled_override)
 

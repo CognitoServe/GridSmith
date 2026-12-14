@@ -236,6 +236,10 @@ def watch(
                 env_kwargs["skip_empty_movements"] = bool(
                     cfg["baselines"]["actuated_dual_ring"].get("skip_empty_movements", True)
                 )
+            elif controller == "max_pressure":
+                env_kwargs["min_green"] = int(
+                    cfg["baselines"]["max_pressure"].get("min_green", cfg["signal_timings"]["min_green"])
+                )
         else:
             env_kwargs["fixed_ts"] = False
             env_kwargs["reward_fn"] = str(exp_cfg["reward_fn"])

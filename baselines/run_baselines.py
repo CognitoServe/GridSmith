@@ -494,6 +494,8 @@ def evaluate_run(
     timings = dict(cfg["signal_timings"])
     if min_green_override is not None:
         timings["min_green"] = int(min_green_override)
+    elif controller_name == "max_pressure" and "min_green" in cfg.get("baselines", {}).get("max_pressure", {}):
+        timings["min_green"] = int(cfg["baselines"]["max_pressure"]["min_green"])
     min_green_s = int(timings["min_green"])
     warmup_s = int(demand_cfg["warmup_seconds"])
     measure_s = int(demand_cfg["measure_seconds"])
@@ -936,13 +938,22 @@ def make_comparison_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
     plt.close(fig)
 
 
+def _resolve_ctrl_min_green(summary_df: pd.DataFrame, ctrl: str, default: int = 8) -> int:
+    """Return min_green_s recorded for ctrl in summary_df if present."""
+    if "min_green_s" not in summary_df.columns:
+        return default
+    sub = summary_df[summary_df["controller"] == ctrl]
+    return int(sub["min_green_s"].iloc[0]) if not sub.empty else default
+
+
 def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame, out_path: Path) -> None:
     """Render 2x3 comparison chart across all evaluated controllers on validation seeds."""
+    mp_mg = _resolve_ctrl_min_green(summary_df, "max_pressure", default=8)
     all_series = [
         ("fixed_time", "Fixed-Time (8s/60s)", "#bababa"),
         ("coordinated_fixed_time", "Coordinated FT (8s/60s)", "#fdae61"),
-        ("max_pressure", "Max-Pressure Dual-Ring", "#1b7837"),
-        ("actuated_dual_ring", "Actuated Dual-Ring", "#2b83ba"),
+        ("max_pressure", f"Max-Pressure DR (minG={mp_mg}s)", "#1b7837"),
+        ("actuated_dual_ring", "Actuated Dual-Ring (8s/60s)", "#2b83ba"),
     ]
     present = set(summary_df["controller"].unique())
     series = [s for s in all_series if s[0] in present]
@@ -986,8 +997,9 @@ def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=n_s, fontsize=9.0)
+    mg_note = f"minG=8s (MP minG={mp_mg}s)" if mp_mg != 8 else "minG=8s"
     fig.suptitle(
-        "All Controllers with Hard 80% Spillback Gate (Val Seeds 501-905 | minG=8s, Y=4s, AR=2s, maxG=60s)",
+        f"All Controllers with Hard 80% Spillback Gate (Val Seeds 501-905 | {mg_note}, Y=4s, AR=2s, maxG=60s)",
         fontsize=12.5,
         y=0.985,
     )
@@ -1054,11 +1066,13 @@ def build_val_paired_comparison(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
     return pair_df, pd.DataFrame(sum_rows)
 
 
-def _run_task(
-    task: tuple[int, str, str, int, Optional[str], Optional[bool], bool, Optional[dict], Optional[float], bool],
-) -> tuple[dict, list[dict]]:
-    """Worker entrypoint for parallel baseline execution."""
-    max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en = task
+def _run_task(task: tuple) -> tuple[dict, list[dict]]:
+    """Worker entrypoint for parallel baseline execution (10-tuple or 11-tuple with min_green_override)."""
+    if len(task) == 10:
+        max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en = task
+        min_green_ov = None
+    else:
+        max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en, min_green_ov = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -1073,6 +1087,7 @@ def _run_task(
         foes,
         phase_map=phase_map,
         collect_junction_stats=(int(max_green_s) == 60),
+        min_green_override=min_green_ov,
         route_dir=r_dir,
         spillback_enabled_override=sb_override,
         track_spillback_exposure=track_exp,
@@ -1396,14 +1411,16 @@ def build_calibrated_paired_table(all_df: pd.DataFrame) -> pd.DataFrame:
 
 def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
     """Plot Avg Wait & Throughput % Demand across all 4 controllers (no countdown vs Bangkok countdown)."""
+    mp_mg = _resolve_ctrl_min_green(summary_df, "max_pressure", default=8)
     series = [
         ("fixed_time", False, "FT (No CD)", "#bdbdbd"),
         ("fixed_time", True, "FT (Countdown)", "#636363"),
         ("coordinated_fixed_time", False, "Coord FT (No CD)", "#fdae6b"),
         ("coordinated_fixed_time", True, "Coord FT (Countdown)", "#e6550d"),
-        ("actuated_dual_ring", False, "Actuated DR (Dynamic)", "#2b83ba"),
-        ("max_pressure", False, "Max-Pressure (Dynamic)", "#1b7837"),
+        ("actuated_dual_ring", False, "Actuated DR (Dynamic, minG=8s)", "#2b83ba"),
+        ("max_pressure", False, f"Max-Pressure (Dynamic, minG={mp_mg}s)", "#1b7837"),
     ]
+    xticks = ["FT", "FT\nCD", "CFT", "CFT\nCD", "Act\nDR", f"MP\n{mp_mg}s"]
     fig, axes = plt.subplots(2, 3, figsize=(15.8, 8.6), squeeze=False)
     for c_i, sc in enumerate(SCENARIOS):
         ax_w = axes[0, c_i]
@@ -1439,7 +1456,7 @@ def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) ->
             ax_w.text(xv, v + e + 0.02 * top_w, tag, ha="center", va="bottom", fontsize=7.3, fontweight="bold" if cf > 0 else "normal")
         ax_w.set_ylim(0, 1.24 * top_w)
         ax_w.set_xticks(xs)
-        ax_w.set_xticklabels(["FT", "FT\nCD", "CFT", "CFT\nCD", "Act\nDR", "MP\nDR"], fontsize=8)
+        ax_w.set_xticklabels(xticks, fontsize=8)
         ax_w.set_ylabel("Average Waiting Time (s)")
         ax_w.set_title(f"{sc.capitalize()} — Avg Wait (Hatched = Collapsed)")
         ax_w.grid(axis="y", linestyle="--", alpha=0.4)
@@ -1455,7 +1472,7 @@ def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) ->
             ax_t.text(xv, v + e + 1.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.3)
         ax_t.set_ylim(0, 114.0)
         ax_t.set_xticks(xs)
-        ax_t.set_xticklabels(["FT", "FT\nCD", "CFT", "CFT\nCD", "Act\nDR", "MP\nDR"], fontsize=8)
+        ax_t.set_xticklabels(xticks, fontsize=8)
         ax_t.set_ylabel("Throughput (% of Demand)")
         ax_t.set_title(f"{sc.capitalize()} — Throughput vs Demand")
         ax_t.grid(axis="y", linestyle="--", alpha=0.4)
@@ -1474,10 +1491,129 @@ def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) ->
     plt.close(fig)
 
 
+def select_best_mp_min_green(mp_df: pd.DataFrame, candidates: list[int]) -> pd.DataFrame:
+    """Rank Max-Pressure min_green settings on validation results (0 collapses, lowest avg wait)."""
+    rows: list[dict] = []
+    for mg_val in sorted({int(x) for x in mp_df["min_green_s"].unique()}):
+        sub = mp_df[mp_df["min_green_s"] == mg_val]
+        sc_waits = {
+            sc: round(float(sub[sub["scenario"] == sc]["avg_waiting_time_s"].mean()), 2)
+            for sc in SCENARIOS
+            if not sub[sub["scenario"] == sc].empty
+        }
+        cols = int(sub["collapsed"].sum())
+        tels = int(sub["teleports"].sum())
+        viols = int(sub["safety_violations"].sum())
+        is_candidate = mg_val in candidates
+        eligible = is_candidate and (cols == 0) and (tels == 0) and (viols == 0)
+        rows.append(
+            {
+                "min_green_s": mg_val,
+                "role": "candidate" if is_candidate else "reference",
+                "runs": len(sub),
+                "collapsed_runs": cols,
+                "teleports_total": tels,
+                "safety_violations_total": viols,
+                "eligible": eligible,
+                "overall_avg_wait_s": round(float(sub["avg_waiting_time_s"].mean()), 2),
+                "morning_avg_wait_s": sc_waits.get("morning", float("nan")),
+                "evening_avg_wait_s": sc_waits.get("evening", float("nan")),
+                "offpeak_avg_wait_s": sc_waits.get("offpeak", float("nan")),
+                "worst_max_wait_s": round(float(sub["max_waiting_time_s"].max()), 1),
+                "min_throughput_pct_demand": round(float(sub["throughput_pct_demand"].min()), 2),
+                "avg_green_length_s": round(float(sub["avg_green_length_s"].mean()), 2),
+                "cars_served_per_green": round(float(sub["cars_served_per_green"].mean()), 2),
+                "guard_overrides_mean": round(float(sub["guard_overrides"].mean()), 2),
+                "selected": False,
+            }
+        )
+    sel_df = pd.DataFrame(rows)
+    eligible_df = sel_df[sel_df["eligible"]]
+    if not eligible_df.empty:
+        best_idx = int(eligible_df["overall_avg_wait_s"].idxmin())
+        sel_df.loc[best_idx, "selected"] = True
+    return sel_df
+
+
+def make_mp_min_green_chart(summary_df: pd.DataFrame, selection_df: pd.DataFrame, out_path: Path) -> None:
+    """Plot Max-Pressure validation sweep across min_green = 8 (ref), 10, 12, 15 s."""
+    sel_map = {int(r["min_green_s"]): bool(r["selected"]) for _, r in selection_df.iterrows()}
+    mg_vals = sorted(int(v) for v in summary_df["min_green_s"].unique())
+    palette = {8: "#d73027", 10: "#1b7837", 12: "#2b83ba", 15: "#762a83"}
+
+    fig, axes = plt.subplots(2, 3, figsize=(15.0, 8.2), squeeze=False)
+    xs = list(range(len(mg_vals)))
+    tick_labels = [
+        f"{mg}s\n(BEST)" if sel_map.get(mg, False) else (f"{mg}s\n(Ref)" if mg == 8 else f"{mg}s")
+        for mg in mg_vals
+    ]
+
+    for c_i, sc in enumerate(SCENARIOS):
+        ax_w, ax_t = axes[0, c_i], axes[1, c_i]
+        w_m, w_s, t_m, t_s, cols, bar_colors = [], [], [], [], [], []
+        for mg in mg_vals:
+            row = summary_df[(summary_df["min_green_s"] == mg) & (summary_df["scenario"] == sc)]
+            w_m.append(float(row["avg_waiting_time_s_mean"].iloc[0]))
+            w_s.append(float(row["avg_waiting_time_s_std"].iloc[0]))
+            t_m.append(float(row["throughput_pct_demand_mean"].iloc[0]))
+            t_s.append(float(row["throughput_pct_demand_std"].iloc[0]))
+            cols.append(int(row["collapsed_runs"].iloc[0]))
+            bar_colors.append(palette.get(mg, "#636363"))
+
+        bars_w = ax_w.bar(xs, w_m, 0.58, yerr=w_s, capsize=3, color=bar_colors, edgecolor="black", linewidth=0.6)
+        top_w = max(m + s for m, s in zip(w_m, w_s))
+        for idx, (bar, cf, mg) in enumerate(zip(bars_w, cols, mg_vals)):
+            if cf > 0:
+                bar.set_hatch("//")
+                bar.set_edgecolor("#b2182b")
+                bar.set_linewidth(1.5)
+            elif sel_map.get(mg, False):
+                bar.set_linewidth(1.8)
+            tag = f"{w_m[idx]:.1f}\n(COL {cf}/5)" if cf > 0 else f"{w_m[idx]:.1f}"
+            ax_w.text(xs[idx], w_m[idx] + w_s[idx] + 0.02 * top_w, tag, ha="center", va="bottom", fontsize=8.0, fontweight="bold" if (cf > 0 or sel_map.get(mg, False)) else "normal")
+        ax_w.set_ylim(0, 1.24 * top_w)
+        ax_w.set_xticks(xs)
+        ax_w.set_xticklabels(tick_labels, fontsize=8.5)
+        ax_w.set_ylabel("Average Waiting Time (s)")
+        ax_w.set_title(f"{sc.capitalize()} — Avg Wait (Hatched = Collapsed)")
+        ax_w.grid(axis="y", linestyle="--", alpha=0.4)
+
+        bars_t = ax_t.bar(xs, t_m, 0.58, yerr=t_s, capsize=3, color=bar_colors, edgecolor="black", linewidth=0.6)
+        for bar, cf in zip(bars_t, cols):
+            if cf > 0:
+                bar.set_hatch("//")
+                bar.set_edgecolor("#b2182b")
+                bar.set_linewidth(1.5)
+        ax_t.axhline(95.0, color="#b2182b", linestyle="--", linewidth=1.2)
+        for idx in range(len(mg_vals)):
+            ax_t.text(xs[idx], t_m[idx] + t_s[idx] + 1.0, f"{t_m[idx]:.1f}%", ha="center", va="bottom", fontsize=8.0)
+        ax_t.set_ylim(85.0, 108.0)
+        ax_t.set_xticks(xs)
+        ax_t.set_xticklabels(tick_labels, fontsize=8.5)
+        ax_t.set_ylabel("Throughput (% of Demand)")
+        ax_t.set_title(f"{sc.capitalize()} — Throughput vs Demand")
+        ax_t.grid(axis="y", linestyle="--", alpha=0.4)
+
+    fig.suptitle(
+        "Max-Pressure Min-Green Calibration on Calibrated Drivers (Val Seeds 501-905 | maxG=60s, Y=4s, AR=2s)",
+        fontsize=12.5,
+        y=0.98,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
-    """Run baseline evaluations (--dual-ring-val, --spillback-stress, or --startup-delay-study/--calibrated-countdown)."""
+    """Run baseline evaluations (--dual-ring-val, --mp-min-green-sweep, --spillback-stress, or --calibrated-countdown)."""
     parser = argparse.ArgumentParser(description="Run baseline traffic signal evaluations.")
     parser.add_argument("--dual-ring-val", action="store_true", help="Run baselines on calibrated validation seeds only.")
+    parser.add_argument(
+        "--mp-min-green-sweep",
+        action="store_true",
+        help="Re-run Max-Pressure with min_green in config candidates (10, 12, 15 s) vs 8 s reference on val seeds.",
+    )
     parser.add_argument("--spillback-stress", action="store_true", help="Run bottleneck OFF vs ON stress test on val seeds.")
     parser.add_argument(
         "--startup-delay-study",
@@ -1552,6 +1688,38 @@ def main() -> None:
             for seed in seeds
             for ctrl in controllers
         ]
+    elif args.mp_min_green_sweep:
+        mp_cfg = cfg["baselines"]["max_pressure"]
+        candidates = [int(m) for m in mp_cfg["min_greens_to_test"]]
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_green_s = int(cfg["signal_timings"]["max_green"])
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / mp_cfg["mp_min_green_results_dir"]
+        default_sd = float(cfg["demand"]["vehicle_type"]["startup_delay"])
+
+        val_runs_path = ROOT / cfg["baselines"]["dual_ring_val_results_dir"] / "val_runs.csv"
+        if val_runs_path.exists():
+            vdf = pd.read_csv(val_runs_path)
+            sub8 = vdf[
+                (vdf["controller"] == "max_pressure")
+                & (vdf["min_green_s"] == 8)
+                & (vdf["scenario"].isin(scenarios))
+                & (vdf["seed"].isin(seeds))
+                & (vdf["max_green_s"] == max_green_s)
+                & (~vdf["countdown_active"])
+                & ((vdf["startup_delay_s"] - default_sd).abs() < 1e-6)
+            ]
+            if len(sub8) == len(scenarios) * len(seeds):
+                cached_base_df = sub8.copy()
+
+        run_min_greens = list(candidates) if not cached_base_df.empty else [8] + list(candidates)
+        tasks = [
+            (max_green_s, "max_pressure", sc, seed, str(route_dir), True, True, None, None, False, mg_min)
+            for mg_min in run_min_greens
+            for sc in scenarios
+            for seed in seeds
+        ]
     elif args.dual_ring_val:
         controllers = args.controllers or CONTROLLERS
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
@@ -1606,16 +1774,28 @@ def main() -> None:
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
     ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
     new_df = pd.DataFrame(rows)
-    if args.calibrated_countdown and not cached_base_df.empty:
+    if (args.calibrated_countdown or args.mp_min_green_sweep) and not cached_base_df.empty:
         new_df = pd.concat([cached_base_df, new_df], ignore_index=True)
     new_df = new_df.sort_values(
-        by=["countdown_active", "startup_delay_s", "spillback_enabled", "max_green_s", "scenario", "seed", "controller"],
+        by=["countdown_active", "startup_delay_s", "spillback_enabled", "min_green_s", "max_green_s", "scenario", "seed", "controller"],
         key=lambda col: (
             col.map(sc_order) if col.name == "scenario"
             else col.map(ctrl_order) if col.name == "controller"
             else col
         ),
     ).reset_index(drop=True)
+
+    if args.mp_min_green_sweep:
+        new_df.to_csv(out_dir / "mp_min_green_runs.csv", index=False)
+        mp_sum = build_summary(new_df)
+        mp_sum.to_csv(out_dir / "mp_min_green_summary.csv", index=False)
+        sel_df = select_best_mp_min_green(new_df, [int(m) for m in cfg["baselines"]["max_pressure"]["min_greens_to_test"]])
+        sel_df.to_csv(out_dir / "mp_min_green_selection.csv", index=False)
+        make_mp_min_green_chart(mp_sum, sel_df, out_dir / "mp_min_green_comparison.png")
+        chosen = sel_df[sel_df["selected"]]
+        best_msg = f"selected min_green={int(chosen['min_green_s'].iloc[0])}s (avg_wait={float(chosen['overall_avg_wait_s'].iloc[0]):.2f}s)" if not chosen.empty else "NO eligible min_green with 0 collapses"
+        print(f"Saved Max-Pressure min_green sweep ({len(new_df)} total rows) -> {best_msg} to {out_dir}")
+        return
 
     if args.calibrated_countdown:
         new_df.to_csv(out_dir / "countdown_runs.csv", index=False)
@@ -1640,7 +1820,18 @@ def main() -> None:
     summary = build_summary(new_df)
 
     if args.dual_ring_val:
-        new_df.to_csv(out_dir / "val_runs.csv", index=False)
+        val_runs_path = out_dir / "val_runs.csv"
+        is_subset = bool(args.controllers or args.scenarios or args.seeds or args.max_greens)
+        if is_subset and val_runs_path.exists():
+            old_vdf = pd.read_csv(val_runs_path)
+            r_keys = set(zip(new_df["max_green_s"], new_df["controller"], new_df["scenario"], new_df["seed"]))
+            keep_v = [(r.max_green_s, r.controller, r.scenario, r.seed) not in r_keys for r in old_vdf.itertuples(index=False)]
+            new_df = pd.concat([old_vdf[keep_v], new_df], ignore_index=True).sort_values(
+                by=["countdown_active", "startup_delay_s", "spillback_enabled", "max_green_s", "scenario", "seed", "controller"],
+                key=lambda col: col.map(sc_order) if col.name == "scenario" else (col.map(ctrl_order) if col.name == "controller" else col),
+            ).reset_index(drop=True)
+        summary = build_summary(new_df)
+        new_df.to_csv(val_runs_path, index=False)
         summary.to_csv(out_dir / "val_summary.csv", index=False)
         pair_runs, pair_sum = build_val_paired_comparison(new_df)
         pair_runs.to_csv(out_dir / "val_paired_runs.csv", index=False)
@@ -1648,14 +1839,28 @@ def main() -> None:
 
         if j_rows_60s:
             j_df = pd.DataFrame(j_rows_60s)
-            j_df.to_csv(out_dir / "val_junction_phases.csv", index=False)
+            j_path = out_dir / "val_junction_phases.csv"
+            if is_subset and j_path.exists():
+                old_j = pd.read_csv(j_path)
+                j_keys = set(zip(j_df["controller"], j_df["scenario"], j_df["seed"]))
+                keep_j = [(r.controller, r.scenario, r.seed) not in j_keys for r in old_j.itertuples(index=False)]
+                j_df = pd.concat([old_j[keep_j], j_df], ignore_index=True)
+            j_df.to_csv(j_path, index=False)
             aggregate_junction_summary(j_df).to_csv(out_dir / "val_junction_summary.csv", index=False)
         m_sum = pd.DataFrame()
+        m_path = out_dir / "val_movements.csv"
         if m_rows_60s:
             m_df = pd.DataFrame(m_rows_60s)
-            m_df.to_csv(out_dir / "val_movements.csv", index=False)
+            if is_subset and m_path.exists():
+                old_m = pd.read_csv(m_path)
+                m_keys = set(zip(m_df["controller"], m_df["scenario"], m_df["seed"]))
+                keep_m = [(r.controller, r.scenario, r.seed) not in m_keys for r in old_m.itertuples(index=False)]
+                m_df = pd.concat([old_m[keep_m], m_df], ignore_index=True)
+            m_df.to_csv(m_path, index=False)
             m_sum = aggregate_movement_summary(m_df)
             m_sum.to_csv(out_dir / "val_movement_summary.csv", index=False)
+        elif m_path.exists():
+            m_sum = aggregate_movement_summary(pd.read_csv(m_path))
 
         chart_path = out_dir / "dual_ring_baselines_val.png"
         make_dual_ring_val_chart(summary, m_sum, chart_path)

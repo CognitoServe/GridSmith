@@ -136,6 +136,9 @@ demo_green_durations = [25, 10, 15, 15, 15, 8, 10, 10]
 offset_mode = "peak_direction"  # Eastbound (0,36,72) in morning/offpeak, Westbound (72,36,0) in evening
 
 [baselines.max_pressure]
+min_green = 12                # Official Max-Pressure min green (best 0-collapse wait over 10/12/15 s sweep; 8 s kept as ref)
+min_greens_to_test = [10, 12, 15]  # Fair Max-Pressure validation sweep values
+mp_min_green_results_dir = "results/max_pressure_min_green_val"
 max_red_wait = 90             # Anti-starvation cap in seconds when a movement has waiting cars
 
 [baselines.actuated_dual_ring]

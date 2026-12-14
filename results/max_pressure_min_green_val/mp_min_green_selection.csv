@@ -1,0 +1,5 @@
+min_green_s,role,runs,collapsed_runs,teleports_total,safety_violations_total,eligible,overall_avg_wait_s,morning_avg_wait_s,evening_avg_wait_s,offpeak_avg_wait_s,worst_max_wait_s,min_throughput_pct_demand,avg_green_length_s,cars_served_per_green,guard_overrides_mean,selected
+8,reference,15,3,0,0,False,94.26,132.12,134.24,16.42,632.0,94.34,8.49,2.91,22.33,False
+10,candidate,15,0,0,0,True,55.13,73.01,74.43,17.95,349.0,97.57,10.33,3.36,7.67,False
+12,candidate,15,0,0,0,True,47.41,58.25,62.97,21.02,252.0,97.5,12.23,3.77,4.47,True
+15,candidate,15,0,0,0,True,51.33,62.71,65.54,25.74,282.0,97.65,15.2,4.36,3.07,False

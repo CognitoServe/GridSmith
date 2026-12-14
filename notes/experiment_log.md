@@ -541,3 +541,53 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   3. **Bangkok Countdown turns `Coordinated FT` into a co-leader in peaks and rescues Off-Peak `8 s` greens:** Reducing `L1` from `4.21 s -> 2.91 s` cuts `Coordinated FT` peak wait to `42.23 / 41.72 s` (`3/5` Morning and `2/5` Evening wins vs `Actuated`, virtually tied with `41.98 / 40.70 s` and `-66–111 s` lower `maxWait` than without countdown), and slashes Off-Peak `8 s`-green wait by **55% / 49%** (`72.4 -> 32.3 s` FT, `84.9 -> 43.5 s` CFT) by clearing those `8 s` minimum greens reliably (`residual max 11.2 -> 1.0`).
 * **Artifacts:** `results/calibration/` (`calibration_summary.csv`, `calibration_per_car.csv`, `calibration_chart.png`), `results/dual_ring_baselines_val/` (`val_runs.csv`, `val_summary.csv`, `dual_ring_baselines_val.png`), `results/startup_delay_val/` (`countdown_runs.csv`, `countdown_summary.csv`, `countdown_paired_vs_actuated.csv`, `countdown_comparison.png`).
 * **Next (stopped for owner review):** Decide whether to address `Max-Pressure` peak collapse (e.g., short-green start-up penalty / switching hysteresis) or `Off-Peak` `8 s` fixed-time splits before proceeding to Step 4 (`Stage C1` retrain).
+
+---
+
+## 2026-12-14 — Git Tag `v2-calibrated` & Step 1: Fair Max-Pressure (`min_green` Calibration Sweep)
+
+* **Tag & History Record:** Tagged commit `42b9bcd` as `v2-calibrated` (pushed to `origin`) and recorded in `AGENTS.md` Section 13 that all earlier RL runs (`C1`, `Exp C`, `Stage B`, `C2`, and `v1` baselines) used unrealistic `L1 ≈ 0.66 s` (`accel = 2.6`, `startupDelay = 0.0`) drivers and are kept strictly as `v1` history. Calibrated drivers (`accel = 1.08`, `startupDelay = 0.50`, `L1 ≈ 4.21 s`, `h ≈ 1.99 s`) are now the permanent default.
+* **What changed (`baselines/max_pressure.py`, `baselines/run_baselines.py`, `config/settings.toml`):**
+  * Added `[baselines.max_pressure].min_green` (and `[10, 12, 15]` sweep candidates via `--mp-min-green-sweep`) while keeping `signal_timings.min_green = 8 s` untouched for `actuated_dual_ring`, fixed-time plans, and upcoming Step 2 `C1`.
+  * Ran `max_pressure` on calibrated validation demand (`demand/val/`, seeds `[501, 602, 703, 804, 905]`) with `min_green = 10, 12, 15 s` (`45` runs), keeping `8 s` (`15` runs) as reference.
+  * Updated official validation tables/charts (`results/dual_ring_baselines_val/` and `results/startup_delay_val/`).
+
+### Max-Pressure `min_green` Sweep (Validation Seeds `501–905`)
+
+| `min_green` | Role | Morning Wait (`s`) | Evening Wait (`s`) | Off-Peak Wait (`s`) | Overall Mean (`s`) | Worst Max Wait (`s`) | Avg Green (`s`) | Cars / Green | Guard Overrides | Min Tput (% Dem) | Tel | Collapsed Runs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `8 s` | Reference (dropped) | `132.12 ± 10.96` | `134.24 ± 15.56` | **`16.42 ± 0.79`** | `94.26` | `632.0` | `8.49` | `2.91` | `22.33` | `94.34%` | `0` | **`3/15`** (`1/5` M, `2/5` E) |
+| `10 s` | Candidate | `73.01 ± 2.86` | `74.43 ± 6.42` | `17.95 ± 0.76` | `55.13` | `349.0` | `10.33` | `3.36` | `7.67` | `97.57%` | `0` | `0/15` |
+| **`12 s`** | **SELECTED (Best)** | **`58.25 ± 2.20`** | **`62.97 ± 3.00`** | `21.02 ± 1.09` | **`47.41`** | **`252.0`** | `12.23` | `3.77` | `4.47` | `97.50%` | `0` | **`0/15`** |
+| `15 s` | Candidate | `62.71 ± 2.68` | `65.54 ± 6.39` | `25.74 ± 1.14` | `51.33` | `282.0` | `15.20` | `4.36` | `3.07` | **`97.65%`** | `0` | `0/15` |
+
+* **Why `12 s` wins:** Raising `min_green` from `8 s -> 10 s` immediately eliminates all `3` peak collapses because each discharge actually clears the `~4.21 s` start-up hesitation before switching. **`12 s`** hits the clean U-curve optimum (`47.41 s` overall, `-14.8 s` below `10 s` in Morning and `-11.5 s` in Evening), whereas `15 s` begins over-holding sparse movements (`+4.7 s` in Off-Peak and `+4.5 / +2.6 s` in peaks). Stored `min_green = 12` under `[baselines.max_pressure]` in `config/settings.toml`.
+
+### Official Calibrated Validation Comparison (`max_pressure minG=12 s` vs All Controllers, Seeds `501–905`)
+
+| Scenario | Controller (`Countdown`) | Avg Wait (`s`) | Max Wait (`s`) | Dem / Tput (`veh/h`) | Tput % Dem | Wait-Enter (`Start->End`) | ResQ Mean (`Max`) | Tel | Collapsed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Morning | `actuated_dual_ring` (`No`, `8 s`) | **`41.98 ± 1.65`** | **`199.2 ± 30.2`** | `2733.0 / 2722.8` | `99.63%` | `0 -> 0` | `0.00` (`0.0`) | `0` | `0/5` |
+| Morning | `coordinated_fixed_time` (`CD`, `8 s`) | `42.23 ± 2.11` | `239.0 ± 34.5` | `2733.0 / 2724.6` | **`99.69%`** | `0 -> 0` | `0.02` (`3.2`) | `0` | `0/5` |
+| Morning | `coordinated_fixed_time` (`No`, `8 s`) | `47.44 ± 3.27` | `350.4 ± 102.8` | `2733.0 / 2721.2` | `99.57%` | `0 -> 0` | `0.04` (`5.0`) | `0` | `0/5` |
+| Morning | `max_pressure` (`No`, **`12 s`**) | **`58.25 ± 2.20`** | `209.2 ± 10.5` | `2733.0 / 2691.6` | `98.48%` | `0 -> 0` | `0.38` (`23.0`) | `0` | **`0/5`** |
+| Morning | `fixed_time` (`CD`, `8 s`) | `66.32 ± 2.03` | `217.2 ± 20.7` | `2733.0 / 2718.4` | `99.47%` | `0 -> 0` | `0.01` (`2.2`) | `0` | `0/5` |
+| Morning | `fixed_time` (`No`, `8 s`) | `71.92 ± 3.11` | `334.6 ± 90.6` | `2733.0 / 2714.4` | `99.32%` | `0 -> 0` | `0.04` (`3.6`) | `0` | `0/5` |
+| Evening | `actuated_dual_ring` (`No`, `8 s`) | **`40.70 ± 1.35`** | **`206.4 ± 19.3`** | `2726.0 / 2734.0` | **`100.29%`** | `0 -> 0` | `0.00` (`0.0`) | `0` | `0/5` |
+| Evening | `coordinated_fixed_time` (`CD`, `8 s`) | `41.72 ± 1.79` | `244.6 ± 37.9` | `2726.0 / 2728.2` | `100.08%` | `0 -> 0` | `0.01` (`2.8`) | `0` | `0/5` |
+| Evening | `coordinated_fixed_time` (`No`, `8 s`) | `45.55 ± 2.07` | `309.6 ± 69.2` | `2726.0 / 2725.8` | `99.99%` | `0 -> 0` | `0.02` (`4.0`) | `0` | `0/5` |
+| Evening | `max_pressure` (`No`, **`12 s`**) | **`62.97 ± 3.00`** | `225.4 ± 24.3` | `2726.0 / 2699.8` | `99.04%` | `0 -> 0` | `0.59` (`34.2`) | `0` | **`0/5`** |
+| Evening | `fixed_time` (`CD`, `8 s`) | `65.69 ± 1.09` | `216.0 ± 21.9` | `2726.0 / 2728.4` | `100.09%` | `0 -> 0` | `0.01` (`2.2`) | `0` | `0/5` |
+| Evening | `fixed_time` (`No`, `8 s`) | `69.83 ± 1.26` | `282.2 ± 43.9` | `2726.0 / 2724.2` | `99.93%` | `0 -> 0` | `0.03` (`3.6`) | `0` | `0/5` |
+| Off-Peak | `actuated_dual_ring` (`No`, `8 s`) | **`17.39 ± 1.72`** | **`106.2 ± 17.1`** | `1152.4 / 1153.2` | `100.06%` | `0 -> 0` | `0.00` (`0.0`) | `0` | `0/5` |
+| Off-Peak | `max_pressure` (`No`, **`12 s`**) | `21.02 ± 1.09` | `120.4 ± 8.0` | `1152.4 / 1150.2` | `99.80%` | `0 -> 0` | `0.00` (`0.0`) | `0` | `0/5` |
+| Off-Peak | `fixed_time` (`CD`, `8 s`) | `32.25 ± 1.82` | `122.2 ± 22.9` | `1152.4 / 1151.4` | `99.90%` | `0 -> 0` | `0.00` (`1.0`) | `0` | `0/5` |
+| Off-Peak | `coordinated_fixed_time` (`CD`, `8 s`) | `43.50 ± 1.18` | `156.8 ± 10.2` | `1152.4 / 1155.6` | **`100.27%`** | `0 -> 0` | `0.00` (`1.0`) | `0` | `0/5` |
+| Off-Peak | `fixed_time` (`No`, `8 s`) | `72.42 ± 11.48` | `307.0 ± 80.1` | `1152.4 / 1130.4` | `98.10%` | `0 -> 0` | `0.14` (`10.8`) | `0` | `0/5` |
+| Off-Peak | `coordinated_fixed_time` (`No`, `8 s`) | `84.90 ± 10.48` | `334.4 ± 76.6` | `1152.4 / 1131.8` | `98.22%` | `0 -> 0` | `0.13` (`11.2`) | `0` | `0/5` |
+
+* **Key conclusions:**
+  1. `0/90` collapsed runs and `0` teleports/violations across every baseline controller on calibrated drivers (`L1 ~ 4.2 s`).
+  2. Official `max_pressure (12 s)` beats uncoordinated `fixed_time` in every scenario (`-13.7 s` morning, `-6.9 s` evening, `-51.4 s` off-peak), and trails `actuated_dual_ring` by `16.26 s` (`0/5`), `22.27 s` (`0/5`), and `3.63 s` (`0/5`) because `actuated_dual_ring` extends heavy peak waves to `~14.9 s` (`0.00` residual queue) while dropping off-peak greens back to `~9.1 s` via 1s gap-out.
+* **Artifacts:** `results/max_pressure_min_green_val/` (`mp_min_green_runs.csv`, `mp_min_green_summary.csv`, `mp_min_green_selection.csv`, `mp_min_green_comparison.png`), updated `results/dual_ring_baselines_val/` & `results/startup_delay_val/`.
+* **Stopped for owner review:** Ready for Step 2 (`Stage C1` retrain on realistic calibrated dual-ring) once approved.

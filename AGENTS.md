@@ -172,6 +172,7 @@ project-root/
 * Junctions: placeholder names J1, J2, J3, on a synthetic 3-junction straight road first, real Chandigarh map later
 * Timings: yellow 4s, all-red 2s, safety min green 8s, max green 60s, skip empty movements (all set in config)
 * Stage A algorithm: PPO
+* **Calibrated Driver Default (`v2-calibrated` onward):** Realistic vehicle dynamics (`accel = 1.08 m/s^2`, `startupDelay = 0.50 s`, `tau = 1.0 s`, `sigma = 0.45`, `minGap = 2.5 m`) calibrated to single-lane `L1 ≈ 4.21 s` start-up lost time and `h ≈ 1.99 s` saturation headway (`~1809 veh/h/lane`) are now the default for everything. **All earlier C1 (and prior Exp C / Stage B / C2 / v1 baseline) results used unrealistic instant-start drivers (`L1 ≈ 0.66 s`, `accel = 2.6`, `startupDelay = 0.0`) and are kept strictly as `v1` history.**
 * **Phase design change (Dual-Ring Control replacing 4 fixed phases):**
   * **Old setup (dropped):** Fixed 4 symmetrical phases (`P1..P4`) forced opposing directions (`EB` + `WB`, or `NB` + `SB`) to start and end together and held minimum greens at `15 s` (19 s in 5 s RL steps). In directional peaks (`1250 vs 400 veh/h`) and sparse cross/right turns, opposing empty sides wasted green while busy directions waited.
   * **New design:** Dual-ring left-hand control over the `8` approved pairs (4 main + 4 cross) where Ring 1 and Ring 2 sides can end independently (e.g., `WB` gaps out while `EB` keeps green and `EB` right joins), empty movements with `0` waiting cars are skipped, safety `min_green = 8 s`, `yellow = 4 s`, `all_red = 2 s`, `max_green = 60 s`.

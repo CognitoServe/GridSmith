@@ -114,6 +114,9 @@ python baselines/calibrate_startup.py
 $env:LIBSUMO_AS_TRACI = "1"
 python baselines/run_baselines.py --dual-ring-val --workers 8
 
+# Fair Max-Pressure min_green calibration sweep (10, 12, 15 s vs 8 s reference on val seeds)
+python baselines/run_baselines.py --mp-min-green-sweep --workers 8
+
 # Downstream bottleneck OFF vs ON stress test (J3_to_E throttled to 0.45 m/s in config)
 python baselines/run_baselines.py --spillback-stress --workers 8
 
@@ -124,7 +127,7 @@ python baselines/run_baselines.py --calibrated-countdown --workers 8
 python baselines/run_baselines.py
 ```
 
-Writes single-lane calibration results to `results/calibration/`, calibrated non-countdown validation results to `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), spillback OFF-vs-ON impact results to `results/spillback_validation/`, calibrated with-vs-without countdown comparisons to `results/startup_delay_val/` (`countdown_summary.csv`, `countdown_comparison.png`), or legacy `results/baselines/`. Use `$env:LIBSUMO_AS_TRACI = "1"` only for headless batch runs (leave unset when launching `sumo-gui`).
+Writes single-lane calibration results to `results/calibration/`, calibrated non-countdown validation results to `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), Max-Pressure min-green selection to `results/max_pressure_min_green_val/`, spillback OFF-vs-ON impact results to `results/spillback_validation/`, calibrated with-vs-without countdown comparisons to `results/startup_delay_val/` (`countdown_summary.csv`, `countdown_comparison.png`), or legacy `results/baselines/`. Use `$env:LIBSUMO_AS_TRACI = "1"` only for headless batch runs (leave unset when launching `sumo-gui`).
 
 ## Multi-Seed RL Training, Evaluation & Robustness Check
 
@@ -185,11 +188,12 @@ python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 4
 - `baselines/actuated_dual_ring.py` — Actuated Dual-Ring baseline (`+2.5 s` arrival extension, gap-out, skip empty, spillback-aware)
 - `baselines/fixed_time.py` — Scenario-specific Webster dual-ring Fixed-Time baseline enforcing hard safety and `80%` spillback
 - `baselines/coordinated_fixed_time.py` — Scenario-specific Coordinated Fixed-Time green-wave baseline (`36 s` lag, reversible for evening) with hard safety and spillback
-- `baselines/max_pressure.py` — Dual-Ring Max-Pressure baseline (per-movement pressure, empty skipping, spillback-aware `90 s` guard)
+- `baselines/max_pressure.py` — Dual-Ring Max-Pressure baseline (per-movement pressure, `12 s` calibrated min green, empty skipping, spillback-aware `90 s` guard)
 - `baselines/calibrate_startup.py` — single-lane 22-car queue calibration benchmark for start-up lost time and saturation headway
-- `baselines/run_baselines.py` — runs calibrated validation baselines, bottleneck spillback tests, Bangkok countdown comparisons, and collapse diagnostics
+- `baselines/run_baselines.py` — runs calibrated validation baselines, Max-Pressure `min_green` sweep, bottleneck spillback tests, Bangkok countdown comparisons, and collapse diagnostics
 - `results/calibration/` — single-lane start-up & saturation calibration CSVs and chart
 - `results/dual_ring_baselines_val/` — dual-ring validation CSVs, movement breakdowns, collapse flags, and 4-controller chart
+- `results/max_pressure_min_green_val/` — Max-Pressure `8 / 10 / 12 / 15 s` validation sweep CSVs, selection table, and chart
 - `results/spillback_validation/` — downstream bottleneck spillback OFF vs ON CSVs and comparison chart
 - `results/startup_delay_val/` — calibrated no-countdown vs Bangkok countdown comparison CSVs (`countdown_summary.csv`) and chart
 - `notes/experiment_log.md` — experiment notes, calibration findings, collapse checks, and tuning log
