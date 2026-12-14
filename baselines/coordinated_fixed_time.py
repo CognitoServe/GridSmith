@@ -53,4 +53,5 @@ def run_episode(
         lags=lags,
         spillback_enabled_override=spillback_enabled_override,
         track_spillback_exposure=track_spillback_exposure,
+        scenario=scenario or "morning",
     )

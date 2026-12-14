@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 
 from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.coordinated_fixed_time import compute_green_wave_lags
-from baselines.fixed_time import StaticScheduleController, resolve_fixed_green_durations
+from baselines.fixed_time import StaticScheduleController, resolve_scenario_plan
 from baselines.max_pressure import MaxPressureController
 from demand.generate_demand import generate_scenario_file
 from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config
@@ -290,13 +290,14 @@ def watch(
             static_ctrl: Optional[StaticScheduleController] = None
             mp_ctrl: Optional[MaxPressureController] = None
             act_ctrl: Optional[ActuatedDualRingController] = None
-            if controller == "fixed_time":
-                static_ctrl = StaticScheduleController(env, resolve_fixed_green_durations(cfg, max_green_override))
-            elif controller == "coordinated_fixed_time":
+            if controller in ("fixed_time", "coordinated_fixed_time"):
+                plan = resolve_scenario_plan(cfg, scenario=scenario, max_green_override=max_green_override)
+                lags = compute_green_wave_lags(cfg, scenario) if controller == "coordinated_fixed_time" else None
                 static_ctrl = StaticScheduleController(
                     env,
-                    resolve_fixed_green_durations(cfg, max_green_override),
-                    lags=compute_green_wave_lags(cfg, scenario),
+                    green_durations=plan.get("green_durations"),
+                    movement_greens=plan.get("movement_greens"),
+                    lags=lags,
                 )
             elif controller == "max_pressure":
                 mp_ctrl = MaxPressureController(env, max_red_wait=int(cfg["baselines"]["max_pressure"]["max_red_wait"]))

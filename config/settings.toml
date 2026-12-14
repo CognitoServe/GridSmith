@@ -111,8 +111,14 @@ results_dir = "results/baselines"
 dual_ring_val_results_dir = "results/dual_ring_baselines_val"
 
 [baselines.fixed_time]
-# Historical 4-phase durations kept for reference; dual-ring demo durations cover all 8 pairs
-green_durations = [60, 15, 15, 15]
+mode = "webster_dual_ring"
+sat_flow_straight_2l = 3400.0   # Measured 2-lane EW SL saturation flow (veh/h/green)
+sat_flow_single_1l = 1650.0     # Measured 1-lane right/cross saturation flow (veh/h/green)
+webster_startup_lost_s = 2.0    # Startup loss margin per phase (s) in Webster solver
+target_max_vc = 0.78            # Target <=78% v/c at 0s startup (keeps <=90% even at 3s delay)
+min_cycle_s = 56                # Minimum dual-ring fixed cycle length (s)
+max_cycle_s = 140               # Maximum dual-ring fixed cycle length (s)
+green_durations = [60, 15, 15, 15]  # Legacy fallback if explicit 4-phase list override is passed
 demo_green_durations = [25, 10, 15, 15, 15, 8, 10, 10]
 
 [baselines.coordinated_fixed_time]
@@ -137,6 +143,13 @@ bottleneck_edge = "J3_to_E"
 bottleneck_speed_mps = 0.45   # Severe work-zone/incident exit bottleneck (~1.6 km/h) so all controllers hit >80% spillback
 bottleneck_start_s = 300      # Apply downstream bottleneck at start of measured hour (after 300s warmup)
 bottleneck_end_s = 2400       # Clear incident after 35 minutes so remaining 25 min measures recovery/jams/teleports
+
+[startup_delay_study]
+results_dir = "results/startup_delay_val"
+default_startup_delay_s = 0.0   # SUMO default <vType> startupDelay (with --startup-wait-threshold = 2s)
+delays_s = [0.0, 1.0, 2.0, 3.0]
+countdown_reduction_frac = 0.25 # Bangkok studies: 25% lower startup delay on timing-predictable approaches
+countdown_base_delays_s = [2.0, 3.0]
 
 [training.stage_a]
 algorithm = "PPO"

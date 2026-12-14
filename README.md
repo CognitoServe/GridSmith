@@ -114,11 +114,14 @@ python baselines/run_baselines.py --dual-ring-val --workers 8
 # Downstream bottleneck OFF vs ON stress test (J3_to_E throttled to 0.45 m/s in config)
 python baselines/run_baselines.py --spillback-stress --workers 8
 
+# Start-up delay (0, 1, 2, 3 s) sensitivity + -25% countdown timer comparison (validation seeds)
+python baselines/run_baselines.py --startup-delay-study --workers 8
+
 # Legacy test-seed sweep (do NOT mix with validation model selection)
 python baselines/run_baselines.py
 ```
 
-Writes validation results to `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), spillback OFF-vs-ON impact results to `results/spillback_validation/` (`stress_summary.csv`, `stress_paired_effect.csv`, `spillback_comparison.png`), or legacy `results/baselines/`. Use `$env:LIBSUMO_AS_TRACI = "1"` only for headless batch runs (leave unset when launching `sumo-gui`).
+Writes validation results to `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), spillback OFF-vs-ON impact results to `results/spillback_validation/` (`stress_summary.csv`, `stress_paired_effect.csv`, `spillback_comparison.png`), start-up delay & countdown comparisons to `results/startup_delay_val/`, or legacy `results/baselines/`. Use `$env:LIBSUMO_AS_TRACI = "1"` only for headless batch runs (leave unset when launching `sumo-gui`).
 
 ## Multi-Seed RL Training, Evaluation & Robustness Check
 
@@ -177,14 +180,16 @@ python agents/watch_checkpoint.py --controller exp_c --scenario morning --seed 4
 - `envs/safe_env.py` — `SafeSumoEnvironment`, `DualRingMovementKernel`, and `SafeTrafficSignal` enforcing safety rules
 - `agents/watch_checkpoint.py` — launch `sumo-gui` on any checkpoint or baseline with vehicles coloured by wait time
 - `baselines/actuated_dual_ring.py` — Actuated Dual-Ring baseline (`+2.5 s` arrival extension, gap-out, skip empty, spillback-aware)
-- `baselines/fixed_time.py` — Static Fixed-Time dual-ring baseline enforcing hard safety and `80%` spillback
-- `baselines/coordinated_fixed_time.py` — Static Coordinated Fixed-Time green-wave baseline (`36 s` lag) with hard safety and spillback
+- `baselines/fixed_time.py` — Scenario-specific Webster dual-ring Fixed-Time baseline enforcing hard safety and `80%` spillback
+- `baselines/coordinated_fixed_time.py` — Scenario-specific Coordinated Fixed-Time green-wave baseline (`36 s` lag, reversible for evening) with hard safety and spillback
 - `baselines/max_pressure.py` — Dual-Ring Max-Pressure baseline (per-movement pressure, empty skipping, spillback-aware `90 s` guard)
-- `baselines/run_baselines.py` — runs validation baselines, bottleneck spillback stress tests, and legacy runs with CSVs + comparison charts
+- `baselines/run_baselines.py` — runs validation baselines, bottleneck spillback stress tests, start-up delay/countdown sensitivity sweeps, and legacy runs with CSVs + charts
 - `results/dual_ring_baselines_val/` — dual-ring validation CSVs, movement breakdowns, and 4-controller comparison chart
 - `results/spillback_validation/` — downstream bottleneck spillback OFF vs ON CSVs and comparison chart
+- `results/startup_delay_val/` — SUMO `startupDelay` `0–3 s` sensitivity CSVs, paired win tables, `-25%` countdown comparison CSVs, and charts
 - `notes/experiment_log.md` — experiment notes, `max wait` definition, and tuning observations
 - `tests/check_setup.py` — Phase 1 setup test and `sumo-gui` launcher
 - `tests/test_safety_and_phases.py` — exhaustive 256-combination dual-ring safety, clearance, and min/max green tests
 - `tests/test_actuated_dual_ring.py` — green extension, gap-out, asymmetric join, and empty-skipping tests
 - `tests/test_spillback_prevention.py` — `80%` spillback threshold, `min_green` preservation, cross-freedom, and 4-controller tests
+- `tests/test_fixed_time_and_startup.py` — Webster dual-ring saturation/timeline safety checks and live SUMO `startupDelay` verification

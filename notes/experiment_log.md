@@ -480,4 +480,74 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   2. **`Actuated Dual-Ring` eliminated all teleports (`1.00 -> 0.00`, `5 -> 0` total):** Because `Actuated Dual-Ring` skips blocked corridor movements and immediately serves unblocked cross/opposing movements, hard `80%` gating prevented box lock and cut worst-vehicle `max_wait` by `-54.6 s` (`898.8 -> 844.2 s`) while holding `0` teleports across all `5/5` seeds (`3 -> 0` on seed `703`, `1 -> 0` on `804`, `1 -> 0` on `905`).
   3. **Honest limitations on `Fixed-Time` and `Max-Pressure`:** Blocking green into `J3_to_E` cannot increase exit capacity past the `0.45 m/s` physical bottleneck — it moves the queue onto upstream links (`J2_to_J3`, `J1_to_J2`). `Coordinated FT` improved teleports (`5.2 -> 4.2`, winning `3/5` seeds), whereas blind `Fixed-Time` held upstream queues static longer in seed `804` (`6 -> 24` teleports), and `Max-Pressure` still stalled approaches (`10.8 -> 11.2` teleports) due to high switching lost time (`~4,666 s`) and `90 s` guard overrides (`37.6/h`).
 * **Artifacts:** `results/spillback_validation/` (`stress_runs.csv`, `stress_summary.csv`, `stress_paired_effect.csv`, `spillback_comparison.png`).
-* **Next (waiting for owner OK):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the dual-ring environment (with the hard `80%` spillback gate active), followed by Step 5 — cycle-level corridor PPO (`Stage D`).
+
+---
+
+## 2026-12-14 — Webster Dual-Ring Fixed-Time Rebuild, Start-Up Delay Sensitivity & Countdown Timers
+
+### 1. Re-Calibrated Webster Dual-Ring Static Baselines (Validation Seeds `501..905`, `startupDelay = 0.0 s`)
+
+* **Why the old `[60, 8, 8, 8]` static schedule failed (`~200–204 s` peak wait):** Giving only `8 s` green per cycle to right turns and cross straight+left movements yielded ~3–4 vehicles per long cycle while 5–6+ vehicles arrived per cycle, leaving `EB_R` / `WB_R` / `NB_SL` / `SB_SL` oversaturated (`v/c > 1.0`).
+* **Scenario-specific Webster dual-ring fix ([baselines/fixed_time.py](file:///d:/Traffic_Management/baselines/fixed_time.py), `[baselines.fixed_time]` in [config/settings.toml](file:///d:/Traffic_Management/config/settings.toml)):** `compute_webster_dual_ring_plan` computes corridor steady-state arrivals across `J1..J3` (`sat_flow_straight_2l = 3400.0 veh/h`, `sat_flow_single_1l = 1650.0 veh/h`, `target_max_vc = 0.78`), balances Ring 1 & Ring 2 asymmetrically inside the main/cross barriers via `build_dual_ring_timeline`, and keeps every movement below `90%` saturation:
+  * **Morning (`C = 95 s`):** `EB_SL=41s, WB_SL=23s, EB_R=26s, WB_R=8s, NB_SL=14s, SB_SL=14s, NB_R=8s, SB_R=8s` (`max v/c = 0.7241` at `0 s`, `0.7612` at `2 s`, `0.8008` at `3 s`).
+  * **Evening (`C = 95 s`, mirror):** `EB_SL=23s, WB_SL=41s, EB_R=8s, WB_R=26s, NB_SL=14s, SB_SL=14s, NB_R=8s, SB_R=8s`.
+  * **Off-Peak (`C = 56 s`):** `8 s` across all 8 movements (`max v/c = 0.5250` at `0 s`, `0.7000` at `2 s`, `0.8400` at `3 s`).
+  * Bug fix in [baselines/coordinated_fixed_time.py](file:///d:/Traffic_Management/baselines/coordinated_fixed_time.py): now forwards `scenario` cleanly into `run_static_episode` so evening loads the evening plan and reversed `J3 -> J2 -> J1` green wave.
+* **Validation Comparison (5 seeds each, `8–60 s` dual-ring, `80%` spillback enabled, `0` violations, `0` teleports everywhere):**
+
+| Scenario | Controller | Avg Travel (s) | Avg Wait (s) | Max Wait (s) | Avg Queue (veh) | Throughput (/h) | Cycle (s) | Avg Green (s) | Teleports |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Morning | `max_pressure` | `144.47 ± 2.12` | **`29.37 ± 1.30`** | **`160.4 ± 17.5`** | `22.38 ± 1.16` | `2723.6 ± 38.6` | `43.4` | `8.11` | **`0`** |
+| Morning | `actuated_dual_ring` | `145.87 ± 2.24` | `34.11 ± 1.63` | `177.4 ± 10.9` | `26.00 ± 1.33` | `2726.2 ± 29.7` | `76.8` | `12.83` | **`0`** |
+| Morning | `coordinated_fixed_time` | `147.26 ± 0.72` | **`36.56 ± 0.90`** | `174.4 ± 20.5` | `27.77 ± 0.64` | `2728.0 ± 32.6` | `95.0` | `17.75` | **`0`** |
+| Morning | `fixed_time` | `172.74 ± 1.10` | `59.34 ± 0.77` | `196.8 ± 6.4` | `45.10 ± 0.41` | `2724.2 ± 28.3` | `95.0` | `17.75` | **`0`** |
+| Evening | `max_pressure` | `146.86 ± 2.46` | **`30.83 ± 1.17`** | **`156.8 ± 11.9`** | `23.44 ± 1.11` | `2726.8 ± 29.6` | `43.1` | `8.12` | **`0`** |
+| Evening | `actuated_dual_ring` | `146.75 ± 2.70` | `35.11 ± 2.44` | `195.6 ± 18.6` | `26.61 ± 2.02` | `2733.4 ± 22.1` | `77.8` | `12.97` | **`0`** |
+| Evening | `coordinated_fixed_time` | `147.05 ± 1.38` | **`36.42 ± 1.00`** | `174.8 ± 19.0` | `27.62 ± 0.84` | `2731.4 ± 27.5` | `95.0` | `17.75` | **`0`** |
+| Evening | `fixed_time` | `171.83 ± 1.42` | `58.31 ± 0.65` | `198.4 ± 2.1` | `44.27 ± 0.81` | `2733.0 ± 24.3` | `95.0` | `17.75` | **`0`** |
+| Off-Peak | `max_pressure` | `117.05 ± 0.64` | **`13.99 ± 0.21`** | `109.6 ± 5.1` | `4.51 ± 0.16` | `1149.8 ± 31.9` | `44.0` | `8.06` | **`0`** |
+| Off-Peak | `actuated_dual_ring` | `118.72 ± 1.10` | `16.13 ± 1.07` | **`102.6 ± 14.4`** | `5.20 ± 0.42` | `1151.2 ± 33.1` | `53.2` | `8.84` | **`0`** |
+| Off-Peak | `fixed_time` | `136.52 ± 1.25` | `30.96 ± 0.66` | `113.2 ± 15.7` | `9.90 ± 0.39` | `1152.0 ± 34.7` | `56.0` | `8.00` | **`0`** |
+| Off-Peak | `coordinated_fixed_time` | `140.81 ± 1.54` | `36.25 ± 1.00` | `139.6 ± 7.5` | `11.63 ± 0.51` | `1153.2 ± 32.7` | `56.0` | `8.00` | **`0`** |
+
+* Peak `Coordinated FT` improved **82%** (`~200 s -> 36.5 s`), sitting only `~2.4 s` behind `Actuated Dual-Ring` and `~5.6–7.2 s` behind `Max-Pressure`. In balanced off-peak traffic, one-way `36 s` offsets still hurt reverse vehicles (`36.25 vs 30.96 s` plain `Fixed-Time`).
+
+### 2. SUMO Default Start-Up Behaviour & Sensitivity Sweep (`startupDelay = 0, 1, 2, 3 s`)
+
+* **SUMO `1.29.0` default behaviour:** When `<vType>` omits `startupDelay` (as in [demand/generate_demand.py](file:///d:/Traffic_Management/demand/generate_demand.py)), SUMO's default is **`startupDelay = 0.0 s`** paired with global option `--startup-wait-threshold = 2` s (`xsd/types/route.xsd` & `sumo --save-template`). Stopped queue vehicles start accelerating (`2.6 m/s^2`) on the very first green second. When `startupDelay > 0` is set, any vehicle stopped consecutively `>= 2 s` stays stationary for `startupDelay` extra seconds after green turns on before moving.
+* **Sensitivity results (`300` controller runs across `0/1/2/3 s`, `0` violations, `0` teleports everywhere; `avg_waiting_time_s mean ± std` and paired seed win rate vs `Max-Pressure`):**
+
+| Delay | Scenario | `Actuated DR` Wait (s) [vs MP] | `Coord FT` Wait (s) [vs MP] | `Fixed-Time` Wait (s) [vs MP] | `Max-Pressure` Wait (s) | Peak Tput `Act / MP` (/h) | MP Avg Green (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `0.0 s` | Morning | `34.11 ± 1.63` [`0/5`] | `36.56 ± 0.90` [`0/5`] | `59.34 ± 0.77` [`0/5`] | **`29.37 ± 1.30`** | `2726 / 2724` | `8.11` |
+| `0.0 s` | Evening | `35.11 ± 2.44` [`0/5`] | `36.42 ± 1.00` [`0/5`] | `58.31 ± 0.65` [`0/5`] | **`30.83 ± 1.17`** | `2733 / 2727` | `8.12` |
+| `0.0 s` | Off-Peak | `16.13 ± 1.07` [`0/5`] | `36.25 ± 1.00` [`0/5`] | `30.96 ± 0.66` [`0/5`] | **`13.99 ± 0.21`** | `1151 / 1150` | `8.06` |
+| `1.0 s` | Morning | **`46.02 ± 2.69`** [`5/5` **`-37.1 s`**] | `53.30 ± 1.18` [`5/5` `-29.8 s`] | `77.05 ± 2.28` [`4/5` `-6.0 s`] | `83.07 ± 7.73` | `2718 / 2679` | `8.84` |
+| `1.0 s` | Evening | **`46.31 ± 3.98`** [`5/5` **`-43.0 s`**] | `53.51 ± 4.21` [`5/5` `-35.8 s`] | `76.81 ± 3.27` [`4/5` `-12.5 s`] | `89.27 ± 18.73` | `2721 / 2685` | `8.89` |
+| `1.0 s` | Off-Peak | `17.60 ± 1.00` [`0/5` `+1.7 s`] | `58.58 ± 9.33` [`0/5`] | `53.48 ± 8.80` [`0/5`] | **`15.88 ± 0.52`** | `1151 / 1151` | `8.07` |
+| `2.0 s` | Morning | **`114.71 ± 15.50`** [`5/5` **`-89.2 s`**] | `267.66 ± 12.68` [`0/5`] | `294.29 ± 10.13` [`0/5`] | `203.91 ± 17.01` | `2595 / 2449` | `9.81` |
+| `2.0 s` | Evening | **`121.62 ± 16.28`** [`5/5` **`-90.5 s`**] | `261.90 ± 9.89` [`0/5`] | `292.91 ± 10.20` [`0/5`] | `212.11 ± 16.23` | `2577 / 2422` | `9.69` |
+| `2.0 s` | Off-Peak | `20.59 ± 1.28` [`0/5` `+2.6 s`] | `87.84 ± 13.43` [`0/5`] | `78.73 ± 12.73` [`0/5`] | **`17.97 ± 1.39`** | `1153 / 1151` | `8.14` |
+| `3.0 s` | Morning | **`195.81 ± 8.05`** [`5/5` **`-372.1 s`**] | `476.19 ± 15.66` [`5/5` `-91.7 s`] | `490.63 ± 17.27` [`5/5` `-77.3 s`] | `567.91 ± 41.08` | `2277 / 1728` | `10.38` |
+| `3.0 s` | Evening | **`197.17 ± 6.10`** [`5/5` **`-364.6 s`**] | `471.33 ± 17.22` [`5/5` `-90.4 s`] | `488.45 ± 11.84` [`5/5` `-73.3 s`] | `561.73 ± 34.58` | `2279 / 1725` | `10.30` |
+| `3.0 s` | Off-Peak | **`24.18 ± 1.43`** [`5/5` **`-9.0 s`**] | `479.54 ± 32.75` [`0/5`] | `469.57 ± 30.57` [`0/5`] | `33.24 ± 2.70` | `1150 / 1146` | `8.38` |
+
+* **Key finding — `Max-Pressure`'s short-green lead does NOT survive realistic start-up delay:** Even at `startupDelay = 1.0 s`, switching every `~8.8 s` turns `1 s` of start-up lag + `~4,727–4,753 s` of total clearance lost time into severe wasted capacity; peak `Max-Pressure` falls **behind all 3 other controllers**, losing `5/5` seeds to `Actuated` and `Coord FT` and `4/5` to plain `FT`. Meanwhile `Actuated Dual-Ring` automatically extends greens (`15.6 s -> 21.0 s -> 25.4 s` average green across `1/2/3 s`), sweeps `15/15` seeds at `3.0 s`, and carries **+549 veh/h more throughput** than `Max-Pressure` (`2,277 vs 1,728 veh/h`). Note also that at `2–3 s`, peak insertion queues (`waiting_to_enter` up to `475–516` cars, avg depart delay `9–96 s`) signal network saturation despite `0` teleports.
+
+### 3. Countdown Timer Scenario (`-25%` Start-Up Delay on Predictable Controllers)
+
+* **Which controllers can display an accurate countdown:** Only schedule/cycle-planned controllers know upcoming green/red end times cleanly in advance (**`Fixed-Time`, `Coordinated FT`, and future cycle-planned `Stage D` RL**). Dynamic step-by-step controllers (`Max-Pressure`, `Actuated Dual-Ring`, and per-step `Stage C1` RL) vary green durations in real time and cannot show reliable countdowns without locking switches ahead of time.
+* **Countdown Comparison (`-25%` delay `2.0 -> 1.50 s` and `3.0 -> 2.25 s` for FT/CoordFT vs full `100%` delay for Actuated/MP; `0` violations, `0` teleports everywhere):**
+
+| Base Delay | Scenario | `Coord FT (CD)` Wait (s) | `Fixed-Time (CD)` Wait (s) | `Actuated DR` (`No CD`) Wait (s) | `Max-Pressure` (`No CD`) Wait (s) | Peak Tput `CFT-CD / Act / MP` (/h) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `2.0 s` (`1.50 s` CD) | Morning | **`67.26 ± 4.35`** (vs `267.66` no-CD) | `88.76 ± 5.28` (vs `294.29`) | `114.71 ± 15.50` | `203.91 ± 17.01` | `2702 / 2595 / 2449` |
+| `2.0 s` (`1.50 s` CD) | Evening | **`66.23 ± 7.92`** (vs `261.90` no-CD) | `89.65 ± 6.42` (vs `292.91`) | `121.62 ± 16.28` | `212.11 ± 16.23` | `2716 / 2577 / 2422` |
+| `2.0 s` (`1.50 s` CD) | Off-Peak | `80.45 ± 14.06` (vs `87.84`) | `72.80 ± 13.70` (vs `78.73`) | `20.59 ± 1.28` | **`17.97 ± 1.39`** | `1133 / 1153 / 1151` |
+| `3.0 s` (`2.25 s` CD) | Morning | `271.13 ± 13.61` (vs `476.19`) | `293.59 ± 8.91` (vs `490.63`) | **`195.81 ± 8.05`** | `567.91 ± 41.08` | `2354 / 2277 / 1728` |
+| `3.0 s` (`2.25 s` CD) | Evening | `268.40 ± 9.68` (vs `471.33`) | `294.58 ± 9.84` (vs `488.45`) | **`197.17 ± 6.10`** | `561.73 ± 34.58` | `2348 / 2279 / 1725` |
+| `3.0 s` (`2.25 s` CD) | Off-Peak | `95.89 ± 16.42` (vs `479.54`) | `84.79 ± 12.37` (vs `469.57`) | **`24.18 ± 1.43`** | `33.24 ± 2.70` | `1126 / 1150 / 1146` |
+
+* **Takeaway for RL roadmap:** With a realistic `2.0 s` start-up delay, adding countdown compatibility turns **`Coordinated FT` (`67.3 s`) into the overall #1 peak performer** ahead of `Actuated Dual-Ring` (`114.7 s`, `-41%`) and `Max-Pressure` (`203.9 s`, `-67%`). Even at `3.0 s`, countdowns recover `~203–385 s` of wait across scenarios and outperform `Max-Pressure` by **~2x** in peaks. This strongly favors **`Stage D` cycle-level corridor RL** (which can both adapt green splits/offsets per cycle AND display accurate countdowns) over pure per-step switching.
+* **Artifacts:** `results/dual_ring_baselines_val/` (`val_summary.csv`, `dual_ring_baselines_val.png`), `results/startup_delay_val/` (`startup_summary.csv`, `startup_vs_mp_paired.csv`, `countdown_summary.csv`, `startup_delay_sensitivity.png`, `countdown_comparison.png`).
+* **Next (waiting for owner review):** Step 4 — retrain `Stage C1` (`3` training seeds, strict `0`-teleport validation selection) on the dual-ring environment, followed by Step 5 — cycle-level corridor PPO (`Stage D`).
