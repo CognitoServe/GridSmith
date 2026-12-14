@@ -1,4 +1,7 @@
 method,label,scenario,runs_qualified,rl_wait_mean_s,mp_wait_mean_s,wait_diff_mean_s,wait_diff_std_s,wait_diff_pct_mean,wait_diff_min_s,wait_diff_max_s,runs_beating_mp,seed_pairs_total,seed_wins_vs_mp,per_run_seed_wins,teleports_total
 exp_c,Exp C (Obs+Fair),morning,3,51.542,51.382,0.16,0.993,0.31,-0.434,1.306,2,15,6,"s1000:3/5, s2000:2/5, s3000:1/5",0
+stage_b,Stage B (Nbr Obs),morning,3,51.846,51.382,0.464,0.998,0.9,-0.656,1.258,1,15,5,"s1000:1/5, s2000:3/5, s3000:1/5",0
 exp_c,Exp C (Obs+Fair),evening,3,51.647,53.82,-2.173,1.318,-4.04,-3.152,-0.674,3,15,11,"s1000:4/5, s2000:3/5, s3000:4/5",0
+stage_b,Stage B (Nbr Obs),evening,3,50.86,53.82,-2.96,1.525,-5.5,-4.702,-1.864,3,15,13,"s1000:5/5, s2000:4/5, s3000:4/5",0
 exp_c,Exp C (Obs+Fair),offpeak,3,36.793,34.552,2.241,0.712,6.49,1.824,3.064,0,15,1,"s1000:1/5, s2000:0/5, s3000:0/5",0
+stage_b,Stage B (Nbr Obs),offpeak,3,35.717,34.552,1.165,0.646,3.37,0.42,1.558,0,15,3,"s1000:0/5, s2000:1/5, s3000:2/5",0

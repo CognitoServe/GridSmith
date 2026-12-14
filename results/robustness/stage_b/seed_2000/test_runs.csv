@@ -1,0 +1,16 @@
+split,checkpoint,step,max_green_s,controller,scenario,seed,avg_travel_time_s,avg_waiting_time_s,max_waiting_time_s,avg_queue_length,avg_waiting_to_enter,max_waiting_to_enter,avg_depart_delay_s,throughput_per_hour,num_phase_switches,yellow_time_total_s,all_red_time_total_s,lost_time_total_s,lost_time_per_junction_s,avg_green_length_s,guard_overrides,safety_violations,teleports
+test,best_stage_b_ppo,350000,60,stage_b_ppo,evening,42,169.49,54.11,208.0,41.09,0.03,2,0.53,2715.0,432,1724,863,2587,862.33,19.03,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,evening,101,167.23,53.78,199.0,40.57,0.03,3,0.53,2726.0,431,1724,862,2586,862.0,19.04,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,evening,202,164.31,50.15,213.0,38.41,0.03,2,0.53,2706.0,429,1716,858,2574,858.0,19.13,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,evening,303,164.27,50.3,174.0,38.73,0.03,2,0.53,2734.0,431,1728,863,2591,863.67,19.01,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,evening,404,163.95,49.19,214.0,37.43,0.03,2,0.53,2738.0,430,1720,860,2580,860.0,19.06,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,morning,42,162.07,48.21,232.0,37.16,0.03,3,0.53,2711.0,432,1724,863,2587,862.33,19.01,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,morning,101,167.62,53.09,211.0,40.2,0.03,4,0.54,2710.0,432,1724,863,2587,862.33,19.04,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,morning,202,166.04,51.85,210.0,39.03,0.03,3,0.53,2703.0,429,1724,860,2584,861.33,19.1,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,morning,303,168.39,52.85,186.0,40.86,0.03,2,0.53,2767.0,431,1720,861,2581,860.33,19.09,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,morning,404,160.62,47.63,179.0,36.58,0.03,2,0.53,2727.0,431,1720,861,2581,860.33,19.07,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,offpeak,42,137.41,33.38,148.0,10.19,0.0,1,0.52,1095.0,420,1680,840,2520,840.0,19.71,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,offpeak,101,137.12,34.68,138.0,11.12,0.0,1,0.5,1167.0,422,1696,846,2542,847.33,19.55,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,offpeak,202,142.25,38.95,139.0,12.82,0.0,1,0.51,1181.0,424,1700,849,2549,849.67,19.48,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,offpeak,303,142.14,36.16,165.0,11.35,0.0,1,0.51,1118.0,421,1688,843,2531,843.67,19.51,0,0,0
+test,best_stage_b_ppo,350000,60,stage_b_ppo,offpeak,404,140.75,37.38,159.0,11.58,0.0,1,0.52,1124.0,424,1696,848,2544,848.0,19.45,0,0,0

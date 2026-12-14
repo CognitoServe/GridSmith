@@ -1,1 +1,5 @@
-
+scenario,method_a,method_b,mean_a_s,std_a_s,range_a,mean_b_s,std_b_s,range_b,diff_a_minus_b_s,pooled_run_std_s,signal_to_spread,ranges_overlap,paired_wins_a_vs_b,holds_across_runs,verdict
+morning,exp_c,stage_b,51.542,0.993,"[50.95, 52.69]",51.846,0.998,"[50.73, 52.64]",-0.304,0.995,0.31,True,1/3,False,WITHIN RUN-TO-RUN NOISE
+evening,exp_c,stage_b,51.647,1.318,"[50.67, 53.15]",50.86,1.525,"[49.12, 51.96]",0.787,1.425,0.55,True,1/3,False,WITHIN RUN-TO-RUN NOISE
+offpeak,exp_c,stage_b,36.793,0.712,"[36.38, 37.62]",35.717,0.646,"[34.97, 36.11]",1.076,0.68,1.58,False,0/3,True,stage_b CLEARLY BETTER
+overall,exp_c,stage_b,46.661,0.539,"[46.17, 47.24]",46.141,0.213,"[45.94, 46.37]",0.52,0.41,1.27,True,0/3,False,WITHIN RUN-TO-RUN NOISE

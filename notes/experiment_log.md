@@ -352,3 +352,15 @@ All eligible controllers had `0` safety violations and `0` teleports; `Stage A P
   - **Morning:** `51.54 ± 0.99 s` (range `50.95–52.69 s`) | vs Max-Pressure (`51.38 s`): `+0.16 ± 0.99 s` (`2/3` runs beat MP on mean; `6/15` seed pairs: `s1000:3/5, s2000:2/5, s3000:1/5`)
   - **Evening:** `51.65 ± 1.32 s` (range `50.67–53.15 s`) | vs Max-Pressure (`53.82 s`): **`-2.17 ± 1.32 s`** (`3/3` runs beat MP; `11/15` seed pairs: `s1000:4/5, s2000:3/5, s3000:4/5`)
   - **Off-Peak:** `36.79 ± 0.71 s` (range `36.38–37.62 s`) | vs Max-Pressure (`34.55 s`): `+2.24 ± 0.71 s` (`0/3` runs beat MP; `1/15` seed pairs: `s1000:1/5, s2000:0/5, s3000:0/5`)
+
+### Method 2: `Stage B` (`3` runs complete — `0` teleports, `0` violations, `0` guard overrides)
+
+- **Validation checkpoints (`0` val teleports rule):**
+  - `s1000` (`results/stage_b`): `ckpt_300000` (`val_wait = 45.873 s`)
+  - `s2000` (`results/robustness/stage_b/seed_2000`): `ckpt_350000` (`val_wait = 45.657 s`)
+  - `s3000` (`results/robustness/stage_b/seed_3000`): `ckpt_350000` (`val_wait = 45.463 s`)
+- **Test performance across the `3` training runs (`mean ± std`, `5` test seeds each):**
+  - **Morning:** `51.85 ± 1.00 s` (range `50.73–52.64 s`) | vs Max-Pressure (`51.38 s`): `+0.46 ± 1.00 s` (`1/3` runs beat MP; `5/15` seed pairs: `s1000:1/5, s2000:3/5, s3000:1/5`)
+  - **Evening:** `50.86 ± 1.53 s` (range `49.12–51.96 s`) | vs Max-Pressure (`53.82 s`): **`-2.96 ± 1.53 s`** (`3/3` runs beat MP; `13/15` seed pairs: `s1000:5/5, s2000:4/5, s3000:4/5`)
+  - **Off-Peak:** `35.72 ± 0.65 s` (range `34.97–36.11 s`) | vs Max-Pressure (`34.55 s`): `+1.17 ± 0.65 s` (`0/3` runs beat MP; `3/15` seed pairs: `s1000:0/5, s2000:1/5, s3000:2/5`)
+- **Preliminary check (`Stage B` vs `Exp C` across `3` seeds):** Peak differences (`-0.30 s` morning, `+0.79 s` evening) sit well inside `~1.0–1.5 s` run-to-run noise; only Off-Peak (`35.72` vs `36.79 s`, non-overlapping `[34.97–36.11]` vs `[36.38–37.62]`) shows a consistent advantage beyond run-to-run spread.
