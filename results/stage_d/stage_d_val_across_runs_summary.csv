@@ -1,0 +1,4 @@
+scenario,qualified_runs,avg_wait_mean_of_runs_s,avg_wait_std_across_runs_s,avg_travel_mean_s,max_wait_mean_s,max_wait_worst_s,throughput_pct,resq_mean,resq_max,avg_green_s,mean_cycle_s,mean_coord_strength,mean_rel_12_s,mean_rel_23_s,mean_gap_s,mean_sl_cap_s,mean_r_cap_s,pct_swapped_order,coord_force_offs_mean,coord_cross_defers_mean,total_collapsed,total_teleports,total_violations
+morning,3,35.84,0.08,149.74,180.6,219.0,99.83,0.0,3,12.4,76.44,0.378,1.11,-2.47,2.389,52.56,52.17,0.77,21.2,4.7,0,0,0
+evening,3,36.05,0.83,149.82,189.0,220.0,100.09,0.0,3,12.58,77.86,0.394,2.1,1.93,2.515,52.63,51.83,1.84,22.6,6.2,0,0,0
+offpeak,3,16.47,0.32,120.59,105.3,129.0,99.96,0.0,1,8.66,77.9,0.406,1.09,0.36,2.89,53.0,52.14,0.0,8.3,37.8,0,0,0

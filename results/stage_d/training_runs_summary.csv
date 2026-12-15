@@ -1,0 +1,2 @@
+train_seed,short_test,total_timesteps,elapsed_s,safety_violations_audit,final_model_path,episodes,early_mean_reward,late_mean_reward,reward_delta,morning_delta,evening_delta,offpeak_delta,total_teleports
+3000,False,51200,1399.8205044269562,0,D:\Traffic_Management\results\stage_d\seed_3000\stage_d_final.zip,3252,-1.0187427934851108,-0.9930636644543528,0.025679129030757974,0.033345235339506285,0.044280586562115865,-0.0005884348093480596,0.0

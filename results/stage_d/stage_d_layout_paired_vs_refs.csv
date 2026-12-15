@@ -1,0 +1,17 @@
+layout_scenario,ref_controller,qualified_runs,paired_trials,stage_d_wait_mean_s,stage_d_wait_std_s,ref_wait_mean_s,wait_diff_d_minus_ref_s,run_mean_diff_std_s,max_wait_diff_s,resq_diff,stage_d_wins,ref_wins,ties,stage_d_collapsed,stage_d_teleports,ref_collapsed,ref_teleports
+evening,actuated_dual_ring,3,15,27.31,1.15,27.62,-0.31,0.33,16.07,0.0,10,5,0,0,0,0,0
+evening,coordinated_fixed_time_cd,3,15,27.31,1.15,31.58,-4.27,0.33,-31.33,0.0,15,0,0,0,0,0,0
+evening,scats_cd,3,15,27.31,1.15,39.69,-12.38,0.33,-65.33,-0.016,15,0,0,0,0,0,0
+evening,max_pressure,3,15,27.31,1.15,32.49,-5.18,0.33,-33.93,-0.02,15,0,0,0,0,0,0
+morning,actuated_dual_ring,3,15,27.2,1.08,27.37,-0.17,0.28,5.8,0.0,8,7,0,0,0,0,0
+morning,coordinated_fixed_time_cd,3,15,27.2,1.08,31.66,-4.46,0.28,-52.2,-0.002,15,0,0,0,0,0,0
+morning,scats_cd,3,15,27.2,1.08,37.48,-10.27,0.28,-53.0,-0.01,15,0,0,0,0,0,0
+morning,max_pressure,3,15,27.2,1.08,32.35,-5.15,0.28,-20.8,-0.014,15,0,0,0,0,0,0
+offpeak,actuated_dual_ring,3,15,12.49,0.58,12.1,0.39,0.52,12.27,0.0,6,9,0,0,0,0,0
+offpeak,coordinated_fixed_time_cd,3,15,12.49,0.58,35.27,-22.78,0.52,-46.73,-0.002,15,0,0,0,0,0,0
+offpeak,scats_cd,3,15,12.49,0.58,34.6,-22.11,0.52,-91.93,0.0,15,0,0,0,0,0,0
+offpeak,max_pressure,3,15,12.49,0.58,16.96,-4.47,0.52,-17.93,0.0,15,0,0,0,0,0,0
+right_25pct,actuated_dual_ring,3,15,29.89,1.1,30.04,-0.15,0.65,-0.13,0.0,8,7,0,0,0,0,0
+right_25pct,coordinated_fixed_time_cd,3,15,29.89,1.1,34.75,-4.86,0.65,-72.13,-0.006,15,0,0,0,0,0,0
+right_25pct,scats_cd,3,15,29.89,1.1,38.04,-8.15,0.65,-36.13,-0.012,15,0,0,0,0,0,0
+right_25pct,max_pressure,3,15,29.89,1.1,32.23,-2.35,0.65,-6.33,-0.006,14,0,1,0,0,0,0

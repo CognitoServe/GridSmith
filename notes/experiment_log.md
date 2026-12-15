@@ -853,3 +853,52 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 
 * **Takeaways:** Pre-committing `4 + 2*q` works far better than fixed-time off-peak and clears initial queues completely (`ResQ ≈ 0.000–0.006`), and adding a countdown cuts peak wait by `~5.0–5.6 s`. Yet locking the green duration at second `0` misses vehicles arriving onto the back of the queue while the platoon is discharging (`avg green ~11.9 s` vs `Actuated` extending longer on live platoons), so live loop actuation (`No CD`) still beats `Committed-Green (CD)` on `5/5` seeds in every scenario. Next: **Item 3 (`Stage D`)** keeps `1 s` loop actuation underneath and learns cycle-level `max_green`, `gap`, pair order, and corridor offsets.
 * **Artifacts:** `baselines/committed_green.py`, `baselines/actuated_dual_ring.py` (extracted hooks), `baselines/run_baselines.py` (`--committed-green-val`), `agents/watch_checkpoint.py`, `config/settings.toml`, `tests/test_committed_green.py`, `results/committed_green_val/`.
+
+
+---
+
+## 2026-12-15 — Item 3: Stage D Cycle-Level Corridor PPO Tuner Over `1 s` Actuated Dual-Ring (Validation Seeds `501..905`)
+
+* **Architecture (`envs/stage_d_env.py`, `baselines/actuated_dual_ring.py` tuner hooks, `agents/train_stage_d.py`, `agents/eval_stage_d.py`, `config/settings.toml` `[training.stage_d]`):**
+  * **One central corridor PPO agent** (`No CD`) decides once per cycle (`cycle_s in [50, 106] s`): per-movement `max_green` caps (`[12, 60]` SL, `[8, 60]` R — hard safety limits `8..60 s`, `4 s` Y, `2 s` AR, empty skipping, and `80%` spillback gate untouched in `1 s` `DualRingMovementKernel`), per-junction `max_gap_s in {2, 3, 4} s`, per-`(junction, barrier, ring)` pair ordering (`SL->R` vs `R->SL`), relative corridor offsets `rel_12, rel_23 in [-42, 42] s` (wrapped modulo phase-continuous `cycle_s`), and `coord_strength in [0, 1]`.
+  * **Observation (`166-D`):** last-cycle served flows (`veh/h`), current halted queue, cycle-mean halted queue, green-end residual queue mean/max, and longest stopped wait per movement (`3 × 8 × 6 = 144`), plus `4` internal corridor link neighbor vectors (`density, moving, halted, downstream fullness = 16`), plus cycle/offset/pending/flow context (`6`).
+  * **Reward (`cycle_wait_plus_fairness_plus_collapse`):** cycle time-averaged corridor wait + excess stopped wait `> 90 s` + collapse proxy (`entry backlog growth/pending`, `mean residual queue > 1.5`, `teleports`), with `TimeLimit.truncated = True` infinite-horizon bootstrapping (`gamma = 0.90`, `VecNormalize` reward normalization).
+  * **Short test (`12,800` cycle steps, `5.38 min`):** `explained_variance = 0.905`, `macro_delta = +0.003` (`E = +0.053`, `O = -0.002`, `M = -0.040`), `0` teleports, `0` violations; Morning deterministic validation improved `38.26 -> 36.87 s`.
+  * **Full training (`3` independent seeds × `51,200` cycle steps, `~22.3 min/run`, `10` `libsumo` workers):**
+    * `seed 1000` (`21.52 min`, `3,096` eps, `EV = 0.946`, `macro_delta = +0.024`): selected **`stage_d_38400_steps`** (`29.21 s` val mean: `M = 35.85`, `E = 35.23`, `O = 16.57 s`, `0` tel/col/viol).
+    * `seed 2000` (`22.12 min`, `3,156` eps, `EV = 0.955`, `macro_delta = +0.015`): selected **`stage_d_38400_steps`** (`29.84 s` val mean: `M = 35.91`, `E = 36.89`, `O = 16.73 s`, `0` tel/col/viol).
+    * `seed 3000` (`23.33 min`, `3,252` eps, `EV = 0.948`, `macro_delta = +0.026`): selected **`stage_d_44800_steps`** (`29.30 s` val mean: `M = 35.75`, `E = 36.03`, `O = 16.12 s`, `0` tel/col/viol).
+
+* **Nominal `synthetic_3j` Validation Results (`results/stage_d/`, `3/3` qualified runs, `45/45` episodes `0` collapsed, `0` teleports, `0` safety violations):**
+
+| Scenario | Stage D (`mean ± std` runs) | Max Wait mean | ResQ (`max`) | Mean Gap (s) | vs `Actuated DR` (`No CD`, wins) | vs `Coord FT (CD)` (wins) | vs `SCATS (CD)` (wins) | vs `Max-Pressure 12s` (wins) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Morning` | **`35.84 ± 0.08 s`** | `180.6 s` | `0.000` (`3`) | `2.389` | **`-1.46 s` (`11/15`)** | **`-6.40 s` (`15/15`)** | **`-13.89 s` (`15/15`)** | **`-22.41 s` (`15/15`)** |
+| `Evening` | **`36.05 ± 0.83 s`** | `189.0 s` | `0.000` (`3`) | `2.515` | **`-1.01 s` (`11/15`)** | **`-5.68 s` (`14/15`)** | **`-13.68 s` (`15/15`)** | **`-26.92 s` (`15/15`)** |
+| `Off-Peak` | `16.47 ± 0.32 s` | `105.3 s` | `0.000` (`1`) | `2.890` | `+0.31 s` (`4/15`) | **`-27.03 s` (`15/15`)** | **`-26.67 s` (`15/15`)** | **`-4.54 s` (`15/15`)** |
+
+  * Overall 3-scenario validation wait: **`29.22 / 29.84 / 29.30 s`** across the `3` runs vs `actuated_dual_ring` **`30.17 s`** (`3/3` trained runs beat champion overall).
+  * **Honest parameter insight:** Stage D learned genuine regime adaptation (`mean_gap_s` tightens to **`2.39–2.52 s`** in peaks and **`2.26–2.30 s`** under `+20%/+35%` stress while relaxing to **`2.89 s`** off-peak, with `~21–23` coordinated cross force-offs/h in peaks vs `8.3` off-peak and `~52–53 s` max-green caps). Relative offsets stayed small (`-7.3` to `+6.7 s`) rather than converging onto full `±36 s` waves, and `~37.8` off-peak cross defers/h under `coord_strength ≈ 0.41` left slight `+0.31 s` off-peak drag vs pure uncoordinated Actuated DR.
+
+* **Morning Corridor Stress Suite (`results/stage_d/stage_d_stress_paired_vs_refs.csv`, `75` runs, `0/75` collapsed, `0` violations):**
+
+| Stress Case | Stage D Wait (s) | Col (`D`) | Tel (`D`) | vs `Actuated DR` (wins) | vs `Coord FT (CD)` (wins) | vs `SCATS (CD)` (wins) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `plus_20pct` | **`42.93 ± 1.23`** | `0/15` | `0` | **`-2.34 s` (`14/15`)** | **`-16.67 s` (`15/15`)** | **`-19.29 s` (`15/15`)** |
+| `plus_35pct` | **`54.32 ± 6.14`** | `0/15` | `0` | **`-0.29 s` (`9/15`)** | **`-56.12 s` (`15/15`, ref `3` col)** | **`-50.85 s` (`15/15`, ref `3` col)** |
+| `surge_15min` | **`43.04 ± 4.07`** | `0/15` | `0` | **`-1.39 s` (`9/15`)** | **`-21.26 s` (`15/15`)** | **`-30.28 s` (`15/15`)** |
+| `right_25pct` | **`38.68 ± 1.86`** | `0/15` | `0` | **`-1.05 s` (`11/15`)** | **`-4.05 s` (`15/15`)** | **`-7.92 s` (`15/15`)** |
+| `lane_blocked_15min` | **`68.48 ± 5.56`** | `0/15` | `40` (`2.67/run`) | **`-0.83 s` (`10/15`, ref `14`=`2.80/run`)** | **`-14.60 s` (`15/15`, ref `13`)** | **`-42.76 s` (`15/15`, ref `1` col `15` tel)** |
+
+  * Only `Stage D` (`0/15`) and `actuated_dual_ring` (`0/5`) survived `+35%` demand without collapsing (`Max-Pressure` `5/5`, `Coord FT (CD)` `3/5`, `SCATS (CD)` `3/5` collapsed). On `lane_blocked_15min`, every controller incurred physical lane-closure teleports (`Stage D` `2.67/run` vs `Actuated` `2.80/run`).
+
+* **Zero-Shot Slip-Lane + `150 m` Right-Bay Layout (reported separately, `results/stage_d/stage_d_layout_paired_vs_refs.csv`, `60/60` clean: `0` collapsed, `0` teleports, `0` violations):**
+  * `Morning`: **`27.20 ± 1.08 s`** (`-0.17 s` vs `Actuated` `8/15`, `-4.46 s` vs `CFT CD` `15/15`, `-10.27 s` vs `SCATS CD` `15/15`).
+  * `Evening`: **`27.31 ± 1.15 s`** (`-0.31 s` vs `Actuated` `10/15`, `-4.27 s` vs `CFT CD` `15/15`, `-12.38 s` vs `SCATS CD` `15/15`).
+  * `Off-Peak`: `12.49 ± 0.58 s` (`+0.39 s` vs `Actuated` `6/15`, `-22.78 s` vs `CFT CD` `15/15`, `-22.11 s` vs `SCATS CD` `15/15`).
+  * `25% Right`: **`29.89 ± 1.10 s`** (`-0.15 s` vs `Actuated` `8/15`, `-4.86 s` vs `CFT CD` `15/15`, `-8.15 s` vs `SCATS CD` `15/15`).
+
+* **Test Verification & Artifacts:**
+  * Full test suite: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`58/58` OK in `13.051 s`** (`0` skipped, `0` failures).
+  * Headless watch verification: `watch_checkpoint.py --controller stage_d --train-seed 1000 --scenario morning --seed 501 --seconds 260 --no-gui` -> OK (`0` teleports).
+  * **Artifacts:** `baselines/actuated_dual_ring.py` (tuner hooks), `envs/stage_d_env.py`, `agents/train_stage_d.py`, `agents/eval_stage_d.py`, `agents/watch_checkpoint.py`, `config/settings.toml`, `tests/test_stage_d.py`, `results/stage_d/` (`*.csv`, `*.png`, models excluded via `.gitignore`).

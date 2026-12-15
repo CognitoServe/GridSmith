@@ -63,6 +63,8 @@ def infer_exp_from_path_or_model(model_path: Path, cfg: dict, model: Optional[PP
 
     if model is not None and model.observation_space is not None and len(model.observation_space.shape) == 1:
         obs_dim = int(model.observation_space.shape[0])
+        if obs_dim >= 150 and "stage_d" in cfg.get("training", {}):
+            return "stage_d"
         if obs_dim >= 50 and "stage_b" in cfg.get("training", {}):
             return "stage_b"
         if obs_dim >= 35:
@@ -101,7 +103,7 @@ def resolve_model_path(
     if checkpoint is not None:
         raw = str(checkpoint).strip()
         if raw.isdigit():
-            ckpt_file = f"ckpt_{int(raw):06d}.zip"
+            ckpt_file = f"stage_d_{int(raw)}_steps.zip" if exp_name == "stage_d" else f"ckpt_{int(raw):06d}.zip"
         elif raw.endswith(".zip"):
             ckpt_file = raw
         else:
@@ -114,7 +116,12 @@ def resolve_model_path(
         return exp_name, cand
 
     best_name = "best_stage_a_ppo.zip" if exp_name == "stage_a" else f"best_{exp_name}_ppo.zip"
-    for candidate in (exp_dir / best_name, exp_dir / "long_train_ppo.zip", exp_dir / "short_test_ppo.zip"):
+    for candidate in (
+        exp_dir / best_name,
+        exp_dir / "stage_d_final.zip",
+        exp_dir / "long_train_ppo.zip",
+        exp_dir / "short_test_ppo.zip",
+    ):
         if candidate.exists():
             return exp_name, candidate
 
@@ -211,6 +218,62 @@ def watch(
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         route_path, route_source = resolve_route_file(cfg, scenario, seed, Path(tmp_dir))
+
+        if exp_name == "stage_d":
+            assert model is not None
+            from envs.stage_d_env import StageDCorridorEnv
+
+            stats = {"steps": 0, "max_wait_seen_s": 0.0, "teleports": 0, "closed_early": False}
+            sumo_ref = {"sumo": None}
+
+            def _watch_cb(_sim_step: float, _states: dict[str, str]) -> None:
+                sumo = sumo_ref["sumo"]
+                if sumo is None:
+                    return
+                if use_gui and stats["steps"] == 0:
+                    _center_corridor_camera(sumo)
+                _active, _halting, max_w = paint_vehicles_by_wait(
+                    sumo, wait_metric=wait_metric, threshold_s=threshold_s
+                )
+                if max_w > stats["max_wait_seen_s"]:
+                    stats["max_wait_seen_s"] = max_w
+                stats["teleports"] += int(sumo.simulation.getStartingTeleportNumber())
+                stats["steps"] += 1
+
+            gui_cmd = f"--delay {int(delay_ms)}" if (use_gui and delay_ms > 0) else None
+            sd_env = StageDCorridorEnv(
+                route_file=route_path,
+                num_seconds=total_seconds,
+                sumo_seed=seed,
+                step_callback=_watch_cb,
+                additional_sumo_cmd=gui_cmd,
+                use_gui=use_gui,
+                on_start=lambda safe_e: sumo_ref.__setitem__("sumo", safe_e.sumo),
+            )
+            try:
+                obs, _ = sd_env.reset(seed=seed)
+                done = False
+                while not done:
+                    pred, _ = model.predict(obs, deterministic=True)
+                    obs, _rw, terminated, truncated, _info = sd_env.step(pred)
+                    done = bool(terminated or truncated)
+            except Exception as exc:
+                if (
+                    "connection" in exc.__class__.__name__.lower()
+                    or "closed by sumo" in str(exc).lower()
+                    or "fatal" in exc.__class__.__name__.lower()
+                ):
+                    stats["closed_early"] = True
+                    print("sumo-gui window closed by user.", flush=True)
+                else:
+                    raise
+            finally:
+                sd_env.close()
+            print(
+                f"Watch session ended: sim_steps={stats['steps']} | max_{wait_metric}_wait={stats['max_wait_seen_s']:.1f}s | teleports={stats['teleports']}",
+                flush=True,
+            )
+            return stats
 
         extra_cmds: list[str] = []
         if use_gui and delay_ms > 0:

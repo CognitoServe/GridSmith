@@ -47,9 +47,73 @@ class ActuatedDualRingController:
         self.last_active: dict[str, list[float]] = {
             ts: [0.0] * n_mov for ts in env.ts_ids
         }
+
+        # Dynamic Stage D parameterization hooks (neutral defaults keep stock behavior unchanged).
+        self.gap_by_ts: dict[str, float] = {ts: self.max_gap_s for ts in env.ts_ids}
+        self.mov_max_greens: dict[str, list[int]] = {
+            ts: [int(env.max_green)] * n_mov for ts in env.ts_ids
+        }
+        self.ring_order_by_ts: dict[str, dict[tuple[str, int], tuple[int, ...]]] = {
+            ts: dict(self.spec.ring_movements) for ts in env.ts_ids
+        }
+        self.coord_cycle_s: float = 0.0
+        self.coord_ref_time: float = 0.0
+        self.offsets_by_ts: dict[str, float] = {ts: 0.0 for ts in env.ts_ids}
+        self.coord_strength: float = 0.0
+        self.coord_yield_extra_s: float = float(act_cfg.get("coord_yield_extra_s", 4.0))
+        self.coord_inhibit_extra_s: float = float(act_cfg.get("coord_inhibit_extra_s", 7.0))
+        self.coord_post_wave_s: float = float(act_cfg.get("coord_post_wave_s", 4.0))
+        self.coord_approach_m: float = float(act_cfg.get("coord_approach_m", 180.0))
+        self.coord_cross_wait_cap_s: float = float(act_cfg.get("coord_cross_wait_cap_s", 55.0))
+
         self.gap_outs = 0
         self.extensions_granted = 0
         self.empty_skips = 0
+        self.tuned_max_outs = 0
+        self.coord_force_offs = 0
+        self.coord_cross_defers = 0
+
+    def apply_tuner_params(
+        self,
+        mov_max_greens_by_j: Optional[dict[str, list[int]]] = None,
+        max_gap_by_j: Optional[dict[str, float]] = None,
+        ring_order_by_j: Optional[dict[str, dict[tuple[str, int], tuple[int, ...]]]] = None,
+        offsets_by_j: Optional[dict[str, float]] = None,
+        cycle_s: Optional[float] = None,
+        coord_strength: Optional[float] = None,
+    ) -> None:
+        """Update per-junction bounds, gaps, pair order, and corridor coordination offsets."""
+        if mov_max_greens_by_j is not None:
+            for ts_id, caps in mov_max_greens_by_j.items():
+                ts = self.env.traffic_signals[ts_id]
+                assert ts.kernel is not None
+                lo = int(ts.kernel.min_green)
+                hi = int(ts.kernel.max_green)
+                self.mov_max_greens[ts_id] = [max(lo, min(hi, int(c))) for c in caps]
+        if max_gap_by_j is not None:
+            for ts_id, gap_val in max_gap_by_j.items():
+                self.gap_by_ts[ts_id] = max(1.0, min(10.0, float(gap_val)))
+        if ring_order_by_j is not None:
+            for ts_id, order_map in ring_order_by_j.items():
+                cleaned: dict[tuple[str, int], tuple[int, ...]] = {}
+                for key, default_seq in self.spec.ring_movements.items():
+                    cand_seq = tuple(int(m) for m in order_map.get(key, default_seq))
+                    if set(cand_seq) == set(default_seq) and len(cand_seq) == len(default_seq):
+                        cleaned[key] = cand_seq
+                    else:
+                        cleaned[key] = default_seq
+                self.ring_order_by_ts[ts_id] = cleaned
+        if cycle_s is not None:
+            new_cyc = max(0.0, float(cycle_s))
+            if self.coord_cycle_s > 1.0 and new_cyc > 1.0:
+                phase_frac = (self.coord_ref_time % self.coord_cycle_s) / self.coord_cycle_s
+                self.coord_ref_time = phase_frac * new_cyc
+            self.coord_cycle_s = new_cyc
+        if offsets_by_j is not None:
+            for ts_id, off in offsets_by_j.items():
+                self.offsets_by_ts[ts_id] = float(off)
+        if coord_strength is not None:
+            self.coord_strength = max(0.0, min(1.0, float(coord_strength)))
 
     def _update_movement_detectors(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
         """Update vehicle extension / gap timers for one GREEN movement; return True if gapped out."""
@@ -102,17 +166,86 @@ class ActuatedDualRingController:
         return (
             elapsed >= kernel.min_green
             and elapsed >= self.hold_until[ts_id][mov_idx]
-            and (elapsed - self.last_active[ts_id][mov_idx]) >= self.max_gap_s
+            and (elapsed - self.last_active[ts_id][mov_idx]) >= self.gap_by_ts.get(ts_id, self.max_gap_s)
         )
+
+    def _barrier_max_wait_s(self, ts: SafeTrafficSignal, barrier_name: str) -> float:
+        """Return max accumulated vehicle wait time (s) among lanes in barrier_name."""
+        kernel = ts.kernel
+        assert kernel is not None
+        sumo = self.env.sumo
+        max_w = 0.0
+        for m in self.spec.barrier_movements[barrier_name]:
+            for lane in kernel.mov_in_lanes[m]:
+                for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
+                    w = float(sumo.vehicle.getWaitingTime(veh_id))
+                    if w > max_w:
+                        max_w = w
+        return max_w
+
+    def _main_wave_expected(self, ts: SafeTrafficSignal) -> bool:
+        """Return True if MAIN already has a call or has approaching vehicles upstream."""
+        if self._barrier_has_call(ts, "MAIN"):
+            return True
+        kernel = ts.kernel
+        assert kernel is not None
+        sumo = self.env.sumo
+        for m in self.spec.barrier_movements["MAIN"]:
+            for lane in kernel.mov_in_lanes[m]:
+                lane_len = kernel.lane_lengths[lane]
+                for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
+                    dist = lane_len - float(sumo.vehicle.getLanePosition(veh_id))
+                    if dist <= self.coord_approach_m:
+                        return True
+        return False
+
+    def _coord_wants_main_now(self, ts: SafeTrafficSignal, clearance_s: float) -> tuple[bool, bool]:
+        """Return (should_yield_cross, should_defer_cross_start) from coordination clock."""
+        if self.coord_strength <= 0.05 or self.coord_cycle_s <= 1.0:
+            return False, False
+        cycle_s = self.coord_cycle_s
+        sim_t = self.coord_ref_time
+        offset = float(self.offsets_by_ts.get(ts.id, 0.0))
+        time_to_wave = (offset - sim_t) % cycle_s
+        since_wave = (sim_t - offset) % cycle_s
+
+        yield_thresh = clearance_s + self.coord_strength * self.coord_yield_extra_s
+        inhibit_pre = clearance_s + self.coord_strength * self.coord_inhibit_extra_s
+        inhibit_post = self.coord_strength * self.coord_post_wave_s
+
+        in_yield_win = time_to_wave <= yield_thresh
+        in_inhibit_win = (time_to_wave <= inhibit_pre) or (since_wave <= inhibit_post)
+        if not (in_yield_win or in_inhibit_win):
+            return False, False
+        if not self._main_wave_expected(ts):
+            return False, False
+        if self._barrier_max_wait_s(ts, "CROSS") >= self.coord_cross_wait_cap_s:
+            return False, False
+        return in_yield_win, in_inhibit_win
 
     def _should_retire_green(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
         """Return True if an active GREEN movement should retire this tick."""
         kernel = ts.kernel
         assert kernel is not None
         gapped = self._update_movement_detectors(ts, mov_idx)
-        if gapped and kernel.states[mov_idx] == "GREEN":
+        if kernel.states[mov_idx] != "GREEN":
+            return False
+        cap_s = self.mov_max_greens.get(ts.id, [kernel.max_green] * kernel.n_mov)[mov_idx]
+        if kernel.elapsed[mov_idx] >= cap_s and kernel.elapsed[mov_idx] >= kernel.min_green:
+            self.tuned_max_outs += 1
+            return True
+        if gapped:
             self.gap_outs += 1
             return True
+        if (
+            self.spec.barriers[mov_idx] == "CROSS"
+            and kernel.elapsed[mov_idx] >= kernel.min_green
+        ):
+            clearance_s = float(kernel.yellow_time + kernel.all_red_time)
+            should_yield, _ = self._coord_wants_main_now(ts, clearance_s)
+            if should_yield:
+                self.coord_force_offs += 1
+                return True
         return False
 
     def _on_movement_start(self, ts: SafeTrafficSignal, mov_idx: int) -> None:
@@ -155,10 +288,11 @@ class ActuatedDualRingController:
         assert kernel is not None
         r_choice = self.ring_choice[ts.id]
         served = self.served_in_visit[ts.id]
+        order_map = self.ring_order_by_ts.get(ts.id, self.spec.ring_movements)
         for r in (1, 2):
             if r_choice[r] is not None:
                 continue
-            for cand in self.spec.ring_movements[(bar_name, r)]:
+            for cand in order_map[(bar_name, r)]:
                 if check_served and cand in served:
                     continue
                 if kernel.cooldown_s[cand] > 0:
@@ -174,6 +308,7 @@ class ActuatedDualRingController:
 
     def select_actions(self) -> dict[str, frozenset[int]]:
         """Update Ring 1 / Ring 2 decisions for each junction and return requested movements."""
+        self.coord_ref_time += 1.0
         actions: dict[str, frozenset[int]] = {}
         for ts_id, ts in self.env.traffic_signals.items():
             kernel = ts.kernel
@@ -196,33 +331,44 @@ class ActuatedDualRingController:
                     r_choice[r] = None
 
             bar = self.barrier[ts_id]
+            clearance_s = float(kernel.yellow_time + kernel.all_red_time)
+            _coord_yield, coord_defer_cross = self._coord_wants_main_now(ts, clearance_s)
             if bar == "IDLE":
                 if self._barrier_has_call(ts, "MAIN"):
                     bar = "MAIN"
                     self.barrier[ts_id] = bar
                     self.served_in_visit[ts_id].clear()
                 elif self._barrier_has_call(ts, "CROSS"):
-                    bar = "CROSS"
-                    self.barrier[ts_id] = bar
-                    self.served_in_visit[ts_id].clear()
+                    if coord_defer_cross:
+                        self.coord_cross_defers += 1
+                    else:
+                        bar = "CROSS"
+                        self.barrier[ts_id] = bar
+                        self.served_in_visit[ts_id].clear()
 
             if bar in ("MAIN", "CROSS"):
                 other_bar = "CROSS" if bar == "MAIN" else "MAIN"
-                self._assign_free_rings(ts, bar, check_served=True)
+                if not (bar == "CROSS" and coord_defer_cross):
+                    self._assign_free_rings(ts, bar, check_served=True)
 
                 # When both rings are idle and no unserved waiting calls remain in this barrier, cross or rest.
+                cross_blocked_by_coord = bar == "CROSS" and coord_defer_cross
                 if (
                     r_choice[1] is None
                     and r_choice[2] is None
-                    and not self._barrier_has_call(ts, bar, unserved_only=True)
+                    and (cross_blocked_by_coord or not self._barrier_has_call(ts, bar, unserved_only=True))
                     and self._barrier_clear(ts, bar)
                 ):
-                    if self._barrier_has_call(ts, other_bar):
+                    if self._barrier_has_call(ts, other_bar) and not (
+                        other_bar == "CROSS" and coord_defer_cross
+                    ):
                         self.barrier[ts_id] = other_bar
                         self.served_in_visit[ts_id].clear()
-                    elif self._barrier_has_call(ts, bar):
+                    elif self._barrier_has_call(ts, bar) and not cross_blocked_by_coord:
                         self.served_in_visit[ts_id].clear()
                     else:
+                        if other_bar == "CROSS" and coord_defer_cross and self._barrier_has_call(ts, "CROSS"):
+                            self.coord_cross_defers += 1
                         self.barrier[ts_id] = "IDLE"
                         self.served_in_visit[ts_id].clear()
 
