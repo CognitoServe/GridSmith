@@ -820,3 +820,36 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
      * Instead of letting `J1 EB_SL` drain the heavy eastbound platoon in `~41` long greens/h averaging **`39.05 s`** (`26.3` cars/green, `0` residual queue), `C1` chops `J1 EB_SL` into **`76.6–85` starts/h** averaging **`17.8–19.3 s`** (`seed 501`: `33/85` = **`38.8%` cut at `8–10 s`**, only `8/85` reaching `36–60 s` vs Actuated `23/41`).
      * Out of `85` `EB_SL` green endings on `J1 seed 501`, **`60` (`70.6%`) occurred while `EB_SL` still had halted cars or active calls inside `45 m`**: `C1` jumped prematurely to cross-road pairs **`35` times** (`22 × P5_NS_SL`, `8 × P6_NS_R`, `3 × P7_NB_ALL`, `2 × P8_SB_ALL`) and to opposing/right main pairs **`15` times** (`10 × P4_WB_ALL`, `5 × P2_EW_R`) — including cutting `EB_SL` at `t = 434 s` after just `8 s` with **`11` halted cars still queued** (`P6_NS_R`). Meanwhile `EB_R` (`82–85 × 8.5–9.0 s` vs Actuated `40.8 × 15.6 s`) and `WB_SL` (`72–73 × 8.1–8.4 s` vs `41 × 13.1 s`) are repeatedly started for `1.7–3.7` cars/green.
 * **Implication for Items 2 & 3:** Fixed committed greens and greedy `2 s` step switching lose to `1 s` loop actuation because they either lose responsiveness or break platoons into `8–10 s` fragments under `L1 ≈ 4.21 s`. This motivates tuning Actuated Dual-Ring from a **cycle-level** corridor agent (`Stage D`) while keeping `1 s` loop actuation underneath.
+
+
+---
+
+## 2026-12-15 — Item 2: Committed-Green Countdown Test (`rule-based`, Validation Seeds `501..905`)
+
+* **Design (`baselines/committed_green.py`, `config/settings.toml` `[baselines.committed_green]`):**
+  * At each movement's `GREEN` start, counts currently queued/waiting cars in that movement (`sum(halted)` inside `committed_green`, with `4 s + 2 s * queued_cars`, clamped to `[8, 60]` s safety limits).
+  * Holds green for the committed length (no mid-green extension; spillback gate after `8 s` `min_green` still active) so drivers can be shown an exact per-green countdown timer from second `0`.
+  * Evaluated across `3 scenarios × 5 validation seeds × {No CD, CD}` (`30` runs) on `synthetic_3j` with `v2-calibrated` drivers and verified via `tests/test_committed_green.py` + `tests/test_actuated_dual_ring.py` (`7/7` tests OK).
+
+* **Summary Results (`0/30` collapsed, `0` teleports, `0` safety violations):**
+
+| Scenario | Controller (`CD?`) | Avg Wait (s) | Max Wait (s) | Throughput | ResQ mean (`max`) | Avg Green (s) | Cycle (s) | Lost Time (s/h) | Collapses |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Morning` | `committed_green` (`No`) | `49.28 ± 1.63` | `190.4` | `99.53%` | `0.004` (`1`) | `12.22` | `73.20` | `4156.8` | `0/5` |
+| `Morning` | `committed_green` (`CD`) | `43.72 ± 2.21` | `182.4` | `99.66%` | `0.006` (`1`) | `11.88` | `70.76` | `4200.4` | `0/5` |
+| `Evening` | `committed_green` (`No`) | `50.24 ± 1.63` | `204.4` | `99.98%` | `0.000` (`1`) | `12.33` | `74.28` | `4141.2` | `0/5` |
+| `Evening` | `committed_green` (`CD`) | `45.31 ± 0.61` | `191.6` | `100.08%` | `0.002` (`1`) | `11.94` | `72.71` | `4199.6` | `0/5` |
+| `Off-Peak` | `committed_green` (`No`) | `19.48 ± 0.95` | `111.6` | `99.96%` | `0.000` (`1`) | `8.27` | `49.55` | `4904.4` | `0/5` |
+| `Off-Peak` | `committed_green` (`CD`) | `18.52 ± 0.40` | `100.2` | `99.82%` | `0.000` (`1`) | `8.26` | `49.92` | `4910.2` | `0/5` |
+
+* **Paired Validation Comparisons (`results/committed_green_val/committed_green_paired_vs_baselines.csv`, 5 seeds each):**
+  * **Countdown start-up benefit (`CD` minus `No CD`):** Morning **`-5.56 s` (`5/5` seeds)**, Evening **`-4.93 s` (`5/5` seeds)**, Off-Peak **`-0.96 s` (`4/5` seeds)**.
+  * **vs `actuated_dual_ring` (`2.0/3.0`, `No CD`: `37.30 / 37.05 / 16.16 s`):**
+    * `Committed-Green (No CD)` loses **`0/5`** everywhere (`+11.98 s` M, `+13.18 s` E, `+3.32 s` O).
+    * Even WITH Bangkok countdown, `Committed-Green (CD)` still loses **`0/5`** in every scenario (`+6.42 s` M, `+8.26 s` E, `+2.36 s` O).
+  * **vs `coordinated_fixed_time (CD)`:** Morning `+1.48 s` (`1/5`), Evening `+3.59 s` (`0/5`), Off-Peak **`-24.98 s` (`5/5`: `18.52 vs 43.50 s`)**.
+  * **vs `scats (CD)`:** beats `SCATS (CD)` **`5/5` M (`-6.01 s`)**, `3/5` E (`-4.42 s`), **`5/5` O (`-24.62 s`)**.
+  * **vs `max_pressure (12 s, No CD)`:** wins **`5/5` everywhere** (`-14.53 s` M, `-17.66 s` E, `-2.50 s` O).
+
+* **Takeaways:** Pre-committing `4 + 2*q` works far better than fixed-time off-peak and clears initial queues completely (`ResQ ≈ 0.000–0.006`), and adding a countdown cuts peak wait by `~5.0–5.6 s`. Yet locking the green duration at second `0` misses vehicles arriving onto the back of the queue while the platoon is discharging (`avg green ~11.9 s` vs `Actuated` extending longer on live platoons), so live loop actuation (`No CD`) still beats `Committed-Green (CD)` on `5/5` seeds in every scenario. Next: **Item 3 (`Stage D`)** keeps `1 s` loop actuation underneath and learns cycle-level `max_green`, `gap`, pair order, and corridor offsets.
+* **Artifacts:** `baselines/committed_green.py`, `baselines/actuated_dual_ring.py` (extracted hooks), `baselines/run_baselines.py` (`--committed-green-val`), `agents/watch_checkpoint.py`, `config/settings.toml`, `tests/test_committed_green.py`, `results/committed_green_val/`.

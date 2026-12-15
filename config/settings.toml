@@ -152,6 +152,13 @@ tune_extensions_s = [2.0, 2.5, 3.0]
 tune_max_gaps_s = [3.0, 3.5, 4.0]
 tuning_results_dir = "results/actuated_tuning_val"
 
+[baselines.committed_green]
+step_seconds = 1              # 1-second barrier/ring controller step
+base_green_s = 4.0            # Fixed green base committed at start of each green
+per_queued_car_s = 2.0        # Extra committed green per stopped car queued at green start
+skip_empty_movements = true   # Skip movements with no waiting/calling cars
+results_dir = "results/committed_green_val"
+
 [baselines.scats]
 results_dir = "results/scats_val"
 min_cycle_s = 50              # Corridor common cycle lower bound (realized floor >= 56s due to 8s minG + 6s clr)

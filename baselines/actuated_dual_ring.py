@@ -105,6 +105,20 @@ class ActuatedDualRingController:
             and (elapsed - self.last_active[ts_id][mov_idx]) >= self.max_gap_s
         )
 
+    def _should_retire_green(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
+        """Return True if an active GREEN movement should retire this tick."""
+        kernel = ts.kernel
+        assert kernel is not None
+        gapped = self._update_movement_detectors(ts, mov_idx)
+        if gapped and kernel.states[mov_idx] == "GREEN":
+            self.gap_outs += 1
+            return True
+        return False
+
+    def _on_movement_start(self, ts: SafeTrafficSignal, mov_idx: int) -> None:
+        """Hook invoked when a RED movement is committed to start GREEN."""
+        return None
+
     def _has_call(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
         """Check whether a movement has demand and is not blocked by downstream spillback."""
         kernel = ts.kernel
@@ -135,6 +149,29 @@ class ActuatedDualRingController:
                 return True
         return False
 
+    def _assign_free_rings(self, ts: SafeTrafficSignal, bar_name: str, check_served: bool = True) -> None:
+        """Assign each idle ring to its next eligible movement within bar_name."""
+        kernel = ts.kernel
+        assert kernel is not None
+        r_choice = self.ring_choice[ts.id]
+        served = self.served_in_visit[ts.id]
+        for r in (1, 2):
+            if r_choice[r] is not None:
+                continue
+            for cand in self.spec.ring_movements[(bar_name, r)]:
+                if check_served and cand in served:
+                    continue
+                if kernel.cooldown_s[cand] > 0:
+                    continue
+                if not self._has_call(ts, cand):
+                    self.empty_skips += 1
+                    continue
+                if all(kernel.states[f] == "RED" for f in kernel.mov_foes[cand]):
+                    r_choice[r] = cand
+                    served.add(cand)
+                    self._on_movement_start(ts, cand)
+                    break
+
     def select_actions(self) -> dict[str, frozenset[int]]:
         """Update Ring 1 / Ring 2 decisions for each junction and return requested movements."""
         actions: dict[str, frozenset[int]] = {}
@@ -142,10 +179,10 @@ class ActuatedDualRingController:
             kernel = ts.kernel
             assert kernel is not None
 
-            gapped = [self._update_movement_detectors(ts, m) for m in range(kernel.n_mov)]
             r_choice = self.ring_choice[ts_id]
+            retire = [self._should_retire_green(ts, m) for m in range(kernel.n_mov)]
 
-            # 1. Retire movements that maxed out, gapped out, or hit downstream spillback after min_green.
+            # 1. Retire movements that maxed out, finished green, or hit downstream spillback after min_green.
             for r in (1, 2):
                 curr = r_choice[r]
                 if curr is None:
@@ -155,9 +192,8 @@ class ActuatedDualRingController:
                 elif kernel.elapsed[curr] >= kernel.min_green and kernel.is_spillback_blocked(curr):
                     r_choice[r] = None
                     kernel._tick_cut[curr] = True
-                elif gapped[curr]:
+                elif retire[curr]:
                     r_choice[r] = None
-                    self.gap_outs += 1
 
             bar = self.barrier[ts_id]
             if bar == "IDLE":
@@ -172,22 +208,7 @@ class ActuatedDualRingController:
 
             if bar in ("MAIN", "CROSS"):
                 other_bar = "CROSS" if bar == "MAIN" else "MAIN"
-                served = self.served_in_visit[ts_id]
-
-                # Assign each free ring to its next called, unserved movement inside current barrier.
-                for r in (1, 2):
-                    if r_choice[r] is not None:
-                        continue
-                    for cand in self.spec.ring_movements[(bar, r)]:
-                        if cand in served or kernel.cooldown_s[cand] > 0:
-                            continue
-                        if not self._has_call(ts, cand):
-                            self.empty_skips += 1
-                            continue
-                        if all(kernel.states[f] == "RED" for f in kernel.mov_foes[cand]):
-                            r_choice[r] = cand
-                            served.add(cand)
-                            break
+                self._assign_free_rings(ts, bar, check_served=True)
 
                 # When both rings are idle and no unserved waiting calls remain in this barrier, cross or rest.
                 if (
@@ -205,20 +226,9 @@ class ActuatedDualRingController:
                         self.barrier[ts_id] = "IDLE"
                         self.served_in_visit[ts_id].clear()
 
-                    # Assign immediately if the new active barrier already has clean calls.
                     new_bar = self.barrier[ts_id]
                     if new_bar in ("MAIN", "CROSS"):
-                        for r in (1, 2):
-                            for cand in self.spec.ring_movements[(new_bar, r)]:
-                                if kernel.cooldown_s[cand] > 0:
-                                    continue
-                                if not self._has_call(ts, cand):
-                                    self.empty_skips += 1
-                                    continue
-                                if all(kernel.states[f] == "RED" for f in kernel.mov_foes[cand]):
-                                    r_choice[r] = cand
-                                    self.served_in_visit[ts_id].add(cand)
-                                    break
+                        self._assign_free_rings(ts, new_bar, check_served=False)
 
             req = frozenset(m for m in (r_choice[1], r_choice[2]) if m is not None)
             actions[ts_id] = req
