@@ -8,14 +8,28 @@ from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, SafeTraf
 class ActuatedDualRingController:
     """Two-ring per-movement actuated controller behind a Main/Cross barrier."""
 
-    def __init__(self, env: SafeSumoEnvironment, cfg: dict) -> None:
+    def __init__(
+        self,
+        env: SafeSumoEnvironment,
+        cfg: dict,
+        green_extension_override: Optional[float] = None,
+        max_gap_override: Optional[float] = None,
+    ) -> None:
         self.env = env
         self.spec = env.dual_ring_spec
         act_cfg = cfg["baselines"]["actuated_dual_ring"]
         self.detector_zone_m = float(act_cfg.get("detector_zone_m", 35.0))
         self.stopbar_hold_m = float(act_cfg.get("stopbar_hold_m", 12.0))
-        self.green_extension_s = float(act_cfg.get("green_extension_s", 2.5))
-        self.max_gap_s = float(act_cfg.get("max_gap_s", 3.5))
+        self.green_extension_s = (
+            float(green_extension_override)
+            if green_extension_override is not None
+            else float(act_cfg.get("green_extension_s", 2.5))
+        )
+        self.max_gap_s = (
+            float(max_gap_override)
+            if max_gap_override is not None
+            else float(act_cfg.get("max_gap_s", 3.5))
+        )
         self.skip_empty = bool(act_cfg.get("skip_empty_movements", True))
 
         n_mov = len(self.spec.movement_names)
@@ -227,6 +241,8 @@ def run_episode(
     spillback_enabled_override: Optional[bool] = None,
     track_spillback_exposure: bool = False,
     countdown_enabled: bool = False,
+    green_extension_override: Optional[float] = None,
+    max_gap_override: Optional[float] = None,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
     if countdown_enabled:
@@ -270,7 +286,12 @@ def run_episode(
         env.reset(seed=seed)
         if on_start is not None:
             on_start(env)
-        controller = ActuatedDualRingController(env, cfg)
+        controller = ActuatedDualRingController(
+            env,
+            cfg,
+            green_extension_override=green_extension_override,
+            max_gap_override=max_gap_override,
+        )
         done = {"__all__": False}
         while not done["__all__"]:
             actions = controller.select_actions()

@@ -667,3 +667,22 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 
 * **Takeaways:** `0/30` collapsed runs, `0` teleports, `0` safety violations. `SCATS (No CD)` clearly beats static `Fixed-Time No CD` in every scenario (`-11.6 s` M, `-8.5 s` E, `-19.5 s` O) and beats `Coordinated FT No CD` off-peak (`52.89 vs 84.90 s`). With countdown (`SCATS CD`), peak cycle lengths drop from `~122 s -> ~100–102 s`, beating `Max-Pressure (12s)` **`5/5`** in Morning & Evening (`-8.5 / -13.2 s`) and edging out `Coordinated FT CD` **`4/5`** Off-Peak (`43.14 vs 43.50 s`). It trails `Actuated DR` because SCATS serves a full pre-locked round rather than skipping empty minor right-turn movements on demand.
 * **Artifacts:** `results/scats_val/` (`scats_runs.csv`, `scats_summary.csv`, `scats_paired_vs_baselines.csv`, `scats_vs_all_summary.csv`, `scats_movement_summary.csv`, `scats_comparison.png`).
+
+
+---
+
+## 2026-12-15 — Item 2b: Actuated Dual-Ring Parameter Tuning (`extension × max_gap`, Val Seeds `501–905`)
+
+* **Grid (`[baselines.actuated_dual_ring]`, `135` validation runs = `3 × 3 × 3 scenarios × 5 seeds`):**
+  * `green_extension_s in [2.0, 2.5, 3.0]` × `max_gap_s in [3.0, 3.5, 4.0]`, keeping calibrated drivers, `8 s` safety min green, `60 s` max green, `80%` spillback gate, skip empty movements, no countdown.
+
+| `ext (s)` | `max_gap (s)` | Status | Overall Mean (`s`) | Morning (`s`) | Evening (`s`) | Off-Peak (`s`) | Mean `MaxWait` (`s`) | Avg Green (`s`) | `ResQ Mean (Max)` | `Tput % Dem` | Collapsed | Tel |
+| :---: | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: |
+| **`2.0`** | **`3.0`** | **SELECTED (Official)** | **`30.170`** | **`37.30`** | **`37.05`** | **`16.16`** | **`159.1`** | `11.78` | **`0.00` (`0`)** | `99.97%` | **`0/15`** | **`0`** |
+| `2.5` / `3.0` | `3.0` | Tied on 1s ticks | `30.170` | `37.30` | `37.05` | `16.16` | `159.1` | `11.78` | `0.00` (`0`) | `99.97%` | `0/15` | `0` |
+| `2.0` / `2.5` / `3.0` | `3.5` / `4.0` | Prior default `(2.5, 3.5)` | `33.357` | `41.98` | `40.70` | `17.39` | `170.6` | `12.94` | `0.00` (`0`) | `99.99%` | `0/15` | `0` |
+
+* **Why `(2.0 s, 3.0 s)` wins and collapses discrete tiers cleanly:** Because the loop controller polls at integer `step_seconds = 1 s`, `max_gap_s = 3.0` cuts idle trailing green `1 s` earlier than `3.5 / 4.0` (both firing at `4 s` integer gap), raising gap-outs/h (`993.7 vs 935.5`) and trimming excess green (`11.78 s vs 12.94 s`) with zero residual queue (`0.00`) and zero collapses (`0/15`). All three `ext` values coincide once `elapsed` reaches a `3 s` idle gap after the `45 m` detector entry; we adopt `(2.0 s, 3.0 s)` as the official `[baselines.actuated_dual_ring]` baseline.
+* **Impact on official validation rankings (Seeds `501–905`):**
+  * **Actuated DR `(2.0 / 3.0)`** drops wait in every scenario (`37.30 ± 2.15 s` Morning, `37.05 ± 1.21 s` Evening, `16.16 ± 0.88 s` Off-Peak) and now sweeps **`5/5` seeds** even against `Coordinated FT + Countdown` (`-4.94 s` M, `-4.67 s` E, `-27.34 s` O), `SCATS + CD` (`-12.43 s` M, `-12.67 s` E, `-26.98 s` O), `Max-Pressure 12 s` (`-20.95 s` M, `-25.92 s` E, `-4.86 s` O), and `stage_c1_dr` (`10/10` in all 3 scenarios: `-27.23 s` M, `-32.03 s` E, `-14.37 s` O).
+* **Artifacts:** `results/actuated_tuning_val/` (`tuning_runs.csv`, `tuning_summary.csv`, `tuning_selection.csv`, `tuning_heatmap.png`), updated `config/settings.toml`, `results/dual_ring_baselines_val/`, `results/startup_delay_val/`, `results/scats_val/`, `results/stage_c1_dual_ring/`.

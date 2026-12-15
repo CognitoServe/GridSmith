@@ -1,4 +1,4 @@
 baseline,scenario,total_seed_pairs,c1_wins,baseline_wins,wait_diff_mean_s,wait_diff_std_s,max_wait_diff_mean_s,c1_res_q_mean,c1_res_q_max
-actuated_dual_ring,evening,10,0,10,28.389999999999997,10.021715311151969,113.8,0.294,25
-actuated_dual_ring,morning,10,0,10,22.541,8.180266838896857,92.0,0.197,21
-actuated_dual_ring,offpeak,10,0,10,13.14,1.7061978522759629,62.9,0.001,1
+actuated_dual_ring,evening,10,0,10,32.034,10.09959867189451,123.8,0.294,25
+actuated_dual_ring,morning,10,0,10,27.228999999999996,7.46412970293404,109.0,0.197,21
+actuated_dual_ring,offpeak,10,0,10,14.368,1.7124822789026333,70.3,0.001,1

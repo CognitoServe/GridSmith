@@ -145,9 +145,12 @@ max_red_wait = 90             # Anti-starvation cap in seconds when a movement h
 step_seconds = 1              # 1-second loop detector polling step
 detector_zone_m = 45.0        # Upstream passage/dilemma-zone ahead of stop line (m)
 stopbar_hold_m = 12.0         # Queue-discharge presence zone near stop line (m)
-green_extension_s = 2.5       # Extend green by ~2.5 s per newly arriving car
-max_gap_s = 3.5               # End movement when gap since last active car >= max_gap_s
+green_extension_s = 2.0       # Official tuned extension (s) per newly arriving car (2b selection)
+max_gap_s = 3.0               # Official tuned max idle gap (s) before gapping out (2b selection)
 skip_empty_movements = true   # Skip movements with no waiting/calling cars
+tune_extensions_s = [2.0, 2.5, 3.0]
+tune_max_gaps_s = [3.0, 3.5, 4.0]
+tuning_results_dir = "results/actuated_tuning_val"
 
 [baselines.scats]
 results_dir = "results/scats_val"

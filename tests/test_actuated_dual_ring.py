@@ -203,6 +203,31 @@ class TestActuatedAndMaxPressureDualRing(unittest.TestCase):
             viol = check_dual_ring_trace_safety(trace, self.foes, self.timings, max_green_s=60, spec=self.spec)
             self.assertEqual(viol, 0, f"{mode} had {viol} safety violations!")
 
+    def test_actuated_override_parameters_apply(self) -> None:
+        """green_extension_override and max_gap_override update ActuatedDualRingController cleanly."""
+        val_route = str(ROOT / self.cfg["training"]["stage_c1"]["val_demand_dir"] / "offpeak_seed501.rou.xml")
+        env = SafeSumoEnvironment(
+            route_file=val_route,
+            num_seconds=30,
+            delta_time=1,
+            fixed_ts=False,
+            single_agent=False,
+            observation_class=NullObservationFunction,
+            reward_fn=lambda _ts: 0.0,
+            skip_empty_movements=True,
+            sumo_warnings=False,
+            sumo_seed=501,
+        )
+        try:
+            env.reset(seed=501)
+            ctrl = ActuatedDualRingController(
+                env, self.cfg, green_extension_override=2.0, max_gap_override=3.0
+            )
+            self.assertAlmostEqual(ctrl.green_extension_s, 2.0)
+            self.assertAlmostEqual(ctrl.max_gap_s, 3.0)
+        finally:
+            env.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

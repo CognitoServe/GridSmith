@@ -908,6 +908,8 @@ def evaluate_run(
     bottleneck_cfg: dict | None = None,
     startup_delay_s: float | None = None,
     countdown_enabled: bool = False,
+    act_ext_s: float | None = None,
+    act_gap_s: float | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -963,7 +965,7 @@ def evaluate_run(
             run_route_file = prepare_route_with_startup_delay(
                 Path(route_file), tmp_dir / "route_with_startup.rou.xml", float(startup_delay_s)
             )
-        ep_info = runner_mod.run_episode(
+        ep_kwargs: dict = dict(
             route_file=run_route_file,
             seed=seed,
             total_seconds=total_s,
@@ -978,6 +980,10 @@ def evaluate_run(
             track_spillback_exposure=track_spillback_exposure,
             countdown_enabled=countdown_enabled,
         )
+        if controller_name == "actuated_dual_ring" and (act_ext_s is not None or act_gap_s is not None):
+            ep_kwargs["green_extension_override"] = act_ext_s
+            ep_kwargs["max_gap_override"] = act_gap_s
+        ep_info = runner_mod.run_episode(**ep_kwargs)
         cycle_override = None
         if controller_name in ("fixed_time", "coordinated_fixed_time"):
             plan = fixed_time.resolve_scenario_plan(
@@ -1007,6 +1013,13 @@ def evaluate_run(
             countdown_enabled=countdown_enabled,
         )
 
+    if controller_name == "actuated_dual_ring":
+        row["act_extension_s"] = (
+            float(act_ext_s) if act_ext_s is not None else float(cfg["baselines"]["actuated_dual_ring"]["green_extension_s"])
+        )
+        row["act_max_gap_s"] = (
+            float(act_gap_s) if act_gap_s is not None else float(cfg["baselines"]["actuated_dual_ring"]["max_gap_s"])
+        )
     row["_movement_rows"] = movement_rows
     return row, junction_rows
 
@@ -1213,12 +1226,16 @@ def build_val_paired_comparison(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
 
 
 def _run_task(task: tuple) -> tuple[dict, list[dict]]:
-    """Worker entrypoint for parallel baseline execution (10-tuple or 11-tuple with min_green_override)."""
+    """Worker entrypoint for parallel baseline execution (10, 11, or 13-tuple with optional overrides)."""
+    act_ext_s = None
+    act_gap_s = None
     if len(task) == 10:
         max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en = task
         min_green_ov = None
-    else:
+    elif len(task) == 11:
         max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en, min_green_ov = task
+    else:
+        max_green_s, ctrl, scenario, seed, route_dir_str, sb_override, track_exp, bn_cfg, sd_s, cd_en, min_green_ov, act_ext_s, act_gap_s = task
     cfg = load_config()
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -1240,6 +1257,8 @@ def _run_task(task: tuple) -> tuple[dict, list[dict]]:
         bottleneck_cfg=bn_cfg,
         startup_delay_s=sd_s,
         countdown_enabled=bool(cd_en),
+        act_ext_s=act_ext_s,
+        act_gap_s=act_gap_s,
     )
 
 
@@ -1610,6 +1629,114 @@ def build_scats_paired_table(scats_df: pd.DataFrame, ref_df: pd.DataFrame) -> pd
     return pd.DataFrame(rows)
 
 
+def select_best_actuated_tuning(
+    tune_df: pd.DataFrame,
+    default_ext: float = 2.5,
+    default_gap: float = 3.5,
+) -> pd.DataFrame:
+    """Rank (act_extension_s, act_max_gap_s) candidates requiring 0 collapses, 0 teleports, and 0 violations."""
+    rows: list[dict] = []
+    for (ext_s, gap_s), sub in tune_df.groupby(["act_extension_s", "act_max_gap_s"]):
+        sc_waits = {sc: float(sub[sub["scenario"] == sc]["avg_waiting_time_s"].mean()) for sc in SCENARIOS if not sub[sub["scenario"] == sc].empty}
+        sc_resq = {sc: float(sub[sub["scenario"] == sc]["residual_queue_after_green_mean"].mean()) for sc in SCENARIOS if not sub[sub["scenario"] == sc].empty}
+        cols = int(sub["collapsed"].sum())
+        tel = int(sub["teleports"].sum())
+        viol = int(sub["safety_violations"].sum())
+        eligible = (cols == 0) and (tel == 0) and (viol == 0)
+        overall_wait = round(sum(sc_waits.values()) / max(1, len(sc_waits)), 3)
+        rows.append(
+            {
+                "act_extension_s": float(ext_s),
+                "act_max_gap_s": float(gap_s),
+                "eligible": eligible,
+                "overall_avg_wait_s": overall_wait,
+                "morning_avg_wait_s": round(sc_waits.get("morning", float("nan")), 2),
+                "evening_avg_wait_s": round(sc_waits.get("evening", float("nan")), 2),
+                "offpeak_avg_wait_s": round(sc_waits.get("offpeak", float("nan")), 2),
+                "overall_max_wait_s": round(float(sub["max_waiting_time_s"].mean()), 2),
+                "res_q_mean": round(sum(sc_resq.values()) / max(1, len(sc_resq)), 4),
+                "res_q_worst_max": int(sub["residual_queue_after_green_max"].max()),
+                "throughput_pct_mean": round(float(sub["throughput_pct_demand"].mean()), 2),
+                "avg_green_s": round(float(sub["avg_green_length_s"].mean()), 2),
+                "gap_outs_mean": round(float(sub["gap_outs"].mean()), 1),
+                "collapsed_runs": cols,
+                "teleports_total": tel,
+                "violations_total": viol,
+                "total_runs": len(sub),
+                "selected": False,
+            }
+        )
+    sel_df = pd.DataFrame(rows)
+    if sel_df.empty:
+        return sel_df
+    # Prefer eligible, lowest overall_avg_wait_s, then lower max_wait, and break exact 1s-grid ties toward current default.
+    elig = sel_df[sel_df["eligible"]].copy()
+    if not elig.empty:
+        elig["is_non_default"] = [
+            0 if (abs(r.act_extension_s - default_ext) < 1e-6 and abs(r.act_max_gap_s - default_gap) < 1e-6) else 1
+            for r in elig.itertuples(index=False)
+        ]
+        winner = elig.sort_values(
+            ["overall_avg_wait_s", "overall_max_wait_s", "is_non_default", "act_extension_s", "act_max_gap_s"]
+        ).iloc[0]
+        win_mask = (
+            (sel_df["act_extension_s"] == winner["act_extension_s"])
+            & (sel_df["act_max_gap_s"] == winner["act_max_gap_s"])
+        )
+        sel_df.loc[win_mask, "selected"] = True
+    return sel_df.sort_values(
+        ["eligible", "overall_avg_wait_s", "act_extension_s", "act_max_gap_s"],
+        ascending=[False, True, True, True],
+    ).reset_index(drop=True)
+
+
+def make_actuated_tuning_heatmap(tune_summary_df: pd.DataFrame, sel_df: pd.DataFrame, out_path: Path) -> None:
+    """Plot extension x gap average waiting time heatmaps across all 3 scenarios + overall mean."""
+    exts = sorted(tune_summary_df["act_extension_s"].unique())
+    gaps = sorted(tune_summary_df["act_max_gap_s"].unique())
+    panels = list(SCENARIOS) + ["overall"]
+    fig, axes = plt.subplots(1, 4, figsize=(15.5, 4.2))
+    winner_row = sel_df[sel_df["selected"]]
+    win_key = (
+        (float(winner_row["act_extension_s"].iloc[0]), float(winner_row["act_max_gap_s"].iloc[0]))
+        if not winner_row.empty
+        else None
+    )
+    for ax, panel in zip(axes, panels):
+        grid = []
+        for e in exts:
+            row_vals = []
+            for g in gaps:
+                if panel == "overall":
+                    sub = sel_df[(sel_df["act_extension_s"] == e) & (sel_df["act_max_gap_s"] == g)]
+                    row_vals.append(float(sub["overall_avg_wait_s"].iloc[0]) if not sub.empty else float("nan"))
+                else:
+                    sub = tune_summary_df[
+                        (tune_summary_df["act_extension_s"] == e)
+                        & (tune_summary_df["act_max_gap_s"] == g)
+                        & (tune_summary_df["scenario"] == panel)
+                    ]
+                    row_vals.append(float(sub["avg_waiting_time_s_mean"].iloc[0]) if not sub.empty else float("nan"))
+            grid.append(row_vals)
+        im = ax.imshow(grid, cmap="YlGnBu", aspect="auto")
+        for i, e in enumerate(exts):
+            for j, g in enumerate(gaps):
+                val = grid[i][j]
+                is_win = win_key == (float(e), float(g))
+                lbl = f"{val:.2f}s*" if is_win else f"{val:.2f}s"
+                ax.text(j, i, lbl, ha="center", va="center", fontsize=8.5, fontweight="bold" if is_win else "normal", color="black")
+        ax.set_xticks(range(len(gaps))); ax.set_xticklabels([f"{g:.1f}s" for g in gaps])
+        ax.set_yticks(range(len(exts))); ax.set_yticklabels([f"{e:.1f}s" for e in exts])
+        ax.set_xlabel("Max Gap (s)"); ax.set_ylabel("Extension (s)")
+        ax.set_title("Overall 3-Scenario Mean" if panel == "overall" else f"{panel.capitalize()} Avg Wait")
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    fig.suptitle("Actuated Dual-Ring Grid Tuning: Extension (s) x Max Gap (s) | Val Seeds 501-905 (* = Selected)", fontsize=11.5, y=0.99)
+    fig.tight_layout(rect=[0, 0, 1, 0.92])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def make_scats_comparison_chart(combined_sum_df: pd.DataFrame, out_path: Path) -> None:
     """Plot SCATS (No CD and Countdown) vs official calibrated baselines on val seeds."""
     mp_mg = _resolve_ctrl_min_green(combined_sum_df, "max_pressure", default=12)
@@ -1899,6 +2026,11 @@ def main() -> None:
         help="Run calibrated no-countdown vs Bangkok countdown comparison on val seeds.",
     )
     parser.add_argument(
+        "--actuated-tune",
+        action="store_true",
+        help="Tune Actuated Dual-Ring green_extension_s x max_gap_s grid on validation seeds.",
+    )
+    parser.add_argument(
         "--scats-val",
         action="store_true",
         help="Run SCATS-style rule-based cycle controller (No CD and Countdown) on calibrated validation seeds.",
@@ -2001,6 +2133,22 @@ def main() -> None:
             for sc in scenarios
             for seed in seeds
         ]
+    elif args.actuated_tune:
+        act_cfg = cfg["baselines"]["actuated_dual_ring"]
+        exts = [float(v) for v in act_cfg["tune_extensions_s"]]
+        gaps = [float(v) for v in act_cfg["tune_max_gaps_s"]]
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_green_s = int(cfg["signal_timings"]["max_green"])
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / act_cfg["tuning_results_dir"]
+        tasks = [
+            (max_green_s, "actuated_dual_ring", sc, seed, str(route_dir), True, True, None, None, False, None, ext_s, gap_s)
+            for ext_s in exts
+            for gap_s in gaps
+            for sc in scenarios
+            for seed in seeds
+        ]
     elif args.scats_val:
         sc_cfg = cfg["baselines"]["scats"]
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
@@ -2079,6 +2227,28 @@ def main() -> None:
             else col
         ),
     ).reset_index(drop=True)
+
+    if args.actuated_tune:
+        new_df = new_df.sort_values(["act_extension_s", "act_max_gap_s", "scenario", "seed"]).reset_index(drop=True)
+        new_df.to_csv(out_dir / "tuning_runs.csv", index=False)
+        tune_sum = build_summary(new_df, extra_group_cols=["act_extension_s", "act_max_gap_s"])
+        tune_sum.to_csv(out_dir / "tuning_summary.csv", index=False)
+        sel_df = select_best_actuated_tuning(
+            new_df,
+            default_ext=float(cfg["baselines"]["actuated_dual_ring"]["green_extension_s"]),
+            default_gap=float(cfg["baselines"]["actuated_dual_ring"]["max_gap_s"]),
+        )
+        sel_df.to_csv(out_dir / "tuning_selection.csv", index=False)
+        make_actuated_tuning_heatmap(tune_sum, sel_df, out_dir / "tuning_heatmap.png")
+        chosen = sel_df[sel_df["selected"]]
+        best_msg = (
+            f"selected ext={float(chosen['act_extension_s'].iloc[0]):.1f}s, gap={float(chosen['act_max_gap_s'].iloc[0]):.1f}s "
+            f"(overall avg_wait={float(chosen['overall_avg_wait_s'].iloc[0]):.3f}s)"
+            if not chosen.empty
+            else "NO eligible candidate"
+        )
+        print(f"Saved Actuated Dual-Ring tuning ({len(new_df)} runs) -> {best_msg} to {out_dir}")
+        return
 
     if args.scats_val:
         new_df.to_csv(out_dir / "scats_runs.csv", index=False)
