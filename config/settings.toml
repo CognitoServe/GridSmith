@@ -190,6 +190,16 @@ block_start_s = 1200
 block_end_s = 2100
 right_turn_probs = { straight = 0.60, left = 0.15, right = 0.25 }
 
+[layout_slip_right]
+results_dir = "results/layout_slip_right_val"
+layout_dir = "network/layout_slip_right"
+net_file = "network/layout_slip_right/synthetic_3j_slip_right.net.xml"
+config_file = "network/layout_slip_right/settings.toml"
+slip_offset_m = 150.0         # Corner slip diverge/merge & +50% longer right-turn bay (150m vs 100m)
+slip_speed_mps = 8.33         # ~30 km/h free-left slip lane speed
+scenarios = ["morning", "evening", "offpeak"]
+seeds = [501, 602, 703, 804, 905]
+
 [startup_delay_study]
 results_dir = "results/startup_delay_val"
 calibration_results_dir = "results/calibration"

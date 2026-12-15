@@ -406,6 +406,7 @@ def check_trace_safety(
     timings: dict,
     max_green_s: int,
     allow_initial_mid_cycle: bool = False,
+    spec=None,
 ) -> int:
     """Delegate dual-ring per-movement safety verification to the canonical checker."""
     return check_dual_ring_trace_safety(
@@ -413,6 +414,7 @@ def check_trace_safety(
         foes=foes,
         timings=timings,
         max_green_s=max_green_s,
+        spec=spec,
         allow_initial_mid_cycle=allow_initial_mid_cycle,
     )
 
@@ -741,6 +743,7 @@ class DualRingRunRecorder:
             timings,
             max_green_s=self.max_green_s,
             allow_initial_mid_cycle=self.allow_initial_mid_cycle,
+            spec=self.spec,
         )
         avg_queue = sum(self.queue_samples) / len(self.queue_samples) if self.queue_samples else 0.0
         avg_pending = sum(self.pending_samples) / len(self.pending_samples) if self.pending_samples else 0.0
@@ -925,6 +928,7 @@ def evaluate_run(
     countdown_enabled: bool = False,
     act_ext_s: float | None = None,
     act_gap_s: float | None = None,
+    config_path: str | Path | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -987,6 +991,7 @@ def evaluate_run(
             step_callback=recorder.on_step,
             tripinfo_file=str(tripinfo_path),
             on_start=recorder.attach,
+            config_path=config_path,
             max_green_override=max_green_s,
             min_green_override=min_green_override,
             green_durations_override=green_durations_override,

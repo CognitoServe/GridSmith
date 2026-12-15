@@ -185,33 +185,90 @@ def load_network_spillback_lanes(
     """
     root = ET.parse(net_file).getroot()
     edge_lanes: dict[str, tuple[str, ...]] = {}
+    edge_to_node: dict[str, str] = {}
+    tl_nodes: set[str] = set()
+    for junc in root.findall("junction"):
+        if junc.attrib.get("type") == "traffic_light":
+            tl_nodes.add(junc.attrib["id"])
     for edge in root.findall("edge"):
         eid = edge.attrib["id"]
         if eid.startswith(":"):
             continue
         edge_lanes[eid] = tuple(l.attrib["id"] for l in edge.findall("lane"))
+        if "to" in edge.attrib:
+            edge_to_node[eid] = edge.attrib["to"]
 
+    uncontrolled_s_next: dict[str, list[str]] = {}
     conns_by_tl: dict[str, dict[int, tuple[str, str, str]]] = {}
-    for conn in root.findall("./connection[@tl]"):
-        tl = conn.attrib["tl"]
-        k = int(conn.attrib["linkIndex"])
+    for conn in root.findall("connection"):
+        tl = conn.attrib.get("tl")
         to_edge = conn.attrib["to"]
         to_lane = f"{to_edge}_{conn.attrib['toLane']}"
-        conns_by_tl.setdefault(tl, {})[k] = (conn.attrib.get("dir", ""), to_edge, to_lane)
+        if tl is not None:
+            k = int(conn.attrib["linkIndex"])
+            conns_by_tl.setdefault(tl, {})[k] = (conn.attrib.get("dir", ""), to_edge, to_lane)
+        elif conn.attrib.get("dir", "") == "s" and not conn.attrib["from"].startswith(":"):
+            if conn.attrib.get("fromLane") != conn.attrib.get("toLane"):
+                continue
+            from_lane = f"{conn.attrib['from']}_{conn.attrib['fromLane']}"
+            if to_edge in edge_lanes:
+                uncontrolled_s_next.setdefault(from_lane, []).append(to_lane)
+
+    def _expand_straight_chain(start_lane: str) -> tuple[str, ...]:
+        chain = [start_lane]
+        frontier = [start_lane]
+        seen = {start_lane}
+        hops = 0
+        while frontier and hops < 4:
+            nxt_frontier: list[str] = []
+            for lid in frontier:
+                e_id = lid.rsplit("_", 1)[0]
+                if edge_to_node.get(e_id) in tl_nodes:
+                    continue
+                for nxt_lane in uncontrolled_s_next.get(lid, []):
+                    if nxt_lane not in seen:
+                        seen.add(nxt_lane)
+                        chain.append(nxt_lane)
+                        nxt_frontier.append(nxt_lane)
+            frontier = nxt_frontier
+            hops += 1
+        return tuple(chain)
+
+    def _expand_edge_chain(start_edge: str) -> tuple[str, ...]:
+        lanes = list(edge_lanes.get(start_edge, ()))
+        if not lanes or edge_to_node.get(start_edge) in tl_nodes:
+            return tuple(lanes)
+        collected: list[str] = []
+        seen: set[str] = set()
+        for lid in lanes:
+            for exp_l in _expand_straight_chain(lid):
+                e_exp = exp_l.rsplit("_", 1)[0]
+                for el in edge_lanes.get(e_exp, (exp_l,)):
+                    if el not in seen:
+                        seen.add(el)
+                        collected.append(el)
+        return tuple(collected)
 
     out: dict[str, tuple[tuple[tuple[str, ...], ...], ...]] = {}
     for tl, conn_map in conns_by_tl.items():
         mov_groups: list[tuple[tuple[str, ...], ...]] = []
         for link_group in spec.link_groups:
             targets = [conn_map[k] for k in link_group if k in conn_map]
-            s_lanes = tuple(dict.fromkeys(tl_id for c_dir, _te, tl_id in targets if c_dir == "s"))
+            s_lanes = tuple(
+                dict.fromkeys(
+                    cl
+                    for c_dir, _te, tl_id in targets
+                    if c_dir == "s"
+                    for cl in _expand_straight_chain(tl_id)
+                )
+            )
             all_lanes = tuple(dict.fromkeys(tl_id for _c_dir, _te, tl_id in targets))
             if s_lanes:
                 mov_groups.append((s_lanes,))
             else:
                 direct = all_lanes
                 to_edges = tuple(dict.fromkeys(te for _c_dir, te, _tl in targets if te in edge_lanes))
-                edge_all = tuple(dict.fromkeys(lid for te in to_edges for lid in edge_lanes[te]))
+                edge_all = tuple(dict.fromkeys(lid for te in to_edges for lid in _expand_edge_chain(te)))
                 groups = [g for g in (direct, edge_all) if g]
                 deduped = tuple(dict.fromkeys(groups))
                 mov_groups.append(deduped)
@@ -230,22 +287,32 @@ def find_state_conflicts(state: str, foes_by_link: list[set[int]]) -> list[tuple
     return conflicts
 
 
-def check_right_vs_oncoming_straight(state: str) -> list[str]:
+def check_right_vs_oncoming_straight(state: str, spec: Optional[DualRingSpec] = None) -> list[str]:
     """Return violations if any right-turn link is green alongside oncoming straight traffic."""
-    # Links from network/synthetic_3j.net.xml:
-    # 6 (E->N right) vs 11,12 (W->E straight); 13 (W->S right) vs 4,5 (E->W straight)
-    # 2 (S->E right) vs 8 (N->S straight);     9 (N->W right) vs 1 (S->N straight)
-    opposite_straight = {
-        6: (11, 12),
-        13: (4, 5),
-        2: (8,),
-        9: (1,),
-    }
+    if spec is not None and len(state) == spec.num_links:
+        name_to_links = dict(zip(spec.movement_names, spec.link_groups))
+        pairs = (("EB_R", "WB_SL"), ("WB_R", "EB_SL"), ("NB_R", "SB_SL"), ("SB_R", "NB_SL"))
+        if all(r in name_to_links and s in name_to_links for r, s in pairs):
+            opposite_straight = {
+                r_idx: tuple(name_to_links[s_name])
+                for r_name, s_name in pairs
+                for r_idx in name_to_links[r_name]
+            }
+        else:
+            opposite_straight = {}
+    else:
+        # Links from network/synthetic_3j.net.xml:
+        opposite_straight = {
+            6: (11, 12),
+            13: (4, 5),
+            2: (8,),
+            9: (1,),
+        }
     violations: list[str] = []
     for right_idx, oncoming_indices in opposite_straight.items():
-        if state[right_idx] in ("G", "g"):
+        if right_idx < len(state) and state[right_idx] in ("G", "g"):
             for straight_idx in oncoming_indices:
-                if state[straight_idx] in ("G", "g"):
+                if straight_idx < len(state) and state[straight_idx] in ("G", "g"):
                     violations.append(
                         f"right link {right_idx} green alongside oncoming straight link {straight_idx}"
                     )
@@ -309,7 +376,7 @@ def check_dual_ring_trace_safety(
                 continue
             if j_id in foes and find_state_conflicts(state, foes[j_id]):
                 violations += 1
-            if check_right_vs_oncoming_straight(state):
+            if check_right_vs_oncoming_straight(state, spec=spec):
                 violations += 1
 
             # Each movement's links must move atomically and match a legal subset / barrier.

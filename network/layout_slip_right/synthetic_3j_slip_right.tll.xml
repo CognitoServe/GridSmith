@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<tlLogics>
+    <tlLogic id="J1" type="static" programID="0" offset="0">
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGrrrGGr" />
+        <phase duration="4" state="rryyrrryyr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrGrrrrG" />
+        <phase duration="4" state="rrrryrrrry" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrrrGGG" />
+        <phase duration="4" state="rrrrrrryyy" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGGrrrrr" />
+        <phase duration="4" state="rryyyrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GrrrrGrrrr" />
+        <phase duration="4" state="yrrrryrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rGrrrrGrrr" />
+        <phase duration="4" state="ryrrrryrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GGrrrrrrrr" />
+        <phase duration="4" state="yyrrrrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrGGrrr" />
+        <phase duration="4" state="rrrrryyrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+    </tlLogic>
+    <tlLogic id="J2" type="static" programID="0" offset="0">
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGrrrGGr" />
+        <phase duration="4" state="rryyrrryyr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrGrrrrG" />
+        <phase duration="4" state="rrrryrrrry" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrrrGGG" />
+        <phase duration="4" state="rrrrrrryyy" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGGrrrrr" />
+        <phase duration="4" state="rryyyrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GrrrrGrrrr" />
+        <phase duration="4" state="yrrrryrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rGrrrrGrrr" />
+        <phase duration="4" state="ryrrrryrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GGrrrrrrrr" />
+        <phase duration="4" state="yyrrrrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrGGrrr" />
+        <phase duration="4" state="rrrrryyrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+    </tlLogic>
+    <tlLogic id="J3" type="static" programID="0" offset="0">
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGrrrGGr" />
+        <phase duration="4" state="rryyrrryyr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrGrrrrG" />
+        <phase duration="4" state="rrrryrrrry" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrrrGGG" />
+        <phase duration="4" state="rrrrrrryyy" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrGGGrrrrr" />
+        <phase duration="4" state="rryyyrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GrrrrGrrrr" />
+        <phase duration="4" state="yrrrryrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rGrrrrGrrr" />
+        <phase duration="4" state="ryrrrryrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="GGrrrrrrrr" />
+        <phase duration="4" state="yyrrrrrrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+        <phase duration="8" minDur="8" maxDur="60" state="rrrrrGGrrr" />
+        <phase duration="4" state="rrrrryyrrr" />
+        <phase duration="2" state="rrrrrrrrrr" />
+    </tlLogic>
+</tlLogics>

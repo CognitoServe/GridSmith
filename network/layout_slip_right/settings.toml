@@ -1,0 +1,500 @@
+[network]
+name = "synthetic_3j_slip_right"
+net_file = "network/layout_slip_right/synthetic_3j_slip_right.net.xml"
+junction_ids = ["J1", "J2", "J3"]
+junction_spacing_m = 500
+entry_exit_length_m = 500
+cross_road_length_m = 300
+main_road_lanes = 3
+cross_road_lanes = 2
+main_road_speed_mps = 13.89
+cross_road_speed_mps = 11.11
+lefthand = true
+
+[signal_timings]
+delta_time = 5
+yellow_time = 4
+all_red_time = 2
+min_green = 8
+max_green = 60
+time_to_teleport = 300
+spillback_enabled = true
+spillback_threshold = 0.8
+
+[phases]
+names = ["P1_EW_SL", "P2_EW_R", "P3_EB_ALL", "P4_WB_ALL", "P5_NS_SL", "P6_NS_R", "P7_NB_ALL", "P8_SB_ALL"]
+descriptions = ["Main road: EB straight+left + WB straight+left", "Main road: EB right + WB right", "Main road: EB straight+left + EB right (all of eastbound)", "Main road: WB straight+left + WB right (all of westbound)", "Cross road: NB straight+left + SB straight+left", "Cross road: NB right + SB right", "Cross road: NB straight+left + NB right (all of northbound)", "Cross road: SB straight+left + SB right (all of southbound)"]
+states = ["rrGGrrrGGr", "rrrrGrrrrG", "rrrrrrrGGG", "rrGGGrrrrr", "GrrrrGrrrr", "rGrrrrGrrr", "GGrrrrrrrr", "rrrrrGGrrr"]
+
+[dual_ring]
+skip_empty_movements = true
+call_zone_m = 45.0
+num_links = 10
+pair_movements = [["EB_SL", "WB_SL"], ["EB_R", "WB_R"], ["EB_SL", "EB_R"], ["WB_SL", "WB_R"], ["NB_SL", "SB_SL"], ["NB_R", "SB_R"], ["NB_SL", "NB_R"], ["SB_SL", "SB_R"]]
+movements = [
+  { name = "EB_SL", barrier = "MAIN", ring = 1, links = [7, 8] },
+  { name = "WB_SL", barrier = "MAIN", ring = 2, links = [2, 3] },
+  { name = "EB_R", barrier = "MAIN", ring = 2, links = [9] },
+  { name = "WB_R", barrier = "MAIN", ring = 1, links = [4] },
+  { name = "NB_SL", barrier = "CROSS", ring = 1, links = [0] },
+  { name = "SB_SL", barrier = "CROSS", ring = 2, links = [5] },
+  { name = "NB_R", barrier = "CROSS", ring = 2, links = [1] },
+  { name = "SB_R", barrier = "CROSS", ring = 1, links = [6] },
+]
+
+[demand]
+output_dir = "demand"
+warmup_seconds = 300
+measure_seconds = 3600
+seeds = [42, 101, 202, 303, 404]
+turn_probs = { straight = 0.7, left = 0.15, right = 0.15 }
+
+[demand.vehicle_type]
+accel = 1.08
+decel = 4.5
+sigma = 0.45
+tau = 1.0
+min_gap = 2.5
+length = 4.5
+startup_delay = 0.5
+
+[demand.scenarios]
+
+[demand.scenarios.morning]
+ew_entry_vehs_per_hour = 1250
+we_entry_vehs_per_hour = 400
+cross_arm_vehs_per_hour = 180
+
+[demand.scenarios.evening]
+ew_entry_vehs_per_hour = 400
+we_entry_vehs_per_hour = 1250
+cross_arm_vehs_per_hour = 180
+
+[demand.scenarios.offpeak]
+ew_entry_vehs_per_hour = 300
+we_entry_vehs_per_hour = 300
+cross_arm_vehs_per_hour = 90
+
+[baselines]
+results_dir = "results/baselines"
+dual_ring_val_results_dir = "results/dual_ring_baselines_val"
+
+[baselines.fixed_time]
+mode = "webster_dual_ring"
+sat_flow_straight_2l = 3400.0
+sat_flow_single_1l = 1650.0
+webster_startup_lost_s = 2.0
+target_max_vc = 0.78
+min_cycle_s = 56
+max_cycle_s = 140
+green_durations = [60, 15, 15, 15]
+demo_green_durations = [25, 10, 15, 15, 15, 8, 10, 10]
+
+[baselines.coordinated_fixed_time]
+offset_mode = "peak_direction"
+
+[baselines.max_pressure]
+min_green = 12
+min_greens_to_test = [10, 12, 15]
+mp_min_green_results_dir = "results/max_pressure_min_green_val"
+max_red_wait = 90
+
+[baselines.actuated_dual_ring]
+step_seconds = 1
+detector_zone_m = 45.0
+stopbar_hold_m = 12.0
+green_extension_s = 2.0
+max_gap_s = 3.0
+skip_empty_movements = true
+tune_extensions_s = [2.0, 2.5, 3.0]
+tune_max_gaps_s = [3.0, 3.5, 4.0]
+tuning_results_dir = "results/actuated_tuning_val"
+
+[baselines.scats]
+results_dir = "results/scats_val"
+min_cycle_s = 50
+max_cycle_s = 150
+initial_cycle_s = 80
+target_ds_low = 0.85
+target_ds_high = 0.95
+ds_midpoint = 0.9
+max_cycle_step_s = 12
+ema_alpha = 0.45
+stopbar_util_zone_m = 14.0
+directional_bias_ratio = 1.15
+sat_flow_straight_2l = 3400.0
+sat_flow_single_1l = 1650.0
+headway_cal_s = 2.0
+
+[spillback_stress]
+results_dir = "results/spillback_validation"
+bottleneck_edge = "J3_to_E"
+bottleneck_speed_mps = 0.45
+bottleneck_start_s = 300
+bottleneck_end_s = 2400
+
+[stress_suite]
+results_dir = "results/stress_suite_val"
+base_scenario = "morning"
+seeds = [501, 602, 703, 804, 905]
+plus_20_scale = 1.2
+plus_35_scale = 1.35
+surge_start_s = 1200
+surge_end_s = 2100
+surge_extra_ew_veh_per_h = 750.0
+blocked_lane = "J1_to_J2_1"
+block_start_s = 1200
+block_end_s = 2100
+right_turn_probs = { straight = 0.6, left = 0.15, right = 0.25 }
+
+[layout_slip_right]
+results_dir = "results/layout_slip_right_val"
+layout_dir = "network/layout_slip_right"
+net_file = "network/layout_slip_right/synthetic_3j_slip_right.net.xml"
+config_file = "network/layout_slip_right/settings.toml"
+slip_offset_m = 150.0
+slip_speed_mps = 8.33
+scenarios = ["morning", "evening", "offpeak"]
+seeds = [501, 602, 703, 804, 905]
+
+[startup_delay_study]
+results_dir = "results/startup_delay_val"
+calibration_results_dir = "results/calibration"
+default_startup_delay_s = 0.5
+countdown_front_vehicles = 5
+countdown_zone_m = 45.0
+countdown_front_accel = 1.3
+countdown_front_startup_delay = 0.0
+collapse_min_throughput_pct = 95.0
+
+[training]
+
+[training.stage_a]
+algorithm = "PPO"
+reward_fn = "diff-waiting-time"
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+short_test_timesteps = 57600
+long_train_timesteps = 360000
+results_dir = "results/stage_a"
+
+[training.exp_a]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_a_fairness_reward"
+
+[training.exp_b]
+algorithm = "PPO"
+reward_fn = "diff-waiting-time"
+fairness_threshold_s = 90.0
+fairness_weight = 0.0
+guard_max_red_wait = 90
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_b_hard_guard"
+
+[training.exp_c]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_c_fairness_obs"
+
+[training.exp_d]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+guard_max_red_wait = 90
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_d_fairness_obs_guard"
+
+[training.exp_e_small]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness_plus_switch"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+switch_penalty_weight = 0.2
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_e_small"
+
+[training.exp_e_medium]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness_plus_switch"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+switch_penalty_weight = 0.5
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_e_medium"
+
+[training.exp_e_large]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness_plus_switch"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+switch_penalty_weight = 1.5
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/exp_e_large"
+
+[training.stage_b]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/stage_b"
+
+[training.stage_c1]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness_plus_pressure"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+pressure_weight = 0.5
+neighbour_reward_weight = 0.0
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/stage_c1_pressure"
+
+[training.stage_c2]
+algorithm = "PPO"
+reward_fn = "diff_waiting_time_plus_fairness"
+fairness_threshold_s = 90.0
+fairness_weight = 4.0
+pressure_weight = 0.0
+neighbour_reward_weight = 0.5
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.95
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+long_train_timesteps = 360000
+results_dir = "results/stage_c2_shared"
+
+[training.stage_c1_dr]
+algorithm = "PPO"
+delta_time = 2
+reward_fn = "diff_waiting_time_plus_fairness_plus_pressure"
+fairness_threshold_s = 90.0
+fairness_weight = 1.6
+pressure_weight = 0.2
+neighbour_reward_weight = 0.0
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.98
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+train_seeds = [1000, 2000, 3000]
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+short_test_timesteps = 92160
+long_train_timesteps = 540000
+seed_subdirs = true
+results_dir = "results/stage_c1_dual_ring"
+
+[robustness]
+methods = ["exp_c", "stage_b", "stage_c1", "stage_c2"]
+train_seeds = [1000, 2000, 3000]
+results_dir = "results/robustness"

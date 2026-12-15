@@ -750,3 +750,49 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   2. **15-minute lane blockage (`J1_to_J2_1`):** ALL 9 controller configurations suffer `~2.2–3.0` teleports per run during the 15-min bottleneck (`116` total teleports across the 45 lane-block runs, `0` teleports elsewhere), so per our strict teleport rule **all controllers are disqualified on `lane_blocked_15min`**. `Actuated DR` still achieves `0/5` throughput collapse and the lowest delay (`69.32 s`, `99.97%` tput).
   3. **25% right turns & 15-min surge:** Every controller survives `25% R` cleanly (`0` collapses, `0` teleports), with `SCATS CD` adapting its cycle/splits cleanly (`46.60 s`) while static nominal plans double `resQ` (`0.40`). In `surge_15min`, `stage_c1_dr` (`79.47 s`, `0/10` col) ties `Max-Pressure (12 s)` (`79.54 s`) and outperforms uncoordinated `FT`, `CFT No CD` (`1/5` col), and `SCATS No CD` (`2/5` col).
 * **Artifacts:** `results/stress_suite_val/` (`stress_runs.csv`, `stress_summary.csv`, `stress_paired_vs_actuated.csv`, `stress_comparison.png`).
+
+
+---
+
+## 2026-12-15 — Item 2d: Road Layout Variant (`Free Left Slip Lanes` + `50%` Longer Right-Turn Bays, Baselines Only, Val Seeds `501–905`)
+
+* **Network geometry (`network/build_slip_right_layout.py`, `network/layout_slip_right/synthetic_3j_slip_right.net.xml`, `baselines/run_layout_study.py`):**
+  * Leaves canonical `network/synthetic_3j.net.xml` untouched. Preserves exact `500 m` junction spacing (`J1–J2–J3`) and `300 m` cross-road lengths so straight/right trip distances and green-wave offsets stay identical.
+  * **Free left-turn slip lanes:** Adds `12` uncontrolled (`8.33 m/s` yield/merge) corner bypass lanes (`SLIP_{J}_{WN,NE,ES,SW}`) diverging `150 m` before each junction and merging `150 m` downstream onto destination left curbs. All left turns (~`15%` of total traffic) bypass traffic signals completely and no longer share `lane 0` with straight traffic, leaving **`10` controlled links/junction** across the same 8 dual-ring movements (`8/4/2/60 s`, skip empty, `80%` spillback).
+  * **50% longer right-turn bays:** Approaches flare `150 m` ahead of stop bars (`50%` longer than a `100 m` standard pocket; `128.34 m` net usable bay length after polygon trim) with dedicated right-turn lanes on main & cross arms (`3` main / `2` cross). Also tested under heavy `25%` right-turn stress (`right_25pct`).
+
+### Validation Comparison vs Canonical `synthetic_3j` (`results/layout_slip_right_val/`, `140` Runs)
+
+| Scenario | Controller (`CD`) | Layout Avg Wait (`s`) | Canon Avg Wait (`s`) | Wait Delta (`s`) | Max Wait (`s`) | `Tput % Dem` | `ResQ Mean (Max)` | Collapsed | Tel | Viol | Layout Wins (`N/5`) |
+| --- | --- | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Morning | `actuated_dual_ring` (`No`) | **`27.37 ± 0.64`** | `37.30` | **`-9.92`** | **`160.6`** | `99.62%` | **`0.00` (`0`)** | `0/5` | `0` | `0` | **`5/5`** |
+| Morning | `coordinated_fixed_time` (`CD`) | `31.66 ± 1.00` | `42.23` | `-10.57` | `218.6` | `99.81%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Morning | `max_pressure` (`12 s`, `No`) | `32.35 ± 0.50` | `58.25` | **`-25.90`** | `187.2` | `99.58%` | `0.01` (`6`) | `0/5` | `0` | `0` | `5/5` |
+| Morning | `coordinated_fixed_time` (`No`) | `35.34 ± 2.29` | `47.44` | `-12.10` | `353.0` | `99.70%` | `0.01` (`2`) | `0/5` | `0` | `0` | `5/5` |
+| Morning | `scats` (`CD`) | `37.48 ± 2.14` | `49.73` | `-12.25` | `219.4` | **`100.25%`** | `0.01` (`4`) | `0/5` | `0` | `0` | `5/5` |
+| Morning | `scats` (`No`) | `43.05 ± 2.82` | `60.28` | `-17.23` | `286.4` | `100.17%` | `0.02` (`4`) | `0/5` | `0` | `0` | `5/5` |
+| Morning | `fixed_time` (`No`) | `57.02 ± 1.64` | `71.92` | `-14.90` | `334.0` | `99.43%` | `0.01` (`2`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `actuated_dual_ring` (`No`) | **`27.62 ± 0.62`** | `37.05` | **`-9.44`** | **`145.6`** | `100.00%` | **`0.00` (`0`)** | `0/5` | `0` | `0` | **`5/5`** |
+| Evening | `coordinated_fixed_time` (`CD`) | `31.58 ± 0.80` | `41.72` | `-10.15` | `193.0` | `100.14%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `max_pressure` (`12 s`, `No`) | `32.49 ± 1.01` | `62.97` | **`-30.48`** | `195.6` | `99.95%` | `0.02` (`7`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `coordinated_fixed_time` (`No`) | `34.23 ± 1.10` | `45.55` | `-11.31` | `283.8` | `100.05%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `scats` (`CD`) | `39.69 ± 1.82` | `49.73` | `-10.03` | `227.0` | **`100.89%`** | `0.02` (`5`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `scats` (`No`) | `42.67 ± 1.85` | `61.30` | `-18.63` | `251.0` | `100.85%` | `0.01` (`4`) | `0/5` | `0` | `0` | `5/5` |
+| Evening | `fixed_time` (`No`) | `55.58 ± 0.91` | `69.83` | `-14.25` | `268.8` | `99.89%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `actuated_dual_ring` (`No`) | **`12.10 ± 0.66`** | `16.16` | `-4.06` | **`85.4`** | `99.85%` | **`0.00` (`0`)** | `0/5` | `0` | `0` | **`5/5`** |
+| Off-Peak | `max_pressure` (`12 s`, `No`) | `16.96 ± 0.79` | `21.02` | `-4.06` | `115.6` | `99.99%` | `0.00` (`0`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `scats` (`CD`) | `34.60 ± 2.49` | `43.14` | `-8.55` | `189.6` | **`100.36%`** | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `coordinated_fixed_time` (`CD`) | `35.27 ± 0.47` | `43.50` | `-8.23` | `144.4` | `100.17%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `fixed_time` (`No`) | `37.34 ± 3.29` | `72.42` | **`-35.08`** | `192.6` | `99.76%` | `0.01` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `scats` (`No`) | `41.78 ± 1.95` | `52.89` | `-11.11` | `232.4` | `100.29%` | `0.01` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| Off-Peak | `coordinated_fixed_time` (`No`) | `48.40 ± 1.84` | `84.90` | **`-36.50`** | `229.8` | `100.01%` | `0.00` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `actuated_dual_ring` (`No`) | **`30.04 ± 0.91`** | `39.73` | **`-9.69`** | **`176.6`** | `99.71%` | **`0.00` (`0`)** | `0/5` | `0` | `0` | **`5/5`** |
+| `25% Right` | `max_pressure` (`12 s`, `No`) | `32.23 ± 1.82` | `53.26` | `-21.03` | `182.8` | `99.83%` | `0.01` (`3`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `coordinated_fixed_time` (`CD`) | `34.75 ± 1.69` | `42.72` | `-7.98` | `248.6` | `99.78%` | `0.01` (`1`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `scats` (`CD`) | `38.04 ± 1.26` | `46.60` | `-8.56` | `212.6` | **`100.23%`** | `0.01` (`4`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `scats` (`No`) | `41.42 ± 1.64` | `58.89` | `-17.47` | `277.0` | **`100.31%`** | `0.01` (`3`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `coordinated_fixed_time` (`No`) | `52.91 ± 7.11` | `61.88` | `-8.97` | `806.8` | `98.89%` | `0.33` (`11`) | `0/5` | `0` | `0` | `5/5` |
+| `25% Right` | `fixed_time` (`No`) | `68.30 ± 5.87` | `79.10` | `-10.80` | `798.6` | `98.62%` | `0.34` (`11`) | `0/5` | `0` | `0` | `5/5` |
+
+* **Takeaways:** Every controller improves on **`5/5` seeds** (`140/140` layout runs clean: `0` collapsed, `0` teleports, `0` safety violations, `0` entry-backlog growth). Removing `15%` left turns from the signals drops `Actuated DR` wait by `~25%` across every scenario (`27.37 s` Morning, `27.62 s` Evening, `12.10 s` Off-Peak, `30.04 s` at `25% R`) and nearly eliminates `Max-Pressure (12s)`'s peak residual queues (`0.38/0.59 -> 0.01/0.02`, cutting MP peak delay by **`-25.9` to `-30.5 s`**). The `150 m` dedicated right-turn bays hold all `25%`-right-turn queues with zero straight-lane spillover (`Actuated ResQ = 0.00`, `SCATS CD ResQ = 0.01`).
+* **Artifacts:** `network/layout_slip_right/` (`.net.xml`, `.tll.xml`, `settings.toml`, XMLs), `network/build_slip_right_layout.py`, `baselines/run_layout_study.py`, `tests/test_layout_slip_right.py`, `results/layout_slip_right_val/`.

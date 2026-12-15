@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='utf-8'?>
+<nodes>
+    <node id="W" x="0" y="0" type="priority" />
+    <node id="J1" x="500.0" y="0" type="traffic_light" tl="J1" />
+    <node id="J1_W" x="350.0" y="0" type="priority" />
+    <node id="J1_E" x="650.0" y="0" type="priority" />
+    <node id="J1_N" x="500.0" y="150.0" type="priority" />
+    <node id="J1_S" x="500.0" y="-150.0" type="priority" />
+    <node id="N1" x="500.0" y="300.0" type="priority" />
+    <node id="S1" x="500.0" y="-300.0" type="priority" />
+    <node id="J2" x="1000.0" y="0" type="traffic_light" tl="J2" />
+    <node id="J2_W" x="850.0" y="0" type="priority" />
+    <node id="J2_E" x="1150.0" y="0" type="priority" />
+    <node id="J2_N" x="1000.0" y="150.0" type="priority" />
+    <node id="J2_S" x="1000.0" y="-150.0" type="priority" />
+    <node id="N2" x="1000.0" y="300.0" type="priority" />
+    <node id="S2" x="1000.0" y="-300.0" type="priority" />
+    <node id="J3" x="1500.0" y="0" type="traffic_light" tl="J3" />
+    <node id="J3_W" x="1350.0" y="0" type="priority" />
+    <node id="J3_E" x="1650.0" y="0" type="priority" />
+    <node id="J3_N" x="1500.0" y="150.0" type="priority" />
+    <node id="J3_S" x="1500.0" y="-150.0" type="priority" />
+    <node id="N3" x="1500.0" y="300.0" type="priority" />
+    <node id="S3" x="1500.0" y="-300.0" type="priority" />
+    <node id="E" x="2000.0" y="0" type="priority" />
+</nodes>
