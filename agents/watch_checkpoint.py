@@ -17,10 +17,11 @@ from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.coordinated_fixed_time import compute_green_wave_lags
 from baselines.fixed_time import StaticScheduleController, resolve_scenario_plan
 from baselines.max_pressure import MaxPressureController
+from baselines.scats import ScatsController
 from demand.generate_demand import generate_scenario_file
 from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config, resolve_exp_run_dir
 
-BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring")
+BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring", "scats")
 
 
 def color_for_wait_time(wait_s: float, threshold_s: float = 90.0) -> tuple[int, int, int, int]:
@@ -232,7 +233,7 @@ def watch(
             env_kwargs["fixed_ts"] = False
             env_kwargs["observation_class"] = NullObservationFunction
             env_kwargs["reward_fn"] = lambda _ts: 0.0
-            if controller in ("fixed_time", "coordinated_fixed_time"):
+            if controller in ("fixed_time", "coordinated_fixed_time", "scats"):
                 env_kwargs["delta_time"] = 1
                 env_kwargs["skip_empty_movements"] = False
             elif controller == "actuated_dual_ring":
@@ -299,6 +300,7 @@ def watch(
             static_ctrl: Optional[StaticScheduleController] = None
             mp_ctrl: Optional[MaxPressureController] = None
             act_ctrl: Optional[ActuatedDualRingController] = None
+            scats_ctrl: Optional[ScatsController] = None
             if controller in ("fixed_time", "coordinated_fixed_time"):
                 plan = resolve_scenario_plan(cfg, scenario=scenario, max_green_override=max_green_override)
                 lags = compute_green_wave_lags(cfg, scenario) if controller == "coordinated_fixed_time" else None
@@ -308,6 +310,8 @@ def watch(
                     movement_greens=plan.get("movement_greens"),
                     lags=lags,
                 )
+            elif controller == "scats":
+                scats_ctrl = ScatsController(env, cfg)
             elif controller == "max_pressure":
                 mp_ctrl = MaxPressureController(env, max_red_wait=int(cfg["baselines"]["max_pressure"]["max_red_wait"]))
             elif controller == "actuated_dual_ring":
@@ -317,6 +321,8 @@ def watch(
             while not done["__all__"]:
                 if static_ctrl is not None:
                     actions = static_ctrl.select_actions()
+                elif scats_ctrl is not None:
+                    actions = scats_ctrl.select_actions()
                 elif controller == "max_pressure" and mp_ctrl is not None:
                     actions = mp_ctrl.select_actions()
                 elif controller == "actuated_dual_ring" and act_ctrl is not None:

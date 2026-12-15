@@ -641,3 +641,29 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * **`C1` vs `max_pressure (12 s)`:** Morning `1/10` (`+6.28 ± 8.00 s`), Evening `4/10` (`+6.12 ± 9.71 s`), Off-Peak `0/10` (`+9.51 ± 2.05 s`). Single best seed (`seed 1000`, `59.27 / 60.40 s`) matches `MP 12 s` in peaks (`58.25 / 62.97 s`) with lower worst-case peak residual queue (`21 / 25` vs MP's `23 / 34`).
 * **Countdown & Stage D gap note:** Only pre-planned cycle controllers (`fixed_time`, `coordinated_fixed_time`, future `Stage D`) can display a reliable countdown (`CD`); dynamic per-step controllers (`actuated_dual_ring`, `max_pressure`, `stage_c1_dr`) cannot. Notice `coordinated_fixed_time + CD` ties `actuated_dual_ring` in peaks (`42.23 / 41.72 s`) but loses badly off-peak (`43.50` vs `17.39 s`) — the exact gap **`Stage D` (cycle-level AI with countdown)** targets.
 * **Artifacts:** `results/stage_c1_dual_ring/` (`c1_seed_selection_summary.csv`, `c1_val_across_runs_summary.csv`, `c1_val_per_run_scenario.csv`, `c1_paired_vs_*`, `c1_val_pair_usage_summary.csv`, `c1_val_movement_summary.csv`, `c1_val_comparison.png`, plus `seed_1000/`, `seed_2000/`, `seed_3000/`).
+
+
+---
+
+## 2026-12-15 — Item 2a: SCATS-Style Rule-Based Corridor Cycle Controller (`No Countdown` & `Countdown`, Val Seeds `501–905`)
+
+* **Design (`baselines/scats.py`, `[baselines.scats]` in `config/settings.toml`):**
+  * Online round-based common cycle controller (`cycle_s in [56, 150] s`, starting at `80 s`) updating once per completed round:
+    1. **Cycle step (`step_scats_cycle`):** raises or lowers common `C` by up to `12 s` per round to hold the busiest movement's smoothed stop-bar Degree of Saturation inside `0.85–0.95` (ignoring truncated `< 8 s` offset-boundary greens and measuring stop-bar occupancy within `14 m` + end-of-green residual queues).
+    2. **Equisaturated dual-ring splits (`compute_scats_splits`):** splits corridor green budget proportionally to EMA movement flow ratios `(q / s)` across all 8 dual-ring movements (`min_green = 8 s`, `max_green = 60 s`) while equisaturating bottleneck DS so capped main movements never starve the cross road.
+    3. **Travel-time offsets (`compute_scats_offsets`):** engages directional green-wave lag `round(500 / 13.89) = 36 s` (`J1/J2/J3 = 0/36/72` when EB > `1.15x` WB, reversed `72/36/0` when WB > `1.15x` EB, `0/0/0` when balanced).
+    4. **Countdown eligibility:** round timings are fixed before each round starts, so SCATS is evaluated both **without countdown (`No CD`)** and **with Bangkok countdown (`CD`)**.
+
+### Validation Results (`results/scats_val/`, Calibrated Drivers `L1 ≈ 4.21 s`, Seeds `501–905`)
+
+| Scenario | Variant | Avg Wait (`s`) | Max Wait (`s`) | Tput % Dem | Wait-Enter (`Start->End`) | ResQ Mean (`Max`) | Avg Green / Cycle (`s`) | vs `Actuated DR` (`Wins`, Diff) | vs `Coord FT CD` (`Wins`, Diff) | vs `MP 12 s` (`Wins`, Diff) | Collapsed | Tel |
+| --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Morning | `scats` (`No CD`) | `60.28 ± 4.21` | `342.0 ± 38.7` | `100.63%` | `0 -> 0` | `0.02` (`4.8`) | `24.32 / 122.2` | `0/5` (`+18.30 s`) | `0/5` (`+18.05 s`) | `2/5` (`+2.04 s`) | `0/5` | `0` |
+| Morning | `scats` (**`CD`**) | **`49.73 ± 2.69`** | `261.2 ± 31.7` | `100.52%` | `0 -> 0` | `0.02` (`8.6`) | `18.75 / 100.0` | `0/5` (`+7.74 s`) | `0/5` (`+7.49 s`) | **`5/5` (`-8.52 s`)** | `0/5` | `0` |
+| Evening | `scats` (`No CD`) | `61.30 ± 3.08` | `335.2 ± 45.1` | `100.71%` | `0 -> 0` | `0.03` (`7.2`) | `24.25 / 121.8` | `0/5` (`+20.60 s`) | `0/5` (`+19.57 s`) | **`4/5` (`-1.67 s`)** | `0/5` | `0` |
+| Evening | `scats` (**`CD`**) | **`49.73 ± 5.28`** | `277.8 ± 33.3` | `100.90%` | `0 -> 0` | `0.02` (`5.4`) | `19.37 / 102.1` | `0/5` (`+9.03 s`) | `0/5` (`+8.00 s`) | **`5/5` (`-13.24 s`)** | `0/5` | `0` |
+| Off-Peak | `scats` (`No CD`) | `52.89 ± 3.87` | `256.6 ± 50.5` | `100.25%` | `0 -> 0` | `0.01` (`1.8`) | `9.15 / 63.0` | `0/5` (`+35.50 s`) | `0/5` (`+9.39 s`) | `0/5` (`+31.87 s`) | `0/5` | `0` |
+| Off-Peak | `scats` (**`CD`**) | **`43.14 ± 3.22`** | `179.6 ± 32.4` | `100.46%` | `0 -> 0` | `0.01` (`1.2`) | `8.22 / 59.9` | `0/5` (`+25.75 s`) | **`4/5` (`-0.36 s`)** | `0/5` (`+22.12 s`) | `0/5` | `0` |
+
+* **Takeaways:** `0/30` collapsed runs, `0` teleports, `0` safety violations. `SCATS (No CD)` clearly beats static `Fixed-Time No CD` in every scenario (`-11.6 s` M, `-8.5 s` E, `-19.5 s` O) and beats `Coordinated FT No CD` off-peak (`52.89 vs 84.90 s`). With countdown (`SCATS CD`), peak cycle lengths drop from `~122 s -> ~100–102 s`, beating `Max-Pressure (12s)` **`5/5`** in Morning & Evening (`-8.5 / -13.2 s`) and edging out `Coordinated FT CD` **`4/5`** Off-Peak (`43.14 vs 43.50 s`). It trails `Actuated DR` because SCATS serves a full pre-locked round rather than skipping empty minor right-turn movements on demand.
+* **Artifacts:** `results/scats_val/` (`scats_runs.csv`, `scats_summary.csv`, `scats_paired_vs_baselines.csv`, `scats_vs_all_summary.csv`, `scats_movement_summary.csv`, `scats_comparison.png`).

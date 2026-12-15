@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure
+from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure, scats
 from envs.safe_env import (
     check_dual_ring_trace_safety,
     find_state_conflicts,
@@ -31,9 +31,11 @@ CONTROLLER_MODULES = {
     "coordinated_fixed_time": coordinated_fixed_time,
     "max_pressure": max_pressure,
     "actuated_dual_ring": actuated_dual_ring,
+    "scats": scats,
 }
 CONTROLLERS = ["fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring"]
-PREDICTABLE_COUNTDOWN_CONTROLLERS = ("fixed_time", "coordinated_fixed_time")
+ALL_CONTROLLERS = CONTROLLERS + ["scats"]
+PREDICTABLE_COUNTDOWN_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "scats")
 SCENARIOS = ["morning", "evening", "offpeak"]
 PHASE_SHORT = ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8")
 
@@ -947,7 +949,7 @@ def evaluate_run(
         max_green_s=max_green_s,
         decision_step_s=dec_step,
         phase_map=phase_map,
-        allow_initial_mid_cycle=(controller_name == "coordinated_fixed_time"),
+        allow_initial_mid_cycle=(controller_name in ("coordinated_fixed_time", "scats")),
         bottleneck_cfg=bottleneck_cfg,
         collect_junction_stats=collect_junction_stats,
     )
@@ -1097,6 +1099,7 @@ def make_dual_ring_val_chart(summary_df: pd.DataFrame, move_sum_df: pd.DataFrame
         ("coordinated_fixed_time", "Coordinated FT (8s/60s)", "#fdae61"),
         ("max_pressure", f"Max-Pressure DR (minG={mp_mg}s)", "#1b7837"),
         ("actuated_dual_ring", "Actuated Dual-Ring (8s/60s)", "#2b83ba"),
+        ("scats", "SCATS Cycle (8s/60s)", "#7570b3"),
     ]
     present = set(summary_df["controller"].unique())
     series = [s for s in all_series if s[0] in present]
@@ -1552,6 +1555,136 @@ def build_calibrated_paired_table(all_df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def build_scats_paired_table(scats_df: pd.DataFrame, ref_df: pd.DataFrame) -> pd.DataFrame:
+    """Compare SCATS (No CD and CD) seed-by-seed against Actuated DR, Coord FT (CD), and Max-Pressure."""
+    refs = [
+        ("actuated_dual_ring", False, "actuated_dual_ring"),
+        ("coordinated_fixed_time", True, "coordinated_fixed_time_cd"),
+        ("max_pressure", False, "max_pressure"),
+    ]
+    rows: list[dict] = []
+    for cd_flag in (False, True):
+        sc_sub = scats_df[scats_df["countdown_active"] == cd_flag].set_index(["scenario", "seed"])
+        for ref_ctrl, ref_cd, ref_label in refs:
+            r_sub = ref_df[
+                (ref_df["controller"] == ref_ctrl) & (ref_df["countdown_active"] == ref_cd)
+            ].set_index(["scenario", "seed"])
+            for sc in SCENARIOS:
+                keys = [k for k in sc_sub.index if k[0] == sc and k in r_sub.index]
+                if not keys:
+                    continue
+                sc_wins, ref_wins, diffs, res_diffs = 0, 0, [], []
+                for k in keys:
+                    rs, rr = sc_sub.loc[k], r_sub.loc[k]
+                    diff = float(rs["avg_waiting_time_s"]) - float(rr["avg_waiting_time_s"])
+                    diffs.append(diff)
+                    res_diffs.append(
+                        float(rs["residual_queue_after_green_mean"]) - float(rr["residual_queue_after_green_mean"])
+                    )
+                    s_ok = (int(rs["teleports"]) == 0) and (not bool(rs["collapsed"]))
+                    r_ok = (int(rr["teleports"]) == 0) and (not bool(rr["collapsed"]))
+                    if s_ok and not r_ok:
+                        sc_wins += 1
+                    elif r_ok and not s_ok:
+                        ref_wins += 1
+                    elif s_ok and r_ok:
+                        if diff < 0:
+                            sc_wins += 1
+                        elif diff > 0:
+                            ref_wins += 1
+                sc_only = sc_sub.loc[[k for k in keys]]
+                rows.append(
+                    {
+                        "scats_countdown": bool(cd_flag),
+                        "vs_baseline": ref_label,
+                        "scenario": sc,
+                        "seeds": len(keys),
+                        "scats_wins": sc_wins,
+                        "baseline_wins": ref_wins,
+                        "wait_diff_scats_minus_ref_s": round(sum(diffs) / len(diffs), 2),
+                        "resq_diff_scats_minus_ref": round(sum(res_diffs) / len(res_diffs), 3),
+                        "scats_collapsed_runs": int(sc_only["collapsed"].sum()),
+                        "scats_teleports_total": int(sc_only["teleports"].sum()),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def make_scats_comparison_chart(combined_sum_df: pd.DataFrame, out_path: Path) -> None:
+    """Plot SCATS (No CD and Countdown) vs official calibrated baselines on val seeds."""
+    mp_mg = _resolve_ctrl_min_green(combined_sum_df, "max_pressure", default=12)
+    series = [
+        ("actuated_dual_ring", False, "Actuated DR", "#2b83ba"),
+        ("coordinated_fixed_time", True, "Coord FT (CD)", "#e6550d"),
+        ("scats", True, "SCATS (CD)", "#54278f"),
+        ("scats", False, "SCATS (No CD)", "#9e9ac8"),
+        ("max_pressure", False, f"Max-Pressure ({mp_mg}s)", "#1b7837"),
+        ("fixed_time", True, "Fixed-Time (CD)", "#636363"),
+    ]
+    xticks = ["Act\nDR", "CFT\nCD", "SCATS\nCD", "SCATS\nNoCD", f"MP\n{mp_mg}s", "FT\nCD"]
+    fig, axes = plt.subplots(2, 3, figsize=(15.6, 8.6), squeeze=False)
+    for c_i, sc in enumerate(SCENARIOS):
+        ax_w, ax_t = axes[0, c_i], axes[1, c_i]
+        w_vals, w_errs, t_vals, t_errs, colors, col_flags = [], [], [], [], [], []
+        for ctrl, is_cd, _lbl, col in series:
+            row = combined_sum_df[
+                (combined_sum_df["controller"] == ctrl)
+                & (combined_sum_df["countdown_active"] == is_cd)
+                & (combined_sum_df["scenario"] == sc)
+            ]
+            if row.empty:
+                w_vals.append(0.0); w_errs.append(0.0); t_vals.append(0.0); t_errs.append(0.0)
+                col_flags.append(0)
+            else:
+                w_vals.append(float(row["avg_waiting_time_s_mean"].iloc[0]))
+                w_errs.append(float(row["avg_waiting_time_s_std"].iloc[0]))
+                t_vals.append(float(row["throughput_pct_demand_mean"].iloc[0]))
+                t_errs.append(float(row["throughput_pct_demand_std"].iloc[0]))
+                col_flags.append(int(row.get("collapsed_runs", pd.Series([0])).iloc[0]))
+            colors.append(col)
+
+        xs = list(range(len(series)))
+        bars_w = ax_w.bar(xs, w_vals, 0.68, yerr=w_errs, capsize=3, color=colors, edgecolor="black", linewidth=0.5)
+        for bar, cf in zip(bars_w, col_flags):
+            if cf > 0:
+                bar.set_hatch("//"); bar.set_edgecolor("#b2182b"); bar.set_linewidth(1.3)
+        top_w = max([v + e for v, e in zip(w_vals, w_errs)] + [10.0])
+        for xv, v, e, cf in zip(xs, w_vals, w_errs, col_flags):
+            tag = f"{v:.1f}\n(COL {cf}/5)" if cf > 0 else f"{v:.1f}"
+            ax_w.text(xv, v + e + 0.02 * top_w, tag, ha="center", va="bottom", fontsize=7.3, fontweight="bold" if cf > 0 else "normal")
+        ax_w.set_ylim(0, 1.24 * top_w)
+        ax_w.set_xticks(xs); ax_w.set_xticklabels(xticks, fontsize=8)
+        ax_w.set_ylabel("Average Waiting Time (s)")
+        ax_w.set_title(f"{sc.capitalize()} — Avg Wait")
+        ax_w.grid(axis="y", linestyle="--", alpha=0.4)
+
+        bars_t = ax_t.bar(xs, t_vals, 0.68, yerr=t_errs, capsize=3, color=colors, edgecolor="black", linewidth=0.5)
+        for bar, cf in zip(bars_t, col_flags):
+            if cf > 0:
+                bar.set_hatch("//"); bar.set_edgecolor("#b2182b"); bar.set_linewidth(1.3)
+        ax_t.axhline(95.0, color="#b2182b", linestyle="--", linewidth=1.2)
+        for xv, v, e in zip(xs, t_vals, t_errs):
+            ax_t.text(xv, v + e + 1.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.3)
+        ax_t.set_ylim(0, 114.0)
+        ax_t.set_xticks(xs); ax_t.set_xticklabels(xticks, fontsize=8)
+        ax_t.set_ylabel("Throughput (% of Demand)")
+        ax_t.set_title(f"{sc.capitalize()} — Throughput vs Demand")
+        ax_t.grid(axis="y", linestyle="--", alpha=0.4)
+
+    from matplotlib.patches import Patch
+    legend_items = [Patch(facecolor=col, edgecolor="black", label=lbl) for _, _, lbl, col in series]
+    fig.legend(handles=legend_items, loc="upper center", bbox_to_anchor=(0.5, 0.945), ncol=3, fontsize=8.5)
+    fig.suptitle(
+        "SCATS Rule-Based Cycle Controller (No Countdown & Countdown) vs Calibrated Baselines | Val Seeds 501-905",
+        fontsize=12.0,
+        y=0.985,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def make_calibrated_countdown_chart(summary_df: pd.DataFrame, out_path: Path) -> None:
     """Plot Avg Wait & Throughput % Demand across all 4 controllers (no countdown vs Bangkok countdown)."""
     mp_mg = _resolve_ctrl_min_green(summary_df, "max_pressure", default=8)
@@ -1765,7 +1898,12 @@ def main() -> None:
         action="store_true",
         help="Run calibrated no-countdown vs Bangkok countdown comparison on val seeds.",
     )
-    parser.add_argument("--controllers", nargs="+", default=None, choices=CONTROLLERS)
+    parser.add_argument(
+        "--scats-val",
+        action="store_true",
+        help="Run SCATS-style rule-based cycle controller (No CD and Countdown) on calibrated validation seeds.",
+    )
+    parser.add_argument("--controllers", nargs="+", default=None, choices=ALL_CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--max-greens", nargs="+", type=int, default=None)
@@ -1863,6 +2001,20 @@ def main() -> None:
             for sc in scenarios
             for seed in seeds
         ]
+    elif args.scats_val:
+        sc_cfg = cfg["baselines"]["scats"]
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / sc_cfg["results_dir"]
+        tasks = [
+            (mg, "scats", sc, seed, str(route_dir), True, True, None, None, cd_en)
+            for cd_en in (False, True)
+            for mg in max_greens
+            for sc in scenarios
+            for seed in seeds
+        ]
     elif args.dual_ring_val:
         controllers = args.controllers or CONTROLLERS
         scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
@@ -1915,7 +2067,7 @@ def main() -> None:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     sc_order = {name: i for i, name in enumerate(SCENARIOS)}
-    ctrl_order = {name: i for i, name in enumerate(CONTROLLERS)}
+    ctrl_order = {name: i for i, name in enumerate(ALL_CONTROLLERS)}
     new_df = pd.DataFrame(rows)
     if (args.calibrated_countdown or args.mp_min_green_sweep) and not cached_base_df.empty:
         new_df = pd.concat([cached_base_df, new_df], ignore_index=True)
@@ -1927,6 +2079,39 @@ def main() -> None:
             else col
         ),
     ).reset_index(drop=True)
+
+    if args.scats_val:
+        new_df.to_csv(out_dir / "scats_runs.csv", index=False)
+        scats_sum = build_summary(new_df, extra_group_cols=["countdown_active"])
+        scats_sum.to_csv(out_dir / "scats_summary.csv", index=False)
+        if j_rows_60s:
+            pd.DataFrame(j_rows_60s).to_csv(out_dir / "scats_junction_phases.csv", index=False)
+        if m_rows_60s:
+            m_df = pd.DataFrame(m_rows_60s)
+            m_df.to_csv(out_dir / "scats_movements.csv", index=False)
+            aggregate_movement_summary(m_df).to_csv(out_dir / "scats_movement_summary.csv", index=False)
+
+        ref_frames: list[pd.DataFrame] = []
+        cd_runs_path = ROOT / cfg["startup_delay_study"]["results_dir"] / "countdown_runs.csv"
+        val_runs_path = ROOT / cfg["baselines"]["dual_ring_val_results_dir"] / "val_runs.csv"
+        if cd_runs_path.exists():
+            ref_frames.append(pd.read_csv(cd_runs_path))
+        elif val_runs_path.exists():
+            ref_frames.append(pd.read_csv(val_runs_path))
+        ref_df = pd.concat(ref_frames, ignore_index=True) if ref_frames else pd.DataFrame()
+        if not ref_df.empty:
+            ref_df = ref_df.drop_duplicates(subset=["controller", "countdown_active", "scenario", "seed"])
+            build_scats_paired_table(new_df, ref_df).to_csv(out_dir / "scats_paired_vs_baselines.csv", index=False)
+            combined_df = pd.concat([ref_df, new_df], ignore_index=True)
+        else:
+            combined_df = new_df.copy()
+        comb_sum = build_summary(combined_df, extra_group_cols=["countdown_active"])
+        comb_sum.to_csv(out_dir / "scats_vs_all_summary.csv", index=False)
+        make_scats_comparison_chart(comb_sum, out_dir / "scats_comparison.png")
+        n_col = int(new_df["collapsed"].sum())
+        n_tel = int(new_df["teleports"].sum())
+        print(f"Saved SCATS validation results ({len(new_df)} runs, {n_col} collapsed, {n_tel} teleports) to {out_dir}")
+        return
 
     if args.mp_min_green_sweep:
         new_df.to_csv(out_dir / "mp_min_green_runs.csv", index=False)

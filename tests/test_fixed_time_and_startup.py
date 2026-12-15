@@ -10,10 +10,11 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure
+from baselines import actuated_dual_ring, coordinated_fixed_time, fixed_time, max_pressure, scats
 from baselines.calibrate_startup import run_single_queue_discharge
 from baselines.coordinated_fixed_time import compute_green_wave_lags
 from baselines.fixed_time import build_dual_ring_timeline, compute_webster_dual_ring_plan
+from baselines.scats import compute_scats_offsets, compute_scats_splits, step_scats_cycle
 from baselines.run_baselines import (
     compute_entry_backlog_trend,
     count_demand_in_window,
@@ -403,6 +404,51 @@ class FixedTimeAndStartupTests(unittest.TestCase):
 
         self.assertEqual(recorded_min_g, [mp_min_g])
         self.assertEqual(check_dual_ring_trace_safety(trace, self.foes, mp_timings, spec=self.spec), 0)
+
+    def test_scats_cycle_logic_and_countdown_safety(self) -> None:
+        """SCATS offsets, DS-based cycle steps, proportional splits, and live episode (No CD + CD) stay 0-violation."""
+        j_ids = ["J1", "J2", "J3"]
+        self.assertEqual(compute_scats_offsets(j_ids, 500.0, 13.89, 1250.0, 400.0), {"J1": 0, "J2": 36, "J3": 72})
+        self.assertEqual(compute_scats_offsets(j_ids, 500.0, 13.89, 400.0, 1250.0), {"J3": 0, "J2": 36, "J1": 72})
+        self.assertEqual(compute_scats_offsets(j_ids, 500.0, 13.89, 500.0, 500.0), {"J1": 0, "J2": 0, "J3": 0})
+
+        self.assertGreater(step_scats_cycle(80, 1.10, 50, 150), 80)
+        self.assertEqual(step_scats_cycle(80, 0.90, 50, 150), 80)
+        self.assertLess(step_scats_cycle(80, 0.40, 50, 150), 80)
+        self.assertEqual(step_scats_cycle(56, 0.20, 50, 150), 56)
+
+        splits = compute_scats_splits(
+            {"EB_SL": 0.35, "WB_SL": 0.12, "EB_R": 0.10, "WB_R": 0.04, "NB_SL": 0.08, "SB_SL": 0.08, "NB_R": 0.02, "SB_R": 0.02},
+            cycle_s=96,
+            clr=6,
+            min_g=8,
+            max_g=60,
+        )
+        for v in splits.values():
+            self.assertGreaterEqual(v, 8)
+            self.assertLessEqual(v, 60)
+
+        val_route = str(ROOT / "demand" / "val" / "morning_seed501.rou.xml")
+        timings = self.cfg["signal_timings"]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            for idx, cd in enumerate((False, True)):
+                trace: dict[str, list[str]] = {j: [] for j in self.cfg["network"]["junction_ids"]}
+                info = scats.run_episode(
+                    route_file=val_route,
+                    seed=501,
+                    total_seconds=260,
+                    step_callback=lambda _t, states, tr=trace: [tr[j].append(s) for j, s in states.items()],
+                    tripinfo_file=str(tmp / f"scats_{idx}.xml"),
+                    countdown_enabled=cd,
+                )
+                self.assertGreaterEqual(int(info["scats_rounds"]), 2)
+                self.assertEqual(
+                    check_dual_ring_trace_safety(
+                        trace, self.foes, timings, spec=self.spec, allow_initial_mid_cycle=True
+                    ),
+                    0,
+                )
 
 
 if __name__ == "__main__":

@@ -149,6 +149,22 @@ green_extension_s = 2.5       # Extend green by ~2.5 s per newly arriving car
 max_gap_s = 3.5               # End movement when gap since last active car >= max_gap_s
 skip_empty_movements = true   # Skip movements with no waiting/calling cars
 
+[baselines.scats]
+results_dir = "results/scats_val"
+min_cycle_s = 50              # Corridor common cycle lower bound (realized floor >= 56s due to 8s minG + 6s clr)
+max_cycle_s = 150             # Corridor common cycle upper bound
+initial_cycle_s = 80          # Starting corridor cycle during warmup
+target_ds_low = 0.85          # Busiest-movement Degree of Saturation lower target
+target_ds_high = 0.95         # Busiest-movement Degree of Saturation upper target
+ds_midpoint = 0.90            # Equilibrium target inside [0.85, 0.95]
+max_cycle_step_s = 12         # Maximum cycle adjustment (s) per completed round
+ema_alpha = 0.45              # Exponential smoothing factor across consecutive rounds
+stopbar_util_zone_m = 14.0    # Stop-line detector utilization zone (m) for DS measurement
+directional_bias_ratio = 1.15 # Minimum EB/WB ratio to engage directional green-wave offsets
+sat_flow_straight_2l = 3400.0 # Calibrated 2-lane straight+left saturation flow (veh/h)
+sat_flow_single_1l = 1650.0   # Calibrated 1-lane right-turn / cross saturation flow (veh/h)
+headway_cal_s = 2.0           # Calibrated single-lane saturation headway (s/veh)
+
 [spillback_stress]
 # Bottleneck stress scenario on validation seeds (throttle downstream exit J3->E to induce >80% corridor spillback)
 results_dir = "results/spillback_validation"
