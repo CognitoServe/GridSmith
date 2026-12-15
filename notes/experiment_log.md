@@ -796,3 +796,27 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 
 * **Takeaways:** Every controller improves on **`5/5` seeds** (`140/140` layout runs clean: `0` collapsed, `0` teleports, `0` safety violations, `0` entry-backlog growth). Removing `15%` left turns from the signals drops `Actuated DR` wait by `~25%` across every scenario (`27.37 s` Morning, `27.62 s` Evening, `12.10 s` Off-Peak, `30.04 s` at `25% R`) and nearly eliminates `Max-Pressure (12s)`'s peak residual queues (`0.38/0.59 -> 0.01/0.02`, cutting MP peak delay by **`-25.9` to `-30.5 s`**). The `150 m` dedicated right-turn bays hold all `25%`-right-turn queues with zero straight-lane spillover (`Actuated ResQ = 0.00`, `SCATS CD ResQ = 0.01`).
 * **Artifacts:** `network/layout_slip_right/` (`.net.xml`, `.tll.xml`, `settings.toml`, XMLs), `network/build_slip_right_layout.py`, `baselines/run_layout_study.py`, `tests/test_layout_slip_right.py`, `results/layout_slip_right_val/`.
+
+
+---
+
+## 2026-12-15 — Policy Decisions & Item 1: Quick Diagnosis of Why `stage_c1_dr` Lost to `actuated_dual_ring`
+
+* **Decisions recorded in `AGENTS.md` (Section 13):**
+  1. **Official champion:** `actuated_dual_ring` (`green_extension_s = 2.0 s`, `max_gap_s = 3.0 s`) — beats every other baseline and RL controller across all scenarios on calibrated drivers and is the only controller that survives `+35%` demand without collapsing (`0/5` collapsed).
+  2. **Negative result recorded (`stage_c1_dr`):** Only `2/3` runs qualified (`64.53 s` M, `69.09 s` E, `30.53 s` O vs Actuated `37.30 / 37.05 / 16.16 s`, `~9.6 s` avg green); `seed 3000` failed qualification (`1/15` collapsed at `540k`) and is **not** resumed.
+  3. **Best-case oracle note:** `fixed_time` and `coordinated_fixed_time` plans use exact per-scenario demand.
+  4. **Benchmark scope:** `synthetic_3j` remains canonical; final candidates are also run on `layout_slip_right` and reported separately.
+
+* **Diagnostic evidence (no new training — from `results/dual_ring_baselines_val/`, `results/stage_c1_dual_ring/`, plus 1-episode `morning seed 501` trace of `seed_1000/best_stage_c1_dr_ppo.zip` vs `actuated_dual_ring`):**
+  1. **Short micro-chopped greens vs Actuated (`~9.6 s` vs `~13.3 s` peak average -> `+673–824 s/h` extra lost time):**
+     * In peaks, `stage_c1_dr` averages `9.57 s` (Morning) / `9.56 s` (Evening) green across `1,189–1,244` picks/h vs `actuated_dual_ring`'s `13.33 s` / `13.28 s` across `881–884` picks/h.
+     * Each extra start costs both intergreen lost time (`4,642–4,793 s` vs `3,969 s` corridor yellow+all-red in Morning — **`+11.2 to +13.7 min/h` wasted**) and calibrated start-up delay (`L1 ≈ 4.21 s` burned twice as often on short `8–9 s` greens). Off-Peak lost time jumps `+751 s/h` (`5,582 s` vs `4,831 s`).
+  2. **Coarse `2 s` step + Pair-based action vs `1 s` independent Ring gap-out:**
+     * At `delta_time = 2 s`, `C1` quantizes minor movements (`WB_R`, `NB_R`, `SB_R` `100.0%` even `8.00 s`; `WB_SL` `93.3%` even; `EB_R` `89.3%` even on `seed 501`) and cannot time a `3 s` gap-out (`2 s` jumps miss optimal `1 s` cutoffs — recall `3.0 vs 4.0 s` gap tuning alone was worth `3.19 s` overall wait!).
+     * Picking discrete `P1..P8` pairs every `2 s` (`551` pair switches in `1,800` steps at `J1`, or 1 switch every `6.5 s`) entangles Ring 1 and Ring 2: chasing minor cross/right waits interrupts an ongoing heavy ring rather than letting the light ring gap out while the heavy side stays green.
+  3. **What `C1` actually does at `J1` in the Morning (`seed 501` trace & `seed_1000/2000` 5-seed means):**
+     * `J1` mean halted queue rises **`+51%`** (`17.64` cars vs Actuated's `11.68` cars; `J1 EB_SL` `7.09` vs `4.64`, `J1 SB_SL` `3.02` vs `1.21`).
+     * Instead of letting `J1 EB_SL` drain the heavy eastbound platoon in `~41` long greens/h averaging **`39.05 s`** (`26.3` cars/green, `0` residual queue), `C1` chops `J1 EB_SL` into **`76.6–85` starts/h** averaging **`17.8–19.3 s`** (`seed 501`: `33/85` = **`38.8%` cut at `8–10 s`**, only `8/85` reaching `36–60 s` vs Actuated `23/41`).
+     * Out of `85` `EB_SL` green endings on `J1 seed 501`, **`60` (`70.6%`) occurred while `EB_SL` still had halted cars or active calls inside `45 m`**: `C1` jumped prematurely to cross-road pairs **`35` times** (`22 × P5_NS_SL`, `8 × P6_NS_R`, `3 × P7_NB_ALL`, `2 × P8_SB_ALL`) and to opposing/right main pairs **`15` times** (`10 × P4_WB_ALL`, `5 × P2_EW_R`) — including cutting `EB_SL` at `t = 434 s` after just `8 s` with **`11` halted cars still queued** (`P6_NS_R`). Meanwhile `EB_R` (`82–85 × 8.5–9.0 s` vs Actuated `40.8 × 15.6 s`) and `WB_SL` (`72–73 × 8.1–8.4 s` vs `41 × 13.1 s`) are repeatedly started for `1.7–3.7` cars/green.
+* **Implication for Items 2 & 3:** Fixed committed greens and greedy `2 s` step switching lose to `1 s` loop actuation because they either lose responsiveness or break platoons into `8–10 s` fragments under `L1 ≈ 4.21 s`. This motivates tuning Actuated Dual-Ring from a **cycle-level** corridor agent (`Stage D`) while keeping `1 s` loop actuation underneath.
