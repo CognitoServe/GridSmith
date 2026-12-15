@@ -468,6 +468,43 @@ checkpoint_freq_steps = 50000
 long_train_timesteps = 360000
 results_dir = "results/stage_c2_shared"
 
+[training.stage_c1_dr]
+# Step 2 (v2 calibrated dual-ring C1): neighbour info + longest-wait info + fairness (>90s) + queue-balance penalty.
+# NO hard guard, NO switching penalty. 8 dual-ring pairs with hard 8s min / 60s max / 4s Y / 2s AR / skip-empty / 80% spillback.
+# delta_time = 2s (gcd(minG=8, clearance=6, maxG=60)=2s, matches h~2s); gamma=0.98 & weights*0.4 preserve 100s horizon and C1 rate balance.
+algorithm = "PPO"
+delta_time = 2
+reward_fn = "diff_waiting_time_plus_fairness_plus_pressure"
+fairness_threshold_s = 90.0
+fairness_weight = 1.6
+pressure_weight = 0.2
+neighbour_reward_weight = 0.0
+switch_penalty_weight = 0.0
+guard_max_red_wait = 0
+obs_include_max_wait = true
+obs_max_wait_norm_s = 180.0
+obs_include_neighbours = true
+shared_policy = true
+n_workers = 10
+target_rollout_size = 2880
+batch_size = 96
+n_epochs = 10
+learning_rate = 0.0003
+gamma = 0.98
+gae_lambda = 0.95
+clip_range = 0.2
+ent_coef = 0.01
+chunk_seconds = 1200
+train_seed_start = 1000
+train_seeds = [1000, 2000, 3000]
+val_seeds = [501, 602, 703, 804, 905]
+val_demand_dir = "demand/val"
+checkpoint_freq_steps = 50000
+short_test_timesteps = 92160
+long_train_timesteps = 540000
+seed_subdirs = true
+results_dir = "results/stage_c1_dual_ring"
+
 [robustness]
 methods = ["exp_c", "stage_b", "stage_c1", "stage_c2"]
 train_seeds = [1000, 2000, 3000]

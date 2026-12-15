@@ -25,6 +25,7 @@ def _worker_loop(
     exp_name: str,
     train_seed_start: int,
     chunk_seconds: int,
+    delta_time: int,
     reward_fn: str,
     fairness_threshold_s: float,
     fairness_weight: float,
@@ -63,6 +64,7 @@ def _worker_loop(
             route_file=str(route_path),
             config_path=config_path,
             num_seconds=int(chunk_seconds),
+            delta_time=int(delta_time),
             single_agent=False,
             reward_fn=reward_fn,
             fairness_threshold_s=fairness_threshold_s,
@@ -217,6 +219,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
         self.j_ids = list(cfg["network"]["junction_ids"])
         self.n_agents = len(self.j_ids)
         self.chunk_seconds = int(exp_cfg["chunk_seconds"])
+        self.delta_time = int(exp_cfg.get("delta_time", cfg["signal_timings"]["delta_time"]))
         self.reward_fn = str(exp_cfg["reward_fn"])
         self.fairness_threshold_s = float(exp_cfg.get("fairness_threshold_s", 90.0))
         self.fairness_weight = float(exp_cfg.get("fairness_weight", 0.0))
@@ -248,6 +251,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
             route_file=sample_route,
             config_path=config_path,
             num_seconds=60,
+            delta_time=self.delta_time,
             single_agent=False,
             obs_include_max_wait=self.obs_include_max_wait,
             obs_max_wait_norm_s=self.obs_max_wait_norm_s,
@@ -275,6 +279,7 @@ class MultiJunctionSumoVecEnv(VecEnv):
                     self.exp_name,
                     self.train_seed_start,
                     self.chunk_seconds,
+                    self.delta_time,
                     self.reward_fn,
                     self.fairness_threshold_s,
                     self.fairness_weight,

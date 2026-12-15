@@ -20,7 +20,7 @@ from agents.eval_stage_a import (
     validate_seed_separation,
 )
 from baselines.max_pressure import MaxPressureController
-from envs.safe_env import SafeSumoEnvironment, load_config
+from envs.safe_env import SafeSumoEnvironment, load_config, load_network_foes, resolve_exp_run_dir
 
 
 class TestStageAPipeline(unittest.TestCase):
@@ -525,6 +525,85 @@ class TestStageAPipeline(unittest.TestCase):
             self.assertTrue(saw_nonzero_share)
         finally:
             env_c2.close()
+
+    def test_stage_c1_dual_ring_config_delta2_and_zero_collapse_selection(self) -> None:
+        """Verify stage_c1_dr config (dt=2s, 8 pairs, C1 reward), seed subdirs, and 0-collapse selection rule."""
+        from envs.safe_env import check_dual_ring_trace_safety, load_dual_ring_spec
+
+        cfg = load_config()
+        dr_cfg = cfg["training"]["stage_c1_dr"]
+        self.assertEqual(int(dr_cfg["delta_time"]), 2)
+        self.assertEqual(float(dr_cfg["gamma"]), 0.98)
+        self.assertAlmostEqual(float(dr_cfg["fairness_weight"]), 1.6)
+        self.assertAlmostEqual(float(dr_cfg["pressure_weight"]), 0.2)
+        self.assertEqual(float(dr_cfg["switch_penalty_weight"]), 0.0)
+        self.assertEqual(float(dr_cfg["neighbour_reward_weight"]), 0.0)
+        self.assertEqual(int(dr_cfg["guard_max_red_wait"]), 0)
+        self.assertTrue(bool(dr_cfg["obs_include_max_wait"]))
+        self.assertTrue(bool(dr_cfg["obs_include_neighbours"]))
+        self.assertEqual(list(dr_cfg["train_seeds"]), [1000, 2000, 3000])
+
+        val_seeds, test_seeds = validate_seed_separation(cfg, exp_name="stage_c1_dr")
+        self.assertFalse(set(val_seeds) & set(test_seeds))
+        self.assertEqual(resolve_exp_run_dir(cfg, "stage_c1_dr", train_seed=1000), ROOT / "results/stage_c1_dual_ring/seed_1000")
+        self.assertEqual(resolve_exp_run_dir(cfg, "stage_c1_dr", train_seed=2000), ROOT / "results/stage_c1_dual_ring/seed_2000")
+
+        # Selection rule must disqualify checkpoints with teleports > 0 OR collapsed_runs > 0.
+        df_col = pd.DataFrame(
+            [
+                {"checkpoint": "ckpt_050000", "step": 50000, "safety_violations_sum": 0, "teleports_sum": 0, "collapsed_runs_sum": 2, "avg_waiting_time_s_mean": 35.0, "avg_travel_time_s_mean": 145.0, "max_waiting_time_s_mean": 210.0},
+                {"checkpoint": "ckpt_100000", "step": 100000, "safety_violations_sum": 0, "teleports_sum": 0, "collapsed_runs_sum": 0, "avg_waiting_time_s_mean": 41.0, "avg_travel_time_s_mean": 151.0, "max_waiting_time_s_mean": 195.0},
+            ]
+        )
+        best, _ = select_best_checkpoint(df_col)
+        self.assertIsNotNone(best)
+        self.assertEqual(best["checkpoint"], "ckpt_100000")
+
+        df_all_col = df_col.assign(collapsed_runs_sum=1)
+        best_none, reason = select_best_checkpoint(df_all_col)
+        self.assertIsNone(best_none)
+        self.assertIn("NO_QUALIFYING_CHECKPOINT", reason)
+
+        # Live SUMO run at dt=2s with 8-pair actions obeys 8s min_green, 4y+2ar, and 64-dim C1 obs.
+        route = str(ROOT / "demand" / "val" / "morning_seed501.rou.xml")
+        j_ids = list(cfg["network"]["junction_ids"])
+        trace: dict[str, list[str]] = {j: [] for j in j_ids}
+        spec = load_dual_ring_spec(cfg)
+        foes = load_network_foes(ROOT / cfg["network"]["net_file"])
+        env = SafeSumoEnvironment(
+            route_file=route,
+            num_seconds=120,
+            delta_time=int(dr_cfg["delta_time"]),
+            single_agent=False,
+            reward_fn=str(dr_cfg["reward_fn"]),
+            fairness_threshold_s=float(dr_cfg["fairness_threshold_s"]),
+            fairness_weight=float(dr_cfg["fairness_weight"]),
+            pressure_weight=float(dr_cfg["pressure_weight"]),
+            obs_include_max_wait=True,
+            obs_max_wait_norm_s=float(dr_cfg["obs_max_wait_norm_s"]),
+            obs_include_neighbours=True,
+            sumo_warnings=False,
+            sumo_seed=501,
+            step_callback=lambda _t, states: [trace[j].append(s) for j, s in states.items()],
+        )
+        try:
+            obs = env.reset(seed=501)
+            self.assertEqual(env.delta_time, 2)
+            self.assertEqual(int(env.action_spaces("J1").n), 8)
+            self.assertEqual(obs["J1"].shape, (64,))
+            done = {"__all__": False}
+            step_idx = 0
+            while not done["__all__"]:
+                pair = (step_idx // 6) % 8
+                obs, _, done, _ = env.step({j: pair for j in j_ids})
+                step_idx += 1
+        finally:
+            env.close()
+
+        self.assertEqual(
+            check_dual_ring_trace_safety(trace, foes, cfg["signal_timings"], spec=spec),
+            0,
+        )
 
 
 if __name__ == "__main__":

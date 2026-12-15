@@ -591,3 +591,53 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   2. Official `max_pressure (12 s)` beats uncoordinated `fixed_time` in every scenario (`-13.7 s` morning, `-6.9 s` evening, `-51.4 s` off-peak), and trails `actuated_dual_ring` by `16.26 s` (`0/5`), `22.27 s` (`0/5`), and `3.63 s` (`0/5`) because `actuated_dual_ring` extends heavy peak waves to `~14.9 s` (`0.00` residual queue) while dropping off-peak greens back to `~9.1 s` via 1s gap-out.
 * **Artifacts:** `results/max_pressure_min_green_val/` (`mp_min_green_runs.csv`, `mp_min_green_summary.csv`, `mp_min_green_selection.csv`, `mp_min_green_comparison.png`), updated `results/dual_ring_baselines_val/` & `results/startup_delay_val/`.
 * **Stopped for owner review:** Ready for Step 2 (`Stage C1` retrain on realistic calibrated dual-ring) once approved.
+
+---
+
+## 2026-12-15 — Step 2 / Item 1: `stage_c1_dr` (C1 Dual-Ring Retrain on Calibrated Drivers, 3 Seeds)
+
+* **Setup (`[training.stage_c1_dr]`, C1 design preserved unchanged):**
+  * **Decision interval:** `delta_time = 2 s` (`gcd(min_green=8, clearance=6, max_green=60) = 2 s`, matching `h ≈ 1.99 s` headway).
+  * **Scaled C1 parameters:** `gamma = 0.98` (`2 / (1 - 0.98) = 100 s` physical horizon matching `v1` `5 s / 0.95`), `fairness_weight = 1.6` (`4.0 × 2/5` above `90 s`), `pressure_weight = 0.2` (`0.5 × 2/5`), `switch_penalty_weight = 0.0`, `guard_max_red_wait = 0`, `obs_include_max_wait = true`, `obs_include_neighbours = true`.
+  * **Action & hard rules:** `Discrete(8)` pairs (`P1_EW_SL .. P8_SB_ALL`), `min_green = 8 s`, `yellow = 4 s`, `all_red = 2 s`, `max_green = 60 s`, `skip_empty_movements = true`, `80%` spillback gate, calibrated drivers (`accel = 1.08`, `startupDelay = 0.50`, `L1 ≈ 4.21 s`). Cannot display a reliable countdown (`countdown_active = False`).
+  * **Training & strict checkpoint rule:** `3` runs (`train_seeds = 1000, 2000, 3000`, `540,000` steps each = `300` 20-min episodes); checkpoints selected on held-out validation seeds `[501..905]` requiring **`0` teleports AND `0` collapsed runs AND `0` safety violations**.
+
+### Checkpoint Qualification (`0` Teleports + `0` Collapses + `0` Violations Required)
+
+| `train_seed` | Status | Best Checkpoint | Val Avg Wait (`s`) | Val Mean `ResQ` (`Max`) | Collapsed Runs | Teleports | Violations |
+| --- | --- | --- | ---: | --- | :---: | :---: | :---: |
+| `1000` | **`QUALIFIED`** | `ckpt_540000` | `50.48` | `0.10` (`25`) | `0/15` | `0` | `0` |
+| `2000` | **`QUALIFIED`** | `ckpt_540000` | `58.95` | `0.23` (`24`) | `0/15` | `0` | `0` |
+| `3000` | `NO_QUALIFYING_CHECKPOINT` | `None` (`ckpt_540000`: `91.21 s`, `1/15` col) | — | (`ckpt_540000`: `1.11` / `61`) | (`1/15` at `540k`) | (`0` at `350k–540k`) | (`0`) |
+
+*(All 3 runs were still steadily improving at `540k`; `seed 3000` hit `0` teleports cleanly from `450k` onward but missed qualification by 1 run: `morning seed 804 = 94.2% < 95%` at `ckpt_540000`.)*
+
+### Validation Results: Qualified `C1 Dual-Ring` (`2/3` runs) vs Official Calibrated Baselines (Seeds `501–905`)
+
+| Scenario | Controller (`Countdown`) | Avg Wait (`s`) | Max Wait (`s`) | Tput % Dem (`Min %`) | Mean `ResQ` (`Worst Max`) | `% Greens w/ ResQ` | Avg Green (`s`) / Cycle (`s`) | Collapsed | Tel |
+| --- | --- | ---: | ---: | :---: | :---: | ---: | :---: | :---: | :---: |
+| Morning | `actuated_dual_ring` (`No`, official bar) | **`41.98 ± 1.65`** | **`199.2 ± 30.2`** | `99.63%` | **`0.00` (`0`)** | `0.0%` | `14.87 / 86.4` | `0/5` | `0` |
+| Morning | `coordinated_fixed_time` (`CD`) | `42.23 ± 2.11` | `239.0 ± 34.5` | **`99.69%`** | `0.02` (`5`) | `0.8%` | `17.75 / 95.0` | `0/5` | `0` |
+| Morning | `coordinated_fixed_time` (`No`) | `47.44 ± 3.27` | `350.4 ± 102.8` | `99.57%` | `0.04` (`7`) | `1.7%` | `17.75 / 95.0` | `0/5` | `0` |
+| Morning | `max_pressure` (`No`, `12 s`) | `58.25 ± 2.20` | `209.2 ± 10.5` | `98.48%` | `0.38` (`31`) | `5.8%` | `12.31 / 59.2` | `0/5` | `0` |
+| Morning | **`stage_c1_dr` (`No`, `2/3` runs)** | `64.53 ± 7.43` | `291.2 ± 18.1` | `99.01%` (`98.77%`) | `0.20` (`21`) | `6.8%` | `9.57 / 64.5` | **`0/10`** | **`0`** |
+| Morning | `fixed_time` (`No`) | `71.92 ± 3.11` | `334.6 ± 90.6` | `99.32%` | `0.04` (`8`) | `1.4%` | `17.75 / 95.0` | `0/5` | `0` |
+| Evening | `actuated_dual_ring` (`No`, official bar) | **`40.70 ± 1.35`** | **`206.4 ± 19.3`** | **`100.29%`** | **`0.00` (`0`)** | `0.0%` | `14.84 / 86.1` | `0/5` | `0` |
+| Evening | `coordinated_fixed_time` (`CD`) | `41.72 ± 1.79` | `244.6 ± 37.9` | `100.08%` | `0.01` (`5`) | `0.6%` | `17.75 / 95.0` | `0/5` | `0` |
+| Evening | `coordinated_fixed_time` (`No`) | `45.55 ± 2.07` | `309.6 ± 69.2` | `99.99%` | `0.02` (`6`) | `1.1%` | `17.75 / 95.0` | `0/5` | `0` |
+| Evening | `max_pressure` (`No`, `12 s`) | `62.97 ± 3.00` | `225.4 ± 24.3` | `99.04%` | `0.59` (`44`) | `7.4%` | `12.34 / 58.8` | `0/5` | `0` |
+| Evening | **`stage_c1_dr` (`No`, `2/3` runs)** | `69.09 ± 12.28` | `320.2 ± 56.9` | `99.27%` (`99.08%`) | `0.29` (`25`) | `8.6%` | `9.56 / 62.2` | **`0/10`** | **`0`** |
+| Evening | `fixed_time` (`No`) | `69.83 ± 1.26` | `282.2 ± 43.9` | `99.93%` | `0.03` (`6`) | `1.0%` | `17.75 / 95.0` | `0/5` | `0` |
+| Off-Peak | `actuated_dual_ring` (`No`, official bar) | **`17.39 ± 1.72`** | **`106.2 ± 17.1`** | `100.06%` | **`0.00` (`0`)** | `0.0%` | `9.10 / 54.2` | `0/5` | `0` |
+| Off-Peak | `max_pressure` (`No`, `12 s`) | `21.02 ± 1.09` | `120.4 ± 8.0` | `99.80%` | `0.00` (`0`) | `0.0%` | `12.03 / 53.1` | `0/5` | `0` |
+| Off-Peak | **`stage_c1_dr` (`No`, `2/3` runs)** | `30.53 ± 1.75` | `169.1 ± 14.6` | `100.00%` (`99.89%`) | `0.00` (`1`) | `0.2%` | `8.28 / 86.8` | **`0/10`** | **`0`** |
+| Off-Peak | `coordinated_fixed_time` (`CD`) | `43.50 ± 1.18` | `156.8 ± 10.2` | **`100.27%`** | `0.00` (`1`) | `0.4%` | `8.00 / 56.0` | `0/5` | `0` |
+| Off-Peak | `fixed_time` (`No`) | `72.42 ± 11.48` | `307.0 ± 80.1` | `98.10%` | `0.14` (`19`) | `3.0%` | `8.00 / 56.0` | `0/5` | `0` |
+| Off-Peak | `coordinated_fixed_time` (`No`) | `84.90 ± 10.48` | `334.4 ± 76.6` | `98.22%` | `0.13` (`20`) | `2.8%` | `8.00 / 56.0` | `0/5` | `0` |
+
+* **Paired views (`C1` minus baseline, 10 paired runs = 2 qualified runs × 5 val seeds):**
+  * **Main bar — `C1` vs `actuated_dual_ring`:** Morning **`0/10`** (`+22.54 ± 8.18 s`, `maxWait +92.0 s`), Evening **`0/10`** (`+28.39 ± 10.02 s`, `maxWait +113.8 s`), Off-Peak **`0/10`** (`+13.14 ± 1.71 s`).
+  * **`C1` vs `coordinated_fixed_time` (`CD`):** Morning `0/10` (`+22.29 s`), Evening `0/10` (`+27.36 s`), **Off-Peak `10/10` (`-12.98 ± 2.42 s`: `30.53` vs `43.50 s`)**.
+  * **`C1` vs `max_pressure (12 s)`:** Morning `1/10` (`+6.28 ± 8.00 s`), Evening `4/10` (`+6.12 ± 9.71 s`), Off-Peak `0/10` (`+9.51 ± 2.05 s`). Single best seed (`seed 1000`, `59.27 / 60.40 s`) matches `MP 12 s` in peaks (`58.25 / 62.97 s`) with lower worst-case peak residual queue (`21 / 25` vs MP's `23 / 34`).
+* **Countdown & Stage D gap note:** Only pre-planned cycle controllers (`fixed_time`, `coordinated_fixed_time`, future `Stage D`) can display a reliable countdown (`CD`); dynamic per-step controllers (`actuated_dual_ring`, `max_pressure`, `stage_c1_dr`) cannot. Notice `coordinated_fixed_time + CD` ties `actuated_dual_ring` in peaks (`42.23 / 41.72 s`) but loses badly off-peak (`43.50` vs `17.39 s`) — the exact gap **`Stage D` (cycle-level AI with countdown)** targets.
+* **Artifacts:** `results/stage_c1_dual_ring/` (`c1_seed_selection_summary.csv`, `c1_val_across_runs_summary.csv`, `c1_val_per_run_scenario.csv`, `c1_paired_vs_*`, `c1_val_pair_usage_summary.csv`, `c1_val_movement_summary.csv`, `c1_val_comparison.png`, plus `seed_1000/`, `seed_2000/`, `seed_3000/`).

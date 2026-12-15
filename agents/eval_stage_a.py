@@ -22,9 +22,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from baselines.run_baselines import (
+    DualRingRunRecorder,
     PHASE_SHORT,
     SCENARIOS,
     aggregate_junction_summary,
+    aggregate_movement_summary,
     build_summary,
     check_trace_safety,
     classify_state,
@@ -48,6 +50,7 @@ EXPERIMENT_CONTROLLER_NAMES = {
     "stage_b": "stage_b_ppo",
     "stage_c1": "stage_c1_pressure",
     "stage_c2": "stage_c2_shared",
+    "stage_c1_dr": "stage_c1_dr",
 }
 EXP_E_VARIANTS = ("exp_e_small", "exp_e_medium", "exp_e_large")
 ACTIVE_COMPARE_EXPS = ("stage_a", "exp_b", "exp_c", "exp_e_small", "exp_e_medium", "exp_e_large", "stage_b", "stage_c1", "stage_c2")
@@ -113,75 +116,42 @@ def evaluate_ppo_episode(
     collect_junction_stats: bool = False,
     exp_name: str = "stage_a",
 ) -> tuple[dict, list[dict]]:
-    """Run one deterministic PPO episode under experiment settings and collect metrics."""
+    """Run one deterministic PPO episode under experiment settings and collect full dual-ring metrics."""
     exp_cfg = cfg["training"][exp_name]
     ctrl_name = EXPERIMENT_CONTROLLER_NAMES.get(exp_name, f"{exp_name}_ppo")
     demand_cfg = cfg["demand"]
     timings = cfg["signal_timings"]
+    min_green_s = int(timings["min_green"])
     max_green_s = int(timings["max_green"])
+    dec_step_s = int(exp_cfg.get("delta_time", timings["delta_time"]))
     warmup_s = int(demand_cfg["warmup_seconds"])
     measure_s = int(demand_cfg["measure_seconds"])
     total_s = warmup_s + measure_s
     route_file = str(route_dir / f"{scenario}_seed{seed}.rou.xml")
-
     j_ids = list(cfg["network"]["junction_ids"])
-    trace: dict[str, list[str]] = {j: [] for j in j_ids}
-    prev_kind: dict[str, str] = {}
-    phase_switches = 0
-    queue_samples: list[int] = []
-    pending_samples: list[int] = []
-    teleports = 0
 
-    net_root = ET.parse(ROOT / cfg["network"]["net_file"]).getroot()
-    in_lanes_by_j: dict[str, list[str]] = {}
-    all_in_lane_set: set[str] = set()
-    for j_id in j_ids:
-        j_lanes = {
-            f"{conn.attrib['from']}_{conn.attrib['fromLane']}"
-            for conn in net_root.findall(f'./connection[@tl="{j_id}"]')
-        }
-        in_lanes_by_j[j_id] = sorted(j_lanes)
-        all_in_lane_set.update(j_lanes)
-    in_lanes = sorted(all_in_lane_set)
-    veh_j_wait: dict[str, dict[str, int]] = {j: {} for j in j_ids}
-
-    state_holder: dict = {"sumo": None}
-
-    def on_step(sim_step: float, states: dict[str, str]) -> None:
-        nonlocal phase_switches, teleports
-        sumo = state_holder["sumo"]
-        if sumo is not None:
-            teleports += int(sumo.simulation.getStartingTeleportNumber())
-
-        for j_id, state in states.items():
-            trace[j_id].append(state)
-            kind = classify_state(state)
-            if sim_step > warmup_s and prev_kind.get(j_id) not in (None, "GREEN") and kind == "GREEN":
-                phase_switches += 1
-            prev_kind[j_id] = kind
-
-        if sim_step > warmup_s and sumo is not None:
-            halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in in_lanes}
-            queue_samples.append(sum(halting_by_lane.values()))
-            pending_samples.append(len(sumo.simulation.getPendingVehicles()))
-
-            if collect_junction_stats:
-                for j_id in j_ids:
-                    j_waits = veh_j_wait[j_id]
-                    for lane in in_lanes_by_j[j_id]:
-                        if halting_by_lane[lane] <= 0:
-                            continue
-                        for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
-                            if sumo.vehicle.getSpeed(veh_id) < 0.1:
-                                j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
-
+    recorder = DualRingRunRecorder(
+        cfg=cfg,
+        controller_name=ctrl_name,
+        scenario=scenario,
+        seed=seed,
+        warmup_s=warmup_s,
+        total_s=total_s,
+        min_green_s=min_green_s,
+        max_green_s=max_green_s,
+        decision_step_s=dec_step_s,
+        phase_map=phase_map,
+        allow_initial_mid_cycle=False,
+        collect_junction_stats=collect_junction_stats,
+    )
     model = _get_cached_model(ckpt_path)
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tripinfo_path = Path(tmp) / "tripinfo.xml"
         env = SafeSumoEnvironment(
             route_file=route_file,
             num_seconds=total_s,
+            delta_time=dec_step_s,
             fixed_ts=False,
             single_agent=False,
             reward_fn=str(exp_cfg["reward_fn"]),
@@ -196,7 +166,8 @@ def evaluate_ppo_episode(
             obs_include_neighbours=bool(exp_cfg.get("obs_include_neighbours", False)),
             add_system_info=False,
             add_per_agent_info=False,
-            step_callback=on_step,
+            step_callback=recorder.on_step,
+            track_spillback_exposure=True,
             sumo_warnings=False,
             sumo_seed=seed,
             additional_sumo_cmd=(
@@ -207,68 +178,35 @@ def evaluate_ppo_episode(
         )
         try:
             obs_dict = env.reset(seed=seed)
-            state_holder["sumo"] = env.sumo
+            recorder.attach(env)
             done = {"__all__": False}
             while not done["__all__"]:
                 obs_arr = np.stack([obs_dict[j] for j in j_ids], axis=0).astype(np.float32)
                 actions, _ = model.predict(obs_arr, deterministic=True)
                 action_dict = {j_id: int(actions[i]) for i, j_id in enumerate(j_ids)}
+                recorder.record_pair_choices(env.sim_step, action_dict)
                 obs_dict, _rews, done, _infos = env.step(action_dict)
-            guard_overrides = int(env.guard_override_count)
+            ep_info = {
+                "guard_overrides": int(env.guard_override_count),
+                **env.get_spillback_stats(),
+            }
         finally:
             env.close()
 
-        avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
-            tripinfo_path, warmup_s, total_s
+        run_row, junction_rows, movement_rows, pair_rows = recorder.finalize(
+            tripinfo_path=tripinfo_path,
+            route_file=Path(route_file),
+            foes=foes,
+            phase_map=phase_map,
+            timings=timings,
+            ep_info=ep_info,
+            collect_details=collect_junction_stats,
+            spillback_enabled_val=bool(timings.get("spillback_enabled", True)),
+            countdown_enabled=False,
+            extra_fields={"split": split_name, "checkpoint": ckpt_label, "step": ckpt_step},
         )
-
-    safety_violations = check_trace_safety(
-        trace,
-        foes,
-        timings,
-        max_green_s=max_green_s,
-        allow_initial_mid_cycle=False,
-    )
-    avg_queue = sum(queue_samples) / len(queue_samples) if queue_samples else 0.0
-    avg_pending = sum(pending_samples) / len(pending_samples) if pending_samples else 0.0
-    max_pending = max(pending_samples) if pending_samples else 0
-    yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(trace, warmup_s)
-
-    junction_rows: list[dict] = []
-    avg_green_all = float("nan")
-    if collect_junction_stats:
-        junction_rows = summarize_junction_metrics(
-            trace, veh_j_wait, phase_map, j_ids, warmup_s, scenario, seed, controller_name=ctrl_name
-        )
-        completed_greens = [r["junction_overall_avg_green_s"] for r in junction_rows[:: len(PHASE_SHORT)]]
-        avg_green_all = round(sum(completed_greens) / len(completed_greens), 2) if completed_greens else float("nan")
-
-    run_row = {
-        "split": split_name,
-        "checkpoint": ckpt_label,
-        "step": ckpt_step,
-        "max_green_s": max_green_s,
-        "controller": ctrl_name,
-        "scenario": scenario,
-        "seed": seed,
-        "avg_travel_time_s": round(avg_travel, 2),
-        "avg_waiting_time_s": round(avg_wait, 2),
-        "max_waiting_time_s": round(max_wait, 2),
-        "avg_queue_length": round(avg_queue, 2),
-        "avg_waiting_to_enter": round(avg_pending, 2),
-        "max_waiting_to_enter": int(max_pending),
-        "avg_depart_delay_s": round(avg_depart_delay, 2),
-        "throughput_per_hour": round(throughput, 1),
-        "num_phase_switches": phase_switches,
-        "yellow_time_total_s": yellow_s,
-        "all_red_time_total_s": all_red_s,
-        "lost_time_total_s": lost_time_total_s,
-        "lost_time_per_junction_s": round(lost_time_total_s / len(j_ids), 2),
-        "avg_green_length_s": avg_green_all,
-        "guard_overrides": guard_overrides,
-        "safety_violations": safety_violations,
-        "teleports": teleports,
-    }
+    run_row["_movement_rows"] = movement_rows
+    run_row["_pair_rows"] = pair_rows
     return run_row, junction_rows
 
 
@@ -549,7 +487,13 @@ def build_paired_comparison(
         if col not in base_df.columns:
             base_df[col] = default_val
 
-    prefix = "mp" if baseline_ctrl == "max_pressure" else "base"
+    prefix_map = {
+        "max_pressure": "mp",
+        "actuated_dual_ring": "act",
+        "coordinated_fixed_time": "cft",
+        "coordinated_fixed_time_cd": "cft_cd",
+    }
+    prefix = prefix_map.get(baseline_ctrl, "base")
     default_order = [
         "stage_a_ppo",
         "exp_a_fairness_reward",
@@ -562,6 +506,7 @@ def build_paired_comparison(
         "stage_b_ppo",
         "stage_c1_pressure",
         "stage_c2_shared",
+        "stage_c1_dr",
     ]
     present_rl = [
         c for c in (rl_order or default_order)
@@ -569,10 +514,22 @@ def build_paired_comparison(
     ]
     sc_rank = {name: i for i, name in enumerate(SCENARIOS)}
 
+    opt_cols = (
+        ("guard_overrides", 0),
+        ("lost_time_total_s", float("nan")),
+        ("num_phase_switches", 0),
+        ("residual_queue_after_green_mean", float("nan")),
+        ("residual_queue_after_green_max", 0),
+        ("collapsed", False),
+    )
+    for col, default_val in opt_cols:
+        if col not in base_df.columns:
+            base_df[col] = default_val
+
     pair_rows: list[dict] = []
     for ctrl in present_rl:
         rl_df = all_runs[all_runs["controller"] == ctrl].copy()
-        for col, default_val in (("guard_overrides", 0), ("lost_time_total_s", float("nan")), ("num_phase_switches", 0)):
+        for col, default_val in opt_cols:
             if col not in rl_df.columns:
                 rl_df[col] = default_val
 
@@ -588,6 +545,9 @@ def build_paired_comparison(
                     "num_phase_switches",
                     "lost_time_total_s",
                     "guard_overrides",
+                    "residual_queue_after_green_mean",
+                    "residual_queue_after_green_max",
+                    "collapsed",
                     "teleports",
                 ]
             ],
@@ -600,12 +560,16 @@ def build_paired_comparison(
             wait_diff_pct = round(100.0 * wait_diff / base_wait, 2) if base_wait > 0 else 0.0
             rl_tel = int(row.teleports_rl)
             base_tel = int(row.teleports_base)
+            rl_ok = (rl_tel == 0) and (not bool(row.collapsed_rl))
+            base_ok = (base_tel == 0) and (not bool(row.collapsed_base))
 
-            # Respect strict 0-teleport winner eligibility even on individual seeds.
-            if rl_tel > 0 and base_tel == 0:
+            # Respect strict 0-teleport & 0-collapse winner eligibility even on individual seeds.
+            if not rl_ok and base_ok:
                 winner = baseline_ctrl
-            elif base_tel > 0 and rl_tel == 0:
+            elif not base_ok and rl_ok:
                 winner = "rl"
+            elif not rl_ok and not base_ok:
+                winner = baseline_ctrl if (rl_tel > 0 and base_tel == 0) else ("rl" if (base_tel > 0 and rl_tel == 0) else "DISQUALIFIED")
             elif abs(wait_diff) <= 1e-6:
                 winner = "tie"
             elif wait_diff < 0:
@@ -632,6 +596,12 @@ def build_paired_comparison(
                     "rl_throughput_per_hour": round(float(row.throughput_per_hour_rl), 1),
                     f"{prefix}_throughput_per_hour": round(float(row.throughput_per_hour_base), 1),
                     "throughput_diff": round(float(row.throughput_per_hour_rl) - float(row.throughput_per_hour_base), 1),
+                    "rl_res_q_mean": float(row.residual_queue_after_green_mean_rl),
+                    f"{prefix}_res_q_mean": float(row.residual_queue_after_green_mean_base),
+                    "rl_res_q_max": int(row.residual_queue_after_green_max_rl),
+                    f"{prefix}_res_q_max": int(row.residual_queue_after_green_max_base),
+                    "rl_collapsed": bool(row.collapsed_rl),
+                    f"{prefix}_collapsed": bool(row.collapsed_base),
                     "rl_switches": int(row.num_phase_switches_rl),
                     f"{prefix}_switches": int(row.num_phase_switches_base),
                     "switches_diff": int(row.num_phase_switches_rl) - int(row.num_phase_switches_base),
@@ -705,21 +675,22 @@ def build_paired_comparison(
 
 
 def select_best_checkpoint(val_summary: pd.DataFrame) -> tuple[Optional[pd.Series], str]:
-    """Fixed selection rule: lowest validation avg wait among checkpoints with 0 teleports & 0 violations."""
-    qualifying = val_summary[
-        (val_summary["safety_violations_sum"] == 0) & (val_summary["teleports_sum"] == 0)
-    ]
+    """Fixed selection rule: lowest validation avg wait among checkpoints with 0 teleports, 0 collapses & 0 violations."""
+    mask = (val_summary["safety_violations_sum"] == 0) & (val_summary["teleports_sum"] == 0)
+    if "collapsed_runs_sum" in val_summary.columns:
+        mask = mask & (val_summary["collapsed_runs_sum"] == 0)
+    qualifying = val_summary[mask]
     if qualifying.empty:
         return (
             None,
-            "NO_QUALIFYING_CHECKPOINT: no checkpoint achieved 0 validation teleports and 0 safety violations",
+            "NO_QUALIFYING_CHECKPOINT: no checkpoint achieved 0 validation teleports, 0 collapsed runs, and 0 safety violations",
         )
     best_row = qualifying.sort_values(
         ["avg_waiting_time_s_mean", "avg_travel_time_s_mean", "max_waiting_time_s_mean"]
     ).iloc[0]
     return (
         best_row,
-        "lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports and 0 safety violations",
+        "lowest validation avg_waiting_time_s among checkpoints with 0 validation teleports, 0 collapsed runs, and 0 safety violations",
     )
 
 
@@ -758,15 +729,19 @@ def run_validation(
     if workers <= 1 or len(tasks) <= 1:
         for t in tasks:
             r, _ = _eval_worker(t)
+            r.pop("_movement_rows", None)
+            r.pop("_pair_rows", None)
             rows.append(r)
-            print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | ov={r['guard_overrides']:2d} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+            print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | tput={r['throughput_pct_demand']:5.1f}% | resQ={r['residual_queue_after_green_mean']:4.2f}({r['residual_queue_after_green_max']:2d}) | col={int(r['collapsed'])} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
     else:
         with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
             futures = [pool.submit(_eval_worker, t) for t in tasks]
             for fut in as_completed(futures):
                 r, _ = fut.result()
+                r.pop("_movement_rows", None)
+                r.pop("_pair_rows", None)
                 rows.append(r)
-                print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | ov={r['guard_overrides']:2d} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
+                print(f"VAL[{exp_name}] | {r['checkpoint']} | {r['scenario']:7s} | seed={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | tput={r['throughput_pct_demand']:5.1f}% | resQ={r['residual_queue_after_green_mean']:4.2f}({r['residual_queue_after_green_max']:2d}) | col={int(r['collapsed'])} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
 
     val_df = pd.DataFrame(rows).sort_values(["step", "scenario", "seed"]).reset_index(drop=True)
     val_df.to_csv(exp_dir / "validation_runs.csv", index=False)
@@ -781,12 +756,21 @@ def run_validation(
             max_waiting_time_s_mean=("max_waiting_time_s", "mean"),
             avg_queue_length_mean=("avg_queue_length", "mean"),
             throughput_per_hour_mean=("throughput_per_hour", "mean"),
+            throughput_pct_demand_mean=("throughput_pct_demand", "mean"),
+            throughput_pct_demand_min=("throughput_pct_demand", "min"),
+            residual_queue_after_green_mean_mean=("residual_queue_after_green_mean", "mean"),
+            residual_queue_after_green_max_max=("residual_queue_after_green_max", "max"),
+            pct_greens_with_residual_mean=("pct_greens_with_residual", "mean"),
+            avg_green_length_s_mean=("avg_green_length_s", "mean"),
+            cycle_length_s_mean=("cycle_length_s", "mean"),
+            split_green_pct_mean=("split_green_pct", "mean"),
             num_phase_switches_mean=("num_phase_switches", "mean"),
             yellow_time_total_s_mean=("yellow_time_total_s", "mean"),
             all_red_time_total_s_mean=("all_red_time_total_s", "mean"),
             lost_time_total_s_mean=("lost_time_total_s", "mean"),
             lost_time_per_junction_s_mean=("lost_time_per_junction_s", "mean"),
             guard_overrides_mean=("guard_overrides", "mean"),
+            collapsed_runs_sum=("collapsed", "sum"),
             safety_violations_sum=("safety_violations", "sum"),
             teleports_sum=("teleports", "sum"),
         )
@@ -836,15 +820,58 @@ def run_validation(
         "val_avg_waiting_time_s": round(float(best_row["avg_waiting_time_s_mean"]), 3),
         "val_avg_travel_time_s": round(float(best_row["avg_travel_time_s_mean"]), 3),
         "val_max_waiting_time_s": round(float(best_row["max_waiting_time_s_mean"]), 3),
+        "val_residual_queue_mean": round(float(best_row["residual_queue_after_green_mean_mean"]), 3),
+        "val_residual_queue_max": int(best_row["residual_queue_after_green_max_max"]),
+        "val_collapsed_runs_sum": int(best_row["collapsed_runs_sum"]),
         "val_teleports_sum": int(best_row["teleports_sum"]),
     }
     with open(exp_dir / "validation_selected.json", "w", encoding="utf-8") as f:
         json.dump(selection_meta, f, indent=2)
 
     plot_validation_curve(val_summary, best_ckpt, exp_dir / "validation_curve.png", exp_name)
+
+    # Collect per-movement and P1..P8 pair usage telemetry once for the selected checkpoint on validation seeds.
+    det_tasks = [
+        (best_ckpt, int(best_row["step"]), str(best_path), "val_best", sc, seed, str(val_dir), True, exp_name)
+        for sc in use_scenarios
+        for seed in use_seeds
+    ]
+    det_runs, det_movs, det_pairs = [], [], []
+    if workers <= 1 or len(det_tasks) <= 1:
+        for dt_t in det_tasks:
+            r, _ = _eval_worker(dt_t)
+            det_movs.extend(r.pop("_movement_rows", []))
+            det_pairs.extend(r.pop("_pair_rows", []))
+            det_runs.append(r)
+    else:
+        with ProcessPoolExecutor(max_workers=min(workers, len(det_tasks))) as pool:
+            for r, _ in pool.map(_eval_worker, det_tasks):
+                det_movs.extend(r.pop("_movement_rows", []))
+                det_pairs.extend(r.pop("_pair_rows", []))
+                det_runs.append(r)
+
+    if det_runs:
+        det_df = pd.DataFrame(det_runs).sort_values(["scenario", "seed"]).reset_index(drop=True)
+        det_df.to_csv(exp_dir / "val_best_runs.csv", index=False)
+        build_summary(det_df).to_csv(exp_dir / "val_best_summary.csv", index=False)
+    if det_movs:
+        m_df = pd.DataFrame(det_movs)
+        m_df.to_csv(exp_dir / "val_best_movements.csv", index=False)
+        aggregate_movement_summary(m_df).to_csv(exp_dir / "val_best_movement_summary.csv", index=False)
+    if det_pairs:
+        p_df = pd.DataFrame(det_pairs)
+        p_df.to_csv(exp_dir / "val_best_pairs.csv", index=False)
+        p_df.groupby(["controller", "scenario", "junction_id", "pair"], as_index=False).agg(
+            action_picks_mean=("action_picks", "mean"),
+            action_pick_pct_mean=("action_pick_pct", "mean"),
+            executed_pair_s_mean=("executed_pair_s", "mean"),
+            executed_active_pct_mean=("executed_active_pct", "mean"),
+        ).to_csv(exp_dir / "val_best_pair_summary.csv", index=False)
+
     print(
         f"[{exp_name}] Selected best checkpoint: {best_ckpt} "
-        f"(step={best_row['step']}, val_avg_wait={best_row['avg_waiting_time_s_mean']:.2f}s, val_tel=0) -> {best_dest}",
+        f"(step={best_row['step']}, val_avg_wait={best_row['avg_waiting_time_s_mean']:.2f}s, "
+        f"resQ={best_row['residual_queue_after_green_mean_mean']:.2f}, col=0, val_tel=0) -> {best_dest}",
         flush=True,
     )
     return best_dest
@@ -898,6 +925,8 @@ def run_test(
     if workers <= 1 or len(tasks) <= 1:
         for t in tasks:
             r, j_rows = _eval_worker(t)
+            r.pop("_movement_rows", None)
+            r.pop("_pair_rows", None)
             run_rows.append(r)
             junction_rows.extend(j_rows)
             print(f"TEST[{exp_name}] | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | ov={r['guard_overrides']:2d} | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
@@ -906,6 +935,8 @@ def run_test(
             futures = [pool.submit(_eval_worker, t) for t in tasks]
             for fut in as_completed(futures):
                 r, j_rows = fut.result()
+                r.pop("_movement_rows", None)
+                r.pop("_pair_rows", None)
                 run_rows.append(r)
                 junction_rows.extend(j_rows)
                 print(f"TEST[{exp_name}] | {r['scenario']:7s} | seed={r['seed']} | travel={r['avg_travel_time_s']:5.1f}s | wait={r['avg_waiting_time_s']:5.1f}s | maxW={r['max_waiting_time_s']:5.1f}s | avgG={r['avg_green_length_s']:4.1f}s | ov={r['guard_overrides']:2d} | sw={r['num_phase_switches']} | viol={r['safety_violations']} | tel={r['teleports']}", flush=True)
@@ -1285,13 +1316,298 @@ def compare_all_controllers(compare_dir: Optional[Path] = None) -> None:
     print(f"Saved combined comparison CSVs, paired tables (vs MP, Exp C & Stage B), and charts to {out_dir}", flush=True)
 
 
+def _load_calibrated_val_baselines(cfg: dict) -> pd.DataFrame:
+    """Load non-countdown calibrated baselines plus Countdown Fixed-Time variants from val CSVs."""
+    val_runs = pd.read_csv(ROOT / cfg["baselines"]["dual_ring_val_results_dir"] / "val_runs.csv")
+    cd_path = ROOT / cfg["startup_delay_study"]["results_dir"] / "countdown_runs.csv"
+    frames = [val_runs]
+    if cd_path.exists():
+        cd_df = pd.read_csv(cd_path)
+        cd_only = cd_df[cd_df["countdown_active"]].copy()
+        cd_only["controller"] = cd_only["controller"].astype(str) + "_cd"
+        frames.append(cd_only)
+    return pd.concat(frames, ignore_index=True)
+
+
+def evaluate_model_on_val(
+    workers: int,
+    exp_name: str,
+    model_path: Path,
+    scenarios: Optional[list[str]] = None,
+    seeds: Optional[list[int]] = None,
+    out_prefix: str = "model_val",
+) -> Path:
+    """Evaluate a single PPO .zip model on validation seeds only and save full metrics + movements + pairs."""
+    cfg = load_config()
+    val_dir = generate_validation_demand(cfg, exp_name=exp_name)
+    val_seeds, _ = validate_seed_separation(cfg, exp_name=exp_name)
+    use_scenarios = scenarios or list(SCENARIOS)
+    use_seeds = seeds or val_seeds
+    tasks = [
+        (model_path.stem, 0, str(model_path), "val_model", sc, seed, str(val_dir), True, exp_name)
+        for sc in use_scenarios
+        for seed in use_seeds
+    ]
+    rows, movs, pairs = [], [], []
+    if workers <= 1 or len(tasks) <= 1:
+        for t in tasks:
+            r, _ = _eval_worker(t)
+            movs.extend(r.pop("_movement_rows", []))
+            pairs.extend(r.pop("_pair_rows", []))
+            rows.append(r)
+    else:
+        with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
+            for r, _ in pool.map(_eval_worker, tasks):
+                movs.extend(r.pop("_movement_rows", []))
+                pairs.extend(r.pop("_pair_rows", []))
+                rows.append(r)
+
+    out_dir = model_path.parent
+    df = pd.DataFrame(rows).sort_values(["scenario", "seed"]).reset_index(drop=True)
+    df.to_csv(out_dir / f"{out_prefix}_runs.csv", index=False)
+    build_summary(df).to_csv(out_dir / f"{out_prefix}_summary.csv", index=False)
+    if movs:
+        m_df = pd.DataFrame(movs)
+        m_df.to_csv(out_dir / f"{out_prefix}_movements.csv", index=False)
+        aggregate_movement_summary(m_df).to_csv(out_dir / f"{out_prefix}_movement_summary.csv", index=False)
+    if pairs:
+        pd.DataFrame(pairs).to_csv(out_dir / f"{out_prefix}_pairs.csv", index=False)
+    return out_dir / f"{out_prefix}_summary.csv"
+
+
+def compare_dual_ring_c1_val(
+    exp_name: str = "stage_c1_dr",
+    compare_dir: Optional[Path] = None,
+) -> Path:
+    """Aggregate multi-seed C1 dual-ring validation results and pair vs Actuated DR, Coord FT (CD), and MP (12s)."""
+    cfg = load_config()
+    exp_cfg = cfg["training"][exp_name]
+    ctrl_name = EXPERIMENT_CONTROLLER_NAMES.get(exp_name, exp_name)
+    train_seeds = [int(s) for s in exp_cfg.get("train_seeds", [exp_cfg["train_seed_start"]])]
+    out_dir = compare_dir or (ROOT / exp_cfg["results_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    base_df = _load_calibrated_val_baselines(cfg)
+    run_frames, pair_frames, mov_frames = [], [], []
+    seed_meta_rows = []
+    p_act_runs, p_cft_runs, p_mp_runs = [], [], []
+
+    for ts in train_seeds:
+        run_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=ts)
+        sel_path = run_dir / "validation_selected.json"
+        if not sel_path.exists():
+            continue
+        meta = json.loads(sel_path.read_text(encoding="utf-8"))
+        seed_meta_rows.append(
+            {
+                "train_seed": ts,
+                "status": meta.get("status", "UNKNOWN"),
+                "best_checkpoint": meta.get("best_checkpoint"),
+                "best_step": meta.get("best_step"),
+                "val_avg_waiting_time_s": meta.get("val_avg_waiting_time_s"),
+                "val_residual_queue_mean": meta.get("val_residual_queue_mean"),
+                "val_residual_queue_max": meta.get("val_residual_queue_max"),
+                "val_collapsed_runs_sum": meta.get("val_collapsed_runs_sum"),
+                "val_teleports_sum": meta.get("val_teleports_sum"),
+            }
+        )
+        if meta.get("status") != "QUALIFIED":
+            continue
+        best_runs_path = run_dir / "val_best_runs.csv"
+        df_r = pd.read_csv(best_runs_path if best_runs_path.exists() else (run_dir / "validation_runs.csv"))
+        if "val_best_runs.csv" != best_runs_path.name or not best_runs_path.exists():
+            df_r = df_r[df_r["checkpoint"] == meta["best_checkpoint"]].copy()
+        df_r["train_seed"] = ts
+        run_frames.append(df_r)
+
+        if (run_dir / "val_best_pairs.csv").exists():
+            pf = pd.read_csv(run_dir / "val_best_pairs.csv")
+            pf["train_seed"] = ts
+            pair_frames.append(pf)
+        if (run_dir / "val_best_movements.csv").exists():
+            mf = pd.read_csv(run_dir / "val_best_movements.csv")
+            mf["train_seed"] = ts
+            mov_frames.append(mf)
+
+        comb = pd.concat([base_df, df_r], ignore_index=True)
+        for target_ctrl, bucket in (
+            ("actuated_dual_ring", p_act_runs),
+            ("coordinated_fixed_time_cd", p_cft_runs),
+            ("max_pressure", p_mp_runs),
+        ):
+            pr, _ = build_paired_comparison(comb, baseline_ctrl=target_ctrl, rl_order=[ctrl_name])
+            if not pr.empty:
+                pr["train_seed"] = ts
+                bucket.append(pr)
+
+    pd.DataFrame(seed_meta_rows).to_csv(out_dir / "c1_seed_selection_summary.csv", index=False)
+    if not run_frames:
+        raise RuntimeError(f"No qualified validation runs found for {exp_name} under {out_dir}")
+
+    all_c1_runs = pd.concat(run_frames, ignore_index=True)
+    all_c1_runs.to_csv(out_dir / "c1_val_all_runs.csv", index=False)
+
+    per_seed_scen = (
+        all_c1_runs.groupby(["train_seed", "scenario"], as_index=False)
+        .agg(
+            avg_waiting_time_s=("avg_waiting_time_s", "mean"),
+            max_waiting_time_s=("max_waiting_time_s", "mean"),
+            avg_travel_time_s=("avg_travel_time_s", "mean"),
+            throughput_per_hour=("throughput_per_hour", "mean"),
+            throughput_pct_demand=("throughput_pct_demand", "mean"),
+            waiting_to_enter_end=("waiting_to_enter_end", "mean"),
+            residual_queue_after_green_mean=("residual_queue_after_green_mean", "mean"),
+            residual_queue_after_green_max=("residual_queue_after_green_max", "max"),
+            pct_greens_with_residual=("pct_greens_with_residual", "mean"),
+            avg_green_length_s=("avg_green_length_s", "mean"),
+            cycle_length_s=("cycle_length_s", "mean"),
+            split_green_pct=("split_green_pct", "mean"),
+            num_phase_switches=("num_phase_switches", "mean"),
+            lost_time_total_s=("lost_time_total_s", "mean"),
+            collapsed_runs=("collapsed", "sum"),
+            safety_violations_sum=("safety_violations", "sum"),
+            teleports_sum=("teleports", "sum"),
+        )
+    )
+    per_seed_scen.to_csv(out_dir / "c1_val_per_run_scenario.csv", index=False)
+
+    across_runs = (
+        per_seed_scen.groupby("scenario", as_index=False)
+        .agg(
+            runs_qualified=("train_seed", "count"),
+            avg_waiting_time_s_mean=("avg_waiting_time_s", "mean"),
+            avg_waiting_time_s_std=("avg_waiting_time_s", "std"),
+            max_waiting_time_s_mean=("max_waiting_time_s", "mean"),
+            max_waiting_time_s_std=("max_waiting_time_s", "std"),
+            avg_travel_time_s_mean=("avg_travel_time_s", "mean"),
+            throughput_pct_demand_mean=("throughput_pct_demand", "mean"),
+            throughput_pct_demand_min=("throughput_pct_demand", "min"),
+            residual_queue_after_green_mean=("residual_queue_after_green_mean", "mean"),
+            residual_queue_after_green_max_worst=("residual_queue_after_green_max", "max"),
+            pct_greens_with_residual_mean=("pct_greens_with_residual", "mean"),
+            avg_green_length_s_mean=("avg_green_length_s", "mean"),
+            cycle_length_s_mean=("cycle_length_s", "mean"),
+            split_green_pct_mean=("split_green_pct", "mean"),
+            collapsed_runs_total=("collapsed_runs", "sum"),
+            safety_violations_total=("safety_violations_sum", "sum"),
+            teleports_total=("teleports_sum", "sum"),
+        )
+    )
+    across_runs.to_csv(out_dir / "c1_val_across_runs_summary.csv", index=False)
+
+    for label, bucket in (
+        ("vs_actuated_dual_ring", p_act_runs),
+        ("vs_coordinated_ft_cd", p_cft_runs),
+        ("vs_max_pressure_12s", p_mp_runs),
+    ):
+        if not bucket:
+            continue
+        pr_df = pd.concat(bucket, ignore_index=True)
+        pr_df.to_csv(out_dir / f"c1_paired_{label}_runs.csv", index=False)
+        p_sum = (
+            pr_df.groupby(["baseline", "scenario"], as_index=False)
+            .agg(
+                total_seed_pairs=("seed", "count"),
+                c1_wins=("pair_winner", lambda s: int((s == "rl").sum())),
+                baseline_wins=("pair_winner", lambda s: int((s == pr_df["baseline"].iloc[0]).sum())),
+                wait_diff_mean_s=("wait_diff_s", "mean"),
+                wait_diff_std_s=("wait_diff_s", "std"),
+                max_wait_diff_mean_s=("max_wait_diff_s", "mean"),
+                c1_res_q_mean=("rl_res_q_mean", "mean"),
+                c1_res_q_max=("rl_res_q_max", "max"),
+            )
+        )
+        p_sum.to_csv(out_dir / f"c1_paired_{label}_summary.csv", index=False)
+
+    if pair_frames:
+        pf_all = pd.concat(pair_frames, ignore_index=True)
+        pf_all.groupby(["scenario", "pair"], as_index=False).agg(
+            action_pick_pct_mean=("action_pick_pct", "mean"),
+            executed_active_pct_mean=("executed_active_pct", "mean"),
+        ).to_csv(out_dir / "c1_val_pair_usage_summary.csv", index=False)
+
+    if mov_frames:
+        mf_all = pd.concat(mov_frames, ignore_index=True)
+        mf_all.groupby(["scenario", "barrier", "ring", "movement"], as_index=False).agg(
+            picks_mean=("picks", "mean"),
+            avg_green_s_mean=("avg_green_s", "mean"),
+            green_time_pct_mean=("green_time_pct", "mean"),
+            cars_served_per_green_mean=("cars_served_per_green", "mean"),
+            junction_cycle_length_s_mean=("junction_cycle_length_s", "mean"),
+            junction_split_green_pct_mean=("junction_split_green_pct", "mean"),
+        ).to_csv(out_dir / "c1_val_movement_summary.csv", index=False)
+
+    # Render clean validation comparison chart (Avg Wait, Max Wait, Residual Queue After Green).
+    series_spec = [
+        ("fixed_time", "Fixed-Time (8s)", "#bababa"),
+        ("coordinated_fixed_time", "Coord FT (No CD)", "#fdae6b"),
+        ("coordinated_fixed_time_cd", "Coord FT (CD)", "#e6550d"),
+        ("max_pressure", "Max-Pressure (12s)", "#1b7837"),
+        (ctrl_name, f"C1 Dual-Ring ({across_runs['runs_qualified'].iloc[0]}/3 runs)", "#762a83"),
+        ("actuated_dual_ring", "Actuated DR (Official Bar)", "#2b83ba"),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.2))
+    x = list(range(len(SCENARIOS)))
+    w_bar = 0.13
+    panels = [
+        ("avg_waiting_time_s", "Seconds", "Average Waiting Time (Val 5 seeds)"),
+        ("max_waiting_time_s", "Seconds", "Max Waiting Time (Trip Total)"),
+        ("residual_queue_after_green_mean", "Stopped Cars Left / Green", "Residual Queue After Green"),
+    ]
+    base_sum = base_df.groupby(["controller", "scenario"], as_index=False).agg(
+        avg_waiting_time_s_mean=("avg_waiting_time_s", "mean"),
+        avg_waiting_time_s_std=("avg_waiting_time_s", "std"),
+        max_waiting_time_s_mean=("max_waiting_time_s", "mean"),
+        max_waiting_time_s_std=("max_waiting_time_s", "std"),
+        residual_queue_after_green_mean_mean=("residual_queue_after_green_mean", "mean"),
+        residual_queue_after_green_mean_std=("residual_queue_after_green_mean", "std"),
+    )
+    for ax, (col, ylabel, title) in zip(axes, panels):
+        top = 0.5
+        for idx, (c_key, lbl, color) in enumerate(series_spec):
+            means, stds = [], []
+            for sc in SCENARIOS:
+                if c_key == ctrl_name:
+                    r = across_runs[across_runs["scenario"] == sc]
+                    if r.empty:
+                        means.append(0.0); stds.append(0.0)
+                    else:
+                        m_col = "residual_queue_after_green_mean" if col == "residual_queue_after_green_mean" else f"{col}_mean"
+                        s_col = f"{col}_std"
+                        means.append(float(r[m_col].iloc[0]))
+                        stds.append(float(r[s_col].iloc[0]) if s_col in r.columns and pd.notna(r[s_col].iloc[0]) else 0.0)
+                else:
+                    r = base_sum[(base_sum["controller"] == c_key) & (base_sum["scenario"] == sc)]
+                    means.append(float(r[f"{col}_mean"].iloc[0]) if not r.empty else 0.0)
+                    stds.append(float(r[f"{col}_std"].iloc[0]) if not r.empty else 0.0)
+            xs = [pos + (idx - (len(series_spec) - 1) / 2.0) * w_bar for pos in x]
+            ax.bar(xs, means, w_bar, yerr=stds, capsize=2, label=lbl, color=color, edgecolor="black", linewidth=0.4)
+            top = max(top, max([m + s for m, s in zip(means, stds)] + [0.1]))
+            for px, m, s in zip(xs, means, stds):
+                ax.text(px, m + s + 0.02 * top, f"{m:.2f}" if "residual" in col else f"{m:.1f}", ha="center", va="bottom", fontsize=6.4, rotation=90)
+        ax.set_ylim(0, top * 1.24)
+        ax.set_xticks(x)
+        ax.set_xticklabels([s.capitalize() for s in SCENARIOS])
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.94), ncol=6, fontsize=8.0)
+    fig.suptitle("Step 2: Stage C1 Dual-Ring vs Calibrated Baselines (Val Seeds 501-905 | C1 No Countdown)", fontsize=12, y=0.99)
+    fig.tight_layout(rect=[0, 0, 1, 0.88])
+    fig.savefig(out_dir / "c1_val_comparison.png", dpi=150)
+    plt.close(fig)
+
+    return out_dir / "c1_val_across_runs_summary.csv"
+
+
 def main() -> None:
     """CLI entrypoint for validation checkpoint selection, final test eval, and comparison."""
     parser = argparse.ArgumentParser(description="Validate checkpoints and evaluate RL controllers.")
     parser.add_argument("--exp", default="stage_a", help="Experiment key under [training.<exp>].")
     parser.add_argument(
         "--mode",
-        choices=["validate", "test", "all", "compare-all", "select-exp-e", "eval-exp-e-winner"],
+        choices=["validate", "test", "all", "compare-all", "compare-val", "eval-model-val", "select-exp-e", "eval-exp-e-winner"],
         default="all",
     )
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
@@ -1314,6 +1630,24 @@ def main() -> None:
 
     if args.mode == "compare-all":
         compare_all_controllers(compare_dir=compare_out)
+        return
+
+    if args.mode == "compare-val":
+        out = compare_dual_ring_c1_val(exp_name=args.exp, compare_dir=compare_out)
+        print(f"Saved dual-ring C1 validation comparison to {out}")
+        return
+
+    if args.mode == "eval-model-val":
+        if not args.model:
+            raise ValueError("--model is required with --mode eval-model-val")
+        out = evaluate_model_on_val(
+            workers=args.workers,
+            exp_name=args.exp,
+            model_path=Path(args.model),
+            scenarios=args.scenarios,
+            seeds=args.seeds,
+        )
+        print(f"Saved single-model validation summary to {out}")
         return
 
     if args.mode in ("select-exp-e", "eval-exp-e-winner"):

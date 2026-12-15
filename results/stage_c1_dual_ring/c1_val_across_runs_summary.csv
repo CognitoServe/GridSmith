@@ -1,0 +1,4 @@
+scenario,runs_qualified,avg_waiting_time_s_mean,avg_waiting_time_s_std,max_waiting_time_s_mean,max_waiting_time_s_std,avg_travel_time_s_mean,throughput_pct_demand_mean,throughput_pct_demand_min,residual_queue_after_green_mean,residual_queue_after_green_max_worst,pct_greens_with_residual_mean,avg_green_length_s_mean,cycle_length_s_mean,split_green_pct_mean,collapsed_runs_total,safety_violations_total,teleports_total
+evening,2,69.088,12.283859002772708,320.2,56.8513852073984,191.151,99.268,99.08399999999999,0.29400000000000004,25,8.565999999999999,9.556000000000001,62.203,41.861999999999995,0,0,0
+morning,2,64.525,7.43452069739535,291.2,18.101933598375634,185.32800000000003,99.006,98.768,0.197,21,6.816,9.568000000000001,64.479,42.286,0,0,0
+offpeak,2,30.528,1.753624817342637,169.10000000000002,14.566399692442886,135.565,100.00300000000001,99.89200000000001,0.001,1,0.227,8.279,86.814,63.39,0,0,0

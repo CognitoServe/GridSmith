@@ -1,0 +1,4 @@
+baseline,scenario,total_seed_pairs,c1_wins,baseline_wins,wait_diff_mean_s,wait_diff_std_s,max_wait_diff_mean_s,c1_res_q_mean,c1_res_q_max
+max_pressure,evening,10,4,6,6.117999999999999,9.714215013748323,94.8,0.294,25
+max_pressure,morning,10,1,9,6.276999999999999,7.9985638294217125,82.0,0.197,21
+max_pressure,offpeak,10,0,10,9.51,2.046769812818888,48.7,0.001,1

@@ -467,6 +467,428 @@ def prepare_route_with_startup_delay(
     return str(dst_route)
 
 
+class DualRingRunRecorder:
+    """Shared 1-second trace, queue, residual-queue, movement-green, pair-pick, and collapse recorder."""
+
+    def __init__(
+        self,
+        cfg: dict,
+        controller_name: str,
+        scenario: str,
+        seed: int,
+        warmup_s: int,
+        total_s: int,
+        min_green_s: int,
+        max_green_s: int,
+        decision_step_s: int = 1,
+        phase_map: dict[str, dict[str, str]] | None = None,
+        allow_initial_mid_cycle: bool = False,
+        bottleneck_cfg: dict | None = None,
+        collect_junction_stats: bool = True,
+    ) -> None:
+        """Initialize per-junction, per-movement, and entry-backlog collectors."""
+        self.cfg = cfg
+        self.controller_name = controller_name
+        self.scenario = scenario
+        self.seed = int(seed)
+        self.warmup_s = int(warmup_s)
+        self.total_s = int(total_s)
+        self.min_green_s = int(min_green_s)
+        self.max_green_s = int(max_green_s)
+        self.decision_step_s = int(decision_step_s)
+        self.phase_map = phase_map
+        self.allow_initial_mid_cycle = bool(allow_initial_mid_cycle)
+        self.collect_junction_stats = bool(collect_junction_stats)
+        self.spec = load_dual_ring_spec(cfg)
+        self.j_ids = list(cfg["network"]["junction_ids"])
+
+        self.trace: dict[str, list[str]] = {j: [] for j in self.j_ids}
+        self.prev_kind: dict[str, str] = {}
+        self.phase_switches = 0
+        self.queue_samples: list[int] = []
+        self.pending_samples: list[int] = []
+        self.residual_queues: list[int] = []
+        self.prev_mov_green_flags: dict[str, list[bool]] = {
+            j: [False] * len(self.spec.movement_names) for j in self.j_ids
+        }
+        self.teleports = 0
+        self.prev_in_vehs: dict[str, set[str]] = {j: set() for j in self.j_ids}
+        self.prev_in_vehs_mov: dict[str, list[set[str]]] = {
+            j: [set() for _ in self.spec.movement_names] for j in self.j_ids
+        }
+        self.served_by_j_phase: dict[str, dict[str, int]] = {
+            j: {p: 0 for p in PHASE_SHORT} for j in self.j_ids
+        }
+        self.served_by_j_mov: dict[str, list[int]] = {
+            j: [0] * len(self.spec.movement_names) for j in self.j_ids
+        }
+        self.desired_pair_picks: dict[str, list[int]] = {
+            j: [0] * len(self.spec.pair_names) for j in self.j_ids
+        }
+
+        net_root = ET.parse(ROOT / cfg["network"]["net_file"]).getroot()
+        self.in_lanes_by_j: dict[str, list[str]] = {}
+        self.in_lanes_by_j_mov: dict[str, list[list[str]]] = {}
+        in_lane_set: set[str] = set()
+        link_to_mov = {
+            k: m_idx for m_idx, links in enumerate(self.spec.link_groups) for k in links
+        }
+        for j_id in self.j_ids:
+            conns = net_root.findall(f'./connection[@tl="{j_id}"]')
+            j_lanes = {f"{c.attrib['from']}_{c.attrib['fromLane']}" for c in conns}
+            mov_lane_sets: list[set[str]] = [set() for _ in self.spec.movement_names]
+            for c in conns:
+                m_idx = link_to_mov[int(c.attrib["linkIndex"])]
+                mov_lane_sets[m_idx].add(f"{c.attrib['from']}_{c.attrib['fromLane']}")
+            self.in_lanes_by_j[j_id] = sorted(j_lanes)
+            self.in_lanes_by_j_mov[j_id] = [sorted(s) for s in mov_lane_sets]
+            in_lane_set.update(j_lanes)
+        self.in_lanes = sorted(in_lane_set)
+        self.veh_j_wait: dict[str, dict[str, int]] = {j: {} for j in self.j_ids}
+
+        self.sumo = None
+        self.env = None
+        self.warmup_sb: dict | None = None
+        self.bottleneck_cfg = bottleneck_cfg
+        self.bn_active = False
+        self.bn_edge = str(bottleneck_cfg["bottleneck_edge"]) if bottleneck_cfg else ""
+        self.bn_speed = float(bottleneck_cfg["bottleneck_speed_mps"]) if bottleneck_cfg else 0.0
+        self.bn_start = int(bottleneck_cfg["bottleneck_start_s"]) if bottleneck_cfg else 0
+        self.bn_end = int(bottleneck_cfg["bottleneck_end_s"]) if bottleneck_cfg else 0
+        self.orig_edge_speed = float(cfg["network"]["main_road_speed_mps"])
+
+    def attach(self, env) -> None:
+        """Bind live SUMO connection and environment handle after env.reset()."""
+        self.env = env
+        self.sumo = env.sumo
+
+    def record_pair_choices(self, sim_step: float, actions: dict[str, int]) -> None:
+        """Record discrete P1..P8 pair action counts during the measured window."""
+        if sim_step >= self.warmup_s:
+            for j_id, act in actions.items():
+                self.desired_pair_picks[j_id][int(act) % len(self.spec.pair_names)] += 1
+
+    def on_step(self, sim_step: float, states: dict[str, str]) -> None:
+        """Record 1 simulation second of signals, queues, residual queues, and served vehicles."""
+        sumo = self.sumo
+        t_sec = int(round(sim_step))
+        if self.bottleneck_cfg and sumo is not None:
+            if self.bn_start <= t_sec < self.bn_end and not self.bn_active:
+                sumo.edge.setMaxSpeed(self.bn_edge, self.bn_speed)
+                self.bn_active = True
+            elif t_sec >= self.bn_end and self.bn_active:
+                sumo.edge.setMaxSpeed(self.bn_edge, self.orig_edge_speed)
+                self.bn_active = False
+        if t_sec == self.warmup_s and self.env is not None and self.warmup_sb is None:
+            self.warmup_sb = self.env.get_spillback_stats()
+
+        teleported_now: set[str] = set()
+        if sumo is not None:
+            teleported_now = set(sumo.simulation.getStartingTeleportIDList())
+            self.teleports += int(sumo.simulation.getStartingTeleportNumber())
+
+        for j_id, state in states.items():
+            self.trace[j_id].append(state)
+            kind = classify_state(state)
+            if sim_step > self.warmup_s and self.prev_kind.get(j_id) not in (None, "GREEN") and kind == "GREEN":
+                self.phase_switches += 1
+            self.prev_kind[j_id] = kind
+
+        if sumo is not None:
+            curr_by_j: dict[str, set[str]] = {}
+            curr_by_j_mov: dict[str, list[set[str]]] = {}
+            lane_vehs_cache = {l: list(sumo.lane.getLastStepVehicleIDs(l)) for l in self.in_lanes}
+
+            for j_id in self.j_ids:
+                vehs: set[str] = set()
+                for lane in self.in_lanes_by_j[j_id]:
+                    vehs.update(lane_vehs_cache[lane])
+                curr_by_j[j_id] = vehs
+                mov_sets: list[set[str]] = []
+                for m_lanes in self.in_lanes_by_j_mov[j_id]:
+                    mv: set[str] = set()
+                    for lane in m_lanes:
+                        mv.update(lane_vehs_cache[lane])
+                    mov_sets.append(mv)
+                curr_by_j_mov[j_id] = mov_sets
+
+            if sim_step > self.warmup_s:
+                for j_id in self.j_ids:
+                    crossed = (self.prev_in_vehs[j_id] - curr_by_j[j_id]) - teleported_now
+                    st = states[j_id]
+                    if self.phase_map and classify_state(st) == "GREEN":
+                        p_name = self.phase_map[j_id].get(st)
+                        if p_name is not None:
+                            self.served_by_j_phase[j_id][p_name] += len(crossed)
+                    for m_idx, links in enumerate(self.spec.link_groups):
+                        if st[links[0]] in ("G", "g"):
+                            crossed_m = (self.prev_in_vehs_mov[j_id][m_idx] - curr_by_j_mov[j_id][m_idx]) - teleported_now
+                            self.served_by_j_mov[j_id][m_idx] += len(crossed_m)
+
+                halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in self.in_lanes}
+                self.queue_samples.append(sum(halting_by_lane.values()))
+                self.pending_samples.append(len(sumo.simulation.getPendingVehicles()))
+
+                for j_id in self.j_ids:
+                    st = states[j_id]
+                    prev_flags = self.prev_mov_green_flags[j_id]
+                    for m_idx, links in enumerate(self.spec.link_groups):
+                        ch = st[links[0]]
+                        is_g = ch in ("G", "g")
+                        if prev_flags[m_idx] and ch == "y":
+                            res_q = sum(halting_by_lane[l] for l in self.in_lanes_by_j_mov[j_id][m_idx])
+                            self.residual_queues.append(int(res_q))
+                        prev_flags[m_idx] = is_g
+
+                if self.collect_junction_stats:
+                    for j_id in self.j_ids:
+                        j_waits = self.veh_j_wait[j_id]
+                        for lane in self.in_lanes_by_j[j_id]:
+                            if halting_by_lane[lane] <= 0:
+                                continue
+                            for veh_id in lane_vehs_cache[lane]:
+                                if sumo.vehicle.getSpeed(veh_id) < 0.1:
+                                    j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
+            else:
+                for j_id in self.j_ids:
+                    st = states[j_id]
+                    prev_flags = self.prev_mov_green_flags[j_id]
+                    for m_idx, links in enumerate(self.spec.link_groups):
+                        prev_flags[m_idx] = st[links[0]] in ("G", "g")
+
+            self.prev_in_vehs.update(curr_by_j)
+            self.prev_in_vehs_mov.update(curr_by_j_mov)
+
+    def summarize_pair_usage(self) -> list[dict]:
+        """Summarize per-junction discrete pair choices P1..P8 and executed active pair/split state shares."""
+        pair_map = {tuple(sorted(pm)): pname for pm, pname in zip(self.spec.pair_movements, self.spec.pair_names)}
+        rows: list[dict] = []
+        for j_id in self.j_ids:
+            picks = self.desired_pair_picks[j_id]
+            total_decisions = sum(picks)
+            exec_secs = [0] * len(self.spec.pair_names)
+            single_secs = 0
+            clear_secs = 0
+            for st in self.trace[j_id][self.warmup_s:]:
+                active_m = tuple(sorted(m for m, links in enumerate(self.spec.link_groups) if st[links[0]] in ("G", "g")))
+                if not active_m:
+                    clear_secs += 1
+                elif len(active_m) == 1:
+                    single_secs += 1
+                else:
+                    pname = pair_map.get(active_m)
+                    if pname is not None:
+                        exec_secs[self.spec.pair_names.index(pname)] += 1
+            active_total = sum(exec_secs) + single_secs
+            for p_idx, pname in enumerate(self.spec.pair_names):
+                rows.append(
+                    {
+                        "controller": self.controller_name,
+                        "scenario": self.scenario,
+                        "seed": self.seed,
+                        "junction_id": j_id,
+                        "pair": pname,
+                        "action_picks": picks[p_idx],
+                        "action_pick_pct": round(100.0 * picks[p_idx] / total_decisions, 2) if total_decisions else 0.0,
+                        "executed_pair_s": exec_secs[p_idx],
+                        "executed_active_pct": round(100.0 * exec_secs[p_idx] / active_total, 2) if active_total else 0.0,
+                        "single_ring_split_s": single_secs,
+                        "clearance_s": clear_secs,
+                    }
+                )
+        return rows
+
+    def finalize(
+        self,
+        tripinfo_path: Path,
+        route_file: Path,
+        foes: dict[str, list[set[int]]],
+        phase_map: dict[str, dict[str, str]],
+        timings: dict,
+        ep_info: dict | None = None,
+        collect_details: bool = False,
+        cycle_length_override: float | None = None,
+        spillback_enabled_val: bool = True,
+        countdown_enabled: bool = False,
+        extra_fields: dict | None = None,
+    ) -> tuple[dict, list[dict], list[dict], list[dict]]:
+        """Compute all run, movement, pair-usage, and legacy junction summary dicts."""
+        avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
+            tripinfo_path, self.warmup_s, self.total_s
+        )
+        eff_startup = read_route_startup_delay(route_file)
+        demand_per_hour = count_demand_in_window(route_file, self.warmup_s, self.total_s)
+        safety_violations = check_trace_safety(
+            self.trace,
+            foes,
+            timings,
+            max_green_s=self.max_green_s,
+            allow_initial_mid_cycle=self.allow_initial_mid_cycle,
+        )
+        avg_queue = sum(self.queue_samples) / len(self.queue_samples) if self.queue_samples else 0.0
+        avg_pending = sum(self.pending_samples) / len(self.pending_samples) if self.pending_samples else 0.0
+        max_pending = max(self.pending_samples) if self.pending_samples else 0
+        backlog = compute_entry_backlog_trend(self.pending_samples)
+        res_q_mean = sum(self.residual_queues) / len(self.residual_queues) if self.residual_queues else 0.0
+        res_q_max = max(self.residual_queues) if self.residual_queues else 0
+        pct_res_pos = (
+            100.0 * sum(1 for q in self.residual_queues if q > 0) / len(self.residual_queues)
+            if self.residual_queues
+            else 0.0
+        )
+        tput_pct_demand = 100.0 * throughput / max(1e-6, demand_per_hour)
+        min_tput_pct = float(self.cfg.get("startup_delay_study", {}).get("collapse_min_throughput_pct", 95.0))
+        low_tput = tput_pct_demand < min_tput_pct
+        growing_backlog = bool(backlog["growing"])
+        collapsed = bool(low_tput or growing_backlog)
+        reasons: list[str] = []
+        if low_tput:
+            reasons.append(f"LOW_THROUGHPUT (<{min_tput_pct:.0f}%)")
+        if growing_backlog:
+            reasons.append("GROWING_ENTRY_BACKLOG")
+        collapse_reason = "+".join(reasons) if reasons else "NONE"
+
+        ep_info = ep_info or {}
+        guard_overrides = int(ep_info.get("guard_overrides", 0))
+        yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(self.trace, self.warmup_s)
+
+        computed_m_rows = summarize_movement_metrics(
+            self.trace,
+            self.j_ids,
+            self.warmup_s,
+            self.scenario,
+            self.seed,
+            controller_name=self.controller_name,
+            served_by_j_mov=self.served_by_j_mov,
+            spec=self.spec,
+        )
+        n_mov = len(self.spec.movement_names)
+        mov_avg_greens = [r["avg_green_s"] for r in computed_m_rows if r["avg_green_s"] == r["avg_green_s"]]
+        avg_green_all = round(sum(mov_avg_greens) / len(mov_avg_greens), 2) if mov_avg_greens else float("nan")
+        cycle_vals = [
+            r["junction_cycle_length_s"]
+            for r in computed_m_rows[::n_mov]
+            if r["junction_cycle_length_s"] == r["junction_cycle_length_s"]
+        ]
+        emp_cycle_s = round(sum(cycle_vals) / len(cycle_vals), 2) if cycle_vals else float("nan")
+        split_vals = [r["junction_split_green_pct"] for r in computed_m_rows[::n_mov]]
+        split_pct = round(sum(split_vals) / len(split_vals), 2) if split_vals else 0.0
+        mov_picks_total = sum(int(r["picks"]) for r in computed_m_rows)
+        total_served_mov = sum(self.served_by_j_mov[j][m] for j in self.j_ids for m in range(n_mov))
+        total_mov_green_secs = sum(int(r["green_time_s"]) for r in computed_m_rows)
+        cars_served_per_mov_green = (
+            round((total_served_mov / total_mov_green_secs) * avg_green_all, 2)
+            if total_mov_green_secs > 0 and avg_green_all == avg_green_all
+            else 0.0
+        )
+
+        junction_rows: list[dict] = []
+        movement_rows: list[dict] = []
+        pair_rows: list[dict] = []
+        if collect_details:
+            movement_rows = computed_m_rows
+            pair_rows = self.summarize_pair_usage()
+            junction_rows = summarize_junction_metrics(
+                self.trace,
+                self.veh_j_wait,
+                phase_map,
+                self.j_ids,
+                self.warmup_s,
+                self.scenario,
+                self.seed,
+                controller_name=self.controller_name,
+                served_counts=self.served_by_j_phase,
+            )
+
+        warm_sb = self.warmup_sb or {}
+        sb_triggers = max(0, int(ep_info.get("spillback_triggers", 0)) - int(warm_sb.get("spillback_triggers", 0)))
+        sb_cutoffs = max(0, int(ep_info.get("spillback_cutoffs", 0)) - int(warm_sb.get("spillback_cutoffs", 0)))
+        sb_denials = max(0, int(ep_info.get("spillback_denials", 0)) - int(warm_sb.get("spillback_denials", 0)))
+        sb_blocked_s = max(0, int(ep_info.get("spillback_blocked_s", 0)) - int(warm_sb.get("spillback_blocked_s", 0)))
+        sb_demand_blk_s = max(
+            0, int(ep_info.get("spillback_demand_blocked_s", 0)) - int(warm_sb.get("spillback_demand_blocked_s", 0))
+        )
+        sb_over_80_s = max(
+            0, int(ep_info.get("spillback_over_thresh_s", 0)) - int(warm_sb.get("spillback_over_thresh_s", 0))
+        )
+        sb_max_full_pct = round(100.0 * float(ep_info.get("max_downstream_fullness", 0.0)), 2)
+
+        row = {
+            "min_green_s": self.min_green_s,
+            "max_green_s": self.max_green_s,
+            "decision_step_s": self.decision_step_s,
+            "startup_delay_s": round(eff_startup, 2),
+            "countdown_active": bool(countdown_enabled),
+            "spillback_enabled": bool(spillback_enabled_val),
+            "controller": self.controller_name,
+            "scenario": self.scenario,
+            "seed": self.seed,
+            "demand_per_hour": round(demand_per_hour, 1),
+            "avg_travel_time_s": round(avg_travel, 2),
+            "avg_waiting_time_s": round(avg_wait, 2),
+            "max_waiting_time_s": round(max_wait, 2),
+            "avg_queue_length": round(avg_queue, 2),
+            "avg_waiting_to_enter": round(avg_pending, 2),
+            "max_waiting_to_enter": int(max_pending),
+            "waiting_to_enter_start": int(backlog["start"]),
+            "waiting_to_enter_end": int(backlog["end"]),
+            "waiting_to_enter_delta": int(backlog["delta"]),
+            "waiting_to_enter_start_5m": float(backlog["start_5m"]),
+            "waiting_to_enter_end_5m": float(backlog["end_5m"]),
+            "waiting_to_enter_slope_per_h": float(backlog["slope_per_h"]),
+            "entry_backlog_growing": growing_backlog,
+            "avg_depart_delay_s": round(avg_depart_delay, 2),
+            "throughput_per_hour": round(throughput, 1),
+            "throughput_pct_demand": round(tput_pct_demand, 2),
+            "residual_queue_after_green_mean": round(res_q_mean, 2),
+            "residual_queue_after_green_max": int(res_q_max),
+            "pct_greens_with_residual": round(pct_res_pos, 2),
+            "residual_greens_total": len(self.residual_queues),
+            "collapsed": collapsed,
+            "collapse_reason": collapse_reason,
+            "num_phase_switches": self.phase_switches,
+            "movement_picks_total": mov_picks_total,
+            "split_green_pct": split_pct,
+            "yellow_time_total_s": yellow_s,
+            "all_red_time_total_s": all_red_s,
+            "lost_time_total_s": lost_time_total_s,
+            "lost_time_per_junction_s": round(lost_time_total_s / len(self.j_ids), 2),
+            "avg_green_length_s": avg_green_all,
+            "cycle_length_s": float(cycle_length_override) if cycle_length_override is not None else emp_cycle_s,
+            "cars_served_green_total": total_served_mov,
+            "cars_served_per_green": cars_served_per_mov_green,
+            "gap_outs": int(ep_info.get("gap_outs", 0)),
+            "extensions_granted": int(ep_info.get("extensions_granted", 0)),
+            "empty_skips": int(ep_info.get("empty_skips", 0)),
+            "guard_overrides": guard_overrides,
+            "spillback_triggers": sb_triggers,
+            "spillback_cutoffs": sb_cutoffs,
+            "spillback_denials": sb_denials,
+            "spillback_blocked_s": sb_blocked_s,
+            "spillback_demand_blocked_s": sb_demand_blk_s,
+            "spillback_over_thresh_s": sb_over_80_s,
+            "max_downstream_fullness_pct": sb_max_full_pct,
+            "safety_violations": safety_violations,
+            "teleports": self.teleports,
+        }
+        if self.teleports > 0:
+            print(
+                f"  [FLAG: TELEPORTS={self.teleports}] minG={self.min_green_s}s maxG={self.max_green_s}s | "
+                f"{self.controller_name} | {self.scenario} | seed={self.seed} -- demand may be too heavy or blocked!",
+                flush=True,
+            )
+        if safety_violations > 0:
+            print(
+                f"  [FLAG: SAFETY VIOLATIONS={safety_violations}] minG={self.min_green_s}s maxG={self.max_green_s}s | "
+                f"{self.controller_name} | {self.scenario} | seed={self.seed}",
+                flush=True,
+            )
+
+        if extra_fields:
+            row.update(extra_fields)
+        return row, junction_rows, movement_rows, pair_rows
+
+
 def evaluate_run(
     controller_name: str,
     scenario: str,
@@ -507,145 +929,28 @@ def evaluate_run(
         tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
         phase_map = load_phase_state_map(tll_file, list(cfg["network"]["junction_ids"]))
 
-    spec = load_dual_ring_spec(cfg)
-    j_ids = list(cfg["network"]["junction_ids"])
-    trace: dict[str, list[str]] = {j: [] for j in j_ids}
-    prev_kind: dict[str, str] = {}
-    phase_switches = 0
-    queue_samples: list[int] = []
-    pending_samples: list[int] = []
-    residual_queues: list[int] = []
-    prev_mov_green_flags: dict[str, list[bool]] = {j: [False] * len(spec.movement_names) for j in j_ids}
-    teleports = 0
-    prev_in_vehs: dict[str, set[str]] = {j: set() for j in j_ids}
-    prev_in_vehs_mov: dict[str, list[set[str]]] = {j: [set() for _ in spec.movement_names] for j in j_ids}
-    served_by_j_phase: dict[str, dict[str, int]] = {j: {p: 0 for p in PHASE_SHORT} for j in j_ids}
-    served_by_j_mov: dict[str, list[int]] = {j: [0] * len(spec.movement_names) for j in j_ids}
+    if controller_name == "actuated_dual_ring":
+        dec_step = int(cfg["baselines"]["actuated_dual_ring"].get("step_seconds", 1))
+    elif controller_name == "max_pressure":
+        dec_step = int(timings["delta_time"])
+    else:
+        dec_step = 1
 
-    net_root = ET.parse(ROOT / cfg["network"]["net_file"]).getroot()
-    in_lanes_by_j: dict[str, list[str]] = {}
-    in_lanes_by_j_mov: dict[str, list[list[str]]] = {}
-    in_lane_set: set[str] = set()
-    link_to_mov = {
-        k: m_idx
-        for m_idx, links in enumerate(spec.link_groups)
-        for k in links
-    }
-    for j_id in j_ids:
-        conns = net_root.findall(f'./connection[@tl="{j_id}"]')
-        j_lanes = {f"{c.attrib['from']}_{c.attrib['fromLane']}" for c in conns}
-        mov_lane_sets: list[set[str]] = [set() for _ in spec.movement_names]
-        for c in conns:
-            m_idx = link_to_mov[int(c.attrib["linkIndex"])]
-            mov_lane_sets[m_idx].add(f"{c.attrib['from']}_{c.attrib['fromLane']}")
-        in_lanes_by_j[j_id] = sorted(j_lanes)
-        in_lanes_by_j_mov[j_id] = [sorted(s) for s in mov_lane_sets]
-        in_lane_set.update(j_lanes)
-    in_lanes = sorted(in_lane_set)
-    veh_j_wait: dict[str, dict[str, int]] = {j: {} for j in j_ids}
-
-    state_holder: dict = {"sumo": None, "env": None, "warmup_sb": None, "bn_active": False}
-    bn_edge = str(bottleneck_cfg["bottleneck_edge"]) if bottleneck_cfg else ""
-    bn_speed = float(bottleneck_cfg["bottleneck_speed_mps"]) if bottleneck_cfg else 0.0
-    bn_start = int(bottleneck_cfg["bottleneck_start_s"]) if bottleneck_cfg else 0
-    bn_end = int(bottleneck_cfg["bottleneck_end_s"]) if bottleneck_cfg else 0
-    orig_edge_speed = float(cfg["network"]["main_road_speed_mps"])
-
-    def on_step(sim_step: float, states: dict[str, str]) -> None:
-        nonlocal phase_switches, teleports
-        sumo = state_holder["sumo"]
-        env_obj = state_holder["env"]
-        t_sec = int(round(sim_step))
-        if bottleneck_cfg and sumo is not None:
-            if bn_start <= t_sec < bn_end and not state_holder["bn_active"]:
-                sumo.edge.setMaxSpeed(bn_edge, bn_speed)
-                state_holder["bn_active"] = True
-            elif t_sec >= bn_end and state_holder["bn_active"]:
-                sumo.edge.setMaxSpeed(bn_edge, orig_edge_speed)
-                state_holder["bn_active"] = False
-        if t_sec == warmup_s and env_obj is not None and state_holder["warmup_sb"] is None:
-            state_holder["warmup_sb"] = env_obj.get_spillback_stats()
-
-        teleported_now: set[str] = set()
-        if sumo is not None:
-            tp_ids = sumo.simulation.getStartingTeleportIDList()
-            teleported_now = set(tp_ids)
-            teleports += int(sumo.simulation.getStartingTeleportNumber())
-
-        for j_id, state in states.items():
-            trace[j_id].append(state)
-            kind = classify_state(state)
-            if sim_step > warmup_s and prev_kind.get(j_id) not in (None, "GREEN") and kind == "GREEN":
-                phase_switches += 1
-            prev_kind[j_id] = kind
-
-        if sumo is not None:
-            curr_by_j: dict[str, set[str]] = {}
-            curr_by_j_mov: dict[str, list[set[str]]] = {}
-            lane_vehs_cache: dict[str, list[str]] = {}
-            for lane in in_lanes:
-                lane_vehs_cache[lane] = list(sumo.lane.getLastStepVehicleIDs(lane))
-
-            for j_id in j_ids:
-                vehs: set[str] = set()
-                for lane in in_lanes_by_j[j_id]:
-                    vehs.update(lane_vehs_cache[lane])
-                curr_by_j[j_id] = vehs
-                mov_sets: list[set[str]] = []
-                for m_lanes in in_lanes_by_j_mov[j_id]:
-                    mv: set[str] = set()
-                    for lane in m_lanes:
-                        mv.update(lane_vehs_cache[lane])
-                    mov_sets.append(mv)
-                curr_by_j_mov[j_id] = mov_sets
-
-            if sim_step > warmup_s:
-                for j_id in j_ids:
-                    crossed = (prev_in_vehs[j_id] - curr_by_j[j_id]) - teleported_now
-                    st = states[j_id]
-                    if classify_state(st) == "GREEN":
-                        p_name = phase_map[j_id].get(st)
-                        if p_name is not None:
-                            served_by_j_phase[j_id][p_name] += len(crossed)
-
-                    for m_idx, links in enumerate(spec.link_groups):
-                        if st[links[0]] in ("G", "g"):
-                            crossed_m = (prev_in_vehs_mov[j_id][m_idx] - curr_by_j_mov[j_id][m_idx]) - teleported_now
-                            served_by_j_mov[j_id][m_idx] += len(crossed_m)
-
-                halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in in_lanes}
-                queue_samples.append(sum(halting_by_lane.values()))
-                pending_samples.append(len(sumo.simulation.getPendingVehicles()))
-
-                for j_id in j_ids:
-                    st = states[j_id]
-                    prev_flags = prev_mov_green_flags[j_id]
-                    for m_idx, links in enumerate(spec.link_groups):
-                        ch = st[links[0]]
-                        is_g = ch in ("G", "g")
-                        if prev_flags[m_idx] and ch == "y":
-                            res_q = sum(halting_by_lane[l] for l in in_lanes_by_j_mov[j_id][m_idx])
-                            residual_queues.append(int(res_q))
-                        prev_flags[m_idx] = is_g
-
-                if collect_junction_stats:
-                    for j_id in j_ids:
-                        j_waits = veh_j_wait[j_id]
-                        for lane in in_lanes_by_j[j_id]:
-                            if halting_by_lane[lane] <= 0:
-                                continue
-                            for veh_id in lane_vehs_cache[lane]:
-                                if sumo.vehicle.getSpeed(veh_id) < 0.1:
-                                    j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
-            else:
-                for j_id in j_ids:
-                    st = states[j_id]
-                    prev_flags = prev_mov_green_flags[j_id]
-                    for m_idx, links in enumerate(spec.link_groups):
-                        prev_flags[m_idx] = st[links[0]] in ("G", "g")
-
-            prev_in_vehs.update(curr_by_j)
-            prev_in_vehs_mov.update(curr_by_j_mov)
+    recorder = DualRingRunRecorder(
+        cfg=cfg,
+        controller_name=controller_name,
+        scenario=scenario,
+        seed=seed,
+        warmup_s=warmup_s,
+        total_s=total_s,
+        min_green_s=min_green_s,
+        max_green_s=max_green_s,
+        decision_step_s=dec_step,
+        phase_map=phase_map,
+        allow_initial_mid_cycle=(controller_name == "coordinated_fixed_time"),
+        bottleneck_cfg=bottleneck_cfg,
+        collect_junction_stats=collect_junction_stats,
+    )
 
     runner_mod = CONTROLLER_MODULES[controller_name]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -656,20 +961,13 @@ def evaluate_run(
             run_route_file = prepare_route_with_startup_delay(
                 Path(route_file), tmp_dir / "route_with_startup.rou.xml", float(startup_delay_s)
             )
-        eff_startup = read_route_startup_delay(Path(run_route_file))
-        demand_per_hour = count_demand_in_window(Path(run_route_file), warmup_s, total_s)
-
-        def on_start(env) -> None:
-            state_holder["sumo"] = env.sumo
-            state_holder["env"] = env
-
         ep_info = runner_mod.run_episode(
             route_file=run_route_file,
             seed=seed,
             total_seconds=total_s,
-            step_callback=on_step,
+            step_callback=recorder.on_step,
             tripinfo_file=str(tripinfo_path),
-            on_start=on_start,
+            on_start=recorder.attach,
             max_green_override=max_green_s,
             min_green_override=min_green_override,
             green_durations_override=green_durations_override,
@@ -678,190 +976,35 @@ def evaluate_run(
             track_spillback_exposure=track_spillback_exposure,
             countdown_enabled=countdown_enabled,
         )
-        avg_travel, avg_wait, max_wait, throughput, avg_depart_delay = parse_tripinfo(
-            tripinfo_path, warmup_s, total_s
+        cycle_override = None
+        if controller_name in ("fixed_time", "coordinated_fixed_time"):
+            plan = fixed_time.resolve_scenario_plan(
+                cfg,
+                scenario=scenario,
+                max_green_override=max_green_s,
+                min_green_override=min_green_override,
+                green_durations_override=green_durations_override,
+            )
+            cycle_override = float(plan["cycle_length_s"])
+
+        sb_enabled = bool(
+            cfg["signal_timings"].get("spillback_enabled", True)
+            if spillback_enabled_override is None
+            else spillback_enabled_override
+        )
+        row, junction_rows, movement_rows, _ = recorder.finalize(
+            tripinfo_path=tripinfo_path,
+            route_file=Path(run_route_file),
+            foes=foes,
+            phase_map=phase_map,
+            timings=timings,
+            ep_info=ep_info,
+            collect_details=collect_junction_stats,
+            cycle_length_override=cycle_override,
+            spillback_enabled_val=sb_enabled,
+            countdown_enabled=countdown_enabled,
         )
 
-    safety_violations = check_trace_safety(
-        trace,
-        foes,
-        timings,
-        max_green_s=max_green_s,
-        allow_initial_mid_cycle=(controller_name == "coordinated_fixed_time"),
-    )
-    avg_queue = sum(queue_samples) / len(queue_samples) if queue_samples else 0.0
-    avg_pending = sum(pending_samples) / len(pending_samples) if pending_samples else 0.0
-    max_pending = max(pending_samples) if pending_samples else 0
-    backlog = compute_entry_backlog_trend(pending_samples)
-    res_q_mean = sum(residual_queues) / len(residual_queues) if residual_queues else 0.0
-    res_q_max = max(residual_queues) if residual_queues else 0
-    pct_res_pos = (
-        100.0 * sum(1 for q in residual_queues if q > 0) / len(residual_queues)
-        if residual_queues
-        else 0.0
-    )
-    tput_pct_demand = 100.0 * throughput / max(1e-6, demand_per_hour)
-    min_tput_pct = float(cfg.get("startup_delay_study", {}).get("collapse_min_throughput_pct", 95.0))
-    low_tput = tput_pct_demand < min_tput_pct
-    growing_backlog = bool(backlog["growing"])
-    collapsed = bool(low_tput or growing_backlog)
-    reasons: list[str] = []
-    if low_tput:
-        reasons.append(f"LOW_THROUGHPUT (<{min_tput_pct:.0f}%)")
-    if growing_backlog:
-        reasons.append("GROWING_ENTRY_BACKLOG")
-    collapse_reason = "+".join(reasons) if reasons else "NONE"
-    guard_overrides = int((ep_info or {}).get("guard_overrides", 0))
-    yellow_s, all_red_s, lost_time_total_s = summarize_trace_lost_time(trace, warmup_s)
-
-    junction_rows: list[dict] = []
-    movement_rows: list[dict] = []
-    total_green_secs_all = sum(
-        1 for states in trace.values() for st in states[warmup_s:] if classify_state(st) == "GREEN"
-    )
-    total_served_mov = sum(served_by_j_mov[j][m] for j in j_ids for m in range(len(spec.movement_names)))
-
-    computed_j_rows = summarize_junction_metrics(
-        trace,
-        veh_j_wait,
-        phase_map,
-        j_ids,
-        warmup_s,
-        scenario,
-        seed,
-        controller_name=controller_name,
-        served_counts=served_by_j_phase,
-    )
-    computed_m_rows = summarize_movement_metrics(
-        trace,
-        j_ids,
-        warmup_s,
-        scenario,
-        seed,
-        controller_name=controller_name,
-        served_by_j_mov=served_by_j_mov,
-        spec=spec,
-    )
-    n_mov = len(spec.movement_names)
-    mov_avg_greens = [r["avg_green_s"] for r in computed_m_rows if r["avg_green_s"] == r["avg_green_s"]]
-    avg_green_all = round(sum(mov_avg_greens) / len(mov_avg_greens), 2) if mov_avg_greens else float("nan")
-    cycle_vals = [r["junction_cycle_length_s"] for r in computed_m_rows[::n_mov] if r["junction_cycle_length_s"] == r["junction_cycle_length_s"]]
-    emp_cycle_s = round(sum(cycle_vals) / len(cycle_vals), 2) if cycle_vals else float("nan")
-    split_vals = [r["junction_split_green_pct"] for r in computed_m_rows[::n_mov]]
-    split_pct = round(sum(split_vals) / len(split_vals), 2) if split_vals else 0.0
-    mov_picks_total = sum(int(r["picks"]) for r in computed_m_rows)
-    if collect_junction_stats:
-        junction_rows = computed_j_rows
-        movement_rows = computed_m_rows
-
-    if controller_name in ("fixed_time", "coordinated_fixed_time"):
-        plan = fixed_time.resolve_scenario_plan(
-            cfg,
-            scenario=scenario,
-            max_green_override=max_green_s,
-            min_green_override=min_green_override,
-            green_durations_override=green_durations_override,
-        )
-        cycle_length_s = float(plan["cycle_length_s"])
-    else:
-        cycle_length_s = emp_cycle_s
-
-    total_mov_green_secs = sum(int(r["green_time_s"]) for r in computed_m_rows)
-    cars_served_per_movement_green = (
-        round((total_served_mov / total_mov_green_secs) * avg_green_all, 2)
-        if total_mov_green_secs > 0 and avg_green_all == avg_green_all
-        else 0.0
-    )
-
-    if teleports > 0:
-        print(
-            f"  [FLAG: TELEPORTS={teleports}] minG={min_green_s}s maxG={max_green_s}s | {controller_name} | "
-            f"{scenario} | seed={seed} -- demand may be too heavy or blocked!",
-            flush=True,
-        )
-    if safety_violations > 0:
-        print(
-            f"  [FLAG: SAFETY VIOLATIONS={safety_violations}] minG={min_green_s}s maxG={max_green_s}s | "
-            f"{controller_name} | {scenario} | seed={seed}",
-            flush=True,
-        )
-
-    ep_info = ep_info or {}
-    warm_sb = state_holder["warmup_sb"] or {}
-    sb_triggers = max(0, int(ep_info.get("spillback_triggers", 0)) - int(warm_sb.get("spillback_triggers", 0)))
-    sb_cutoffs = max(0, int(ep_info.get("spillback_cutoffs", 0)) - int(warm_sb.get("spillback_cutoffs", 0)))
-    sb_denials = max(0, int(ep_info.get("spillback_denials", 0)) - int(warm_sb.get("spillback_denials", 0)))
-    sb_blocked_s = max(0, int(ep_info.get("spillback_blocked_s", 0)) - int(warm_sb.get("spillback_blocked_s", 0)))
-    sb_demand_blk_s = max(
-        0, int(ep_info.get("spillback_demand_blocked_s", 0)) - int(warm_sb.get("spillback_demand_blocked_s", 0))
-    )
-    sb_over_80_s = max(
-        0, int(ep_info.get("spillback_over_thresh_s", 0)) - int(warm_sb.get("spillback_over_thresh_s", 0))
-    )
-    sb_max_full_pct = round(100.0 * float(ep_info.get("max_downstream_fullness", 0.0)), 2)
-    sb_enabled = bool(
-        cfg["signal_timings"].get("spillback_enabled", True)
-        if spillback_enabled_override is None
-        else spillback_enabled_override
-    )
-
-    row = {
-        "min_green_s": min_green_s,
-        "max_green_s": max_green_s,
-        "startup_delay_s": round(eff_startup, 2),
-        "countdown_active": bool(countdown_enabled),
-        "spillback_enabled": sb_enabled,
-        "controller": controller_name,
-        "scenario": scenario,
-        "seed": seed,
-        "demand_per_hour": round(demand_per_hour, 1),
-        "avg_travel_time_s": round(avg_travel, 2),
-        "avg_waiting_time_s": round(avg_wait, 2),
-        "max_waiting_time_s": round(max_wait, 2),
-        "avg_queue_length": round(avg_queue, 2),
-        "avg_waiting_to_enter": round(avg_pending, 2),
-        "max_waiting_to_enter": int(max_pending),
-        "waiting_to_enter_start": int(backlog["start"]),
-        "waiting_to_enter_end": int(backlog["end"]),
-        "waiting_to_enter_delta": int(backlog["delta"]),
-        "waiting_to_enter_start_5m": float(backlog["start_5m"]),
-        "waiting_to_enter_end_5m": float(backlog["end_5m"]),
-        "waiting_to_enter_slope_per_h": float(backlog["slope_per_h"]),
-        "entry_backlog_growing": growing_backlog,
-        "avg_depart_delay_s": round(avg_depart_delay, 2),
-        "throughput_per_hour": round(throughput, 1),
-        "throughput_pct_demand": round(tput_pct_demand, 2),
-        "residual_queue_after_green_mean": round(res_q_mean, 2),
-        "residual_queue_after_green_max": int(res_q_max),
-        "pct_greens_with_residual": round(pct_res_pos, 2),
-        "residual_greens_total": len(residual_queues),
-        "collapsed": collapsed,
-        "collapse_reason": collapse_reason,
-        "num_phase_switches": phase_switches,
-        "movement_picks_total": mov_picks_total,
-        "split_green_pct": split_pct,
-        "yellow_time_total_s": yellow_s,
-        "all_red_time_total_s": all_red_s,
-        "lost_time_total_s": lost_time_total_s,
-        "lost_time_per_junction_s": round(lost_time_total_s / len(j_ids), 2),
-        "avg_green_length_s": avg_green_all,
-        "cycle_length_s": cycle_length_s,
-        "cars_served_green_total": total_served_mov,
-        "cars_served_per_green": cars_served_per_movement_green,
-        "gap_outs": int(ep_info.get("gap_outs", 0)),
-        "extensions_granted": int(ep_info.get("extensions_granted", 0)),
-        "empty_skips": int(ep_info.get("empty_skips", 0)),
-        "guard_overrides": guard_overrides,
-        "spillback_triggers": sb_triggers,
-        "spillback_cutoffs": sb_cutoffs,
-        "spillback_denials": sb_denials,
-        "spillback_blocked_s": sb_blocked_s,
-        "spillback_demand_blocked_s": sb_demand_blk_s,
-        "spillback_over_thresh_s": sb_over_80_s,
-        "max_downstream_fullness_pct": sb_max_full_pct,
-        "safety_violations": safety_violations,
-        "teleports": teleports,
-    }
     row["_movement_rows"] = movement_rows
     return row, junction_rows
 

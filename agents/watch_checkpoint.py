@@ -18,7 +18,7 @@ from baselines.coordinated_fixed_time import compute_green_wave_lags
 from baselines.fixed_time import StaticScheduleController, resolve_scenario_plan
 from baselines.max_pressure import MaxPressureController
 from demand.generate_demand import generate_scenario_file
-from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config
+from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config, resolve_exp_run_dir
 
 BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring")
 
@@ -75,6 +75,7 @@ def resolve_model_path(
     controller: Optional[str],
     checkpoint: Optional[str],
     model_arg: Optional[str],
+    train_seed: Optional[int] = None,
 ) -> tuple[Optional[str], Path]:
     """Resolve (exp_name_or_None, checkpoint_zip_path) from --controller / --checkpoint / --model."""
     if model_arg is not None:
@@ -94,7 +95,7 @@ def resolve_model_path(
         raise ValueError(f"Unknown --controller '{chosen_ctrl}'. Choose from: {valid} or pass --model <path.zip>.")
 
     exp_name = chosen_ctrl
-    exp_dir = ROOT / cfg["training"][exp_name]["results_dir"]
+    exp_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=train_seed)
     if checkpoint is not None:
         raw = str(checkpoint).strip()
         if raw.isdigit():
@@ -179,6 +180,7 @@ def watch(
     wait_metric: str = "current",
     max_green_override: Optional[int] = None,
     use_gui: bool = True,
+    train_seed: Optional[int] = None,
 ) -> dict:
     """Launch SUMO/sumo-gui for a chosen controller or checkpoint with wait-time vehicle colors."""
     cfg = load_config()
@@ -194,7 +196,9 @@ def watch(
     model: Optional[PPO] = None
 
     if not is_baseline:
-        explicit_exp, resolved_model_path = resolve_model_path(cfg, controller, checkpoint, model_path)
+        explicit_exp, resolved_model_path = resolve_model_path(
+            cfg, controller, checkpoint, model_path, train_seed=train_seed
+        )
         model = PPO.load(str(resolved_model_path), device="cpu")
         exp_name = explicit_exp or infer_exp_from_path_or_model(resolved_model_path, cfg, model=model)
         exp_cfg = cfg["training"][exp_name]
@@ -242,6 +246,7 @@ def watch(
                 )
         else:
             env_kwargs["fixed_ts"] = False
+            env_kwargs["delta_time"] = int(exp_cfg.get("delta_time", cfg["signal_timings"]["delta_time"]))
             env_kwargs["reward_fn"] = str(exp_cfg["reward_fn"])
             env_kwargs["fairness_threshold_s"] = float(exp_cfg.get("fairness_threshold_s", 90.0))
             env_kwargs["fairness_weight"] = float(exp_cfg.get("fairness_weight", 0.0))
@@ -357,6 +362,7 @@ def main() -> None:
     parser.add_argument("--seconds", type=int, default=None, help="Optional shorter duration in seconds (default: full 3900s episode).")
     parser.add_argument("--delay", type=int, default=80, help="GUI delay in ms per simulation second (default: 80).")
     parser.add_argument("--wait-metric", choices=["current", "accumulated"], default="current", help="Color by current standstill wait or trip-accumulated wait.")
+    parser.add_argument("--train-seed", type=int, default=None, help="Training seed sub-run for seed-subdir experiments (e.g. 1000, 2000, 3000).")
     parser.add_argument("--max-green", type=int, default=None, help="Optional max_green override for baselines.")
     parser.add_argument("--no-gui", action="store_true", help="Run headless instead of launching sumo-gui.")
     args = parser.parse_args()
@@ -372,6 +378,7 @@ def main() -> None:
         wait_metric=args.wait_metric,
         max_green_override=args.max_green,
         use_gui=not args.no_gui,
+        train_seed=args.train_seed,
     )
 
 

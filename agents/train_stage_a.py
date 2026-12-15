@@ -259,7 +259,12 @@ def plot_learning_curve(ep_df: pd.DataFrame, out_path: Path, title_prefix: str) 
             ax_n.grid(True, linestyle="--", alpha=0.4)
             ax_n.legend(fontsize=8.5)
 
-    fig.suptitle(f"{title_prefix}: Shared PPO (10 CPU workers, max_green=60s)", fontsize=12)
+        if len(ep_df) > 0:
+            pass
+    dt_label = ""
+    if ep_df is not None and not ep_df.empty and "delta_time_s" in ep_df.columns:
+        dt_label = f", dt={int(ep_df['delta_time_s'].iloc[0])}s"
+    fig.suptitle(f"{title_prefix}: Shared PPO (10 CPU workers{dt_label}, max_green=60s)", fontsize=12)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)
@@ -298,6 +303,7 @@ def train(
         ckpt_freq = 0
 
     effective_seed = int(train_seed_override) if train_seed_override is not None else int(exp_cfg["train_seed_start"])
+    delta_time_s = int(exp_cfg.get("delta_time", cfg["signal_timings"]["delta_time"]))
     total_updates = max(1, (total_timesteps + actual_rollout - 1) // actual_rollout)
     out_dir = resolve_exp_run_dir(cfg, exp_name, train_seed=effective_seed, results_dir=results_dir_override)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -305,8 +311,9 @@ def train(
     ckpt_dir = (out_dir / "checkpoints") if ckpt_freq > 0 else None
 
     print(
-        f"Starting {exp_name} PPO ({mode}, train_seed={effective_seed}): workers={n_workers}, n_steps={n_steps}, "
-        f"rollout={actual_rollout}, batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
+        f"Starting {exp_name} PPO ({mode}, train_seed={effective_seed}): workers={n_workers}, dt={delta_time_s}s, "
+        f"gamma={float(exp_cfg['gamma'])}, n_steps={n_steps}, rollout={actual_rollout}, "
+        f"batch_size={exp_cfg['batch_size']}, reward={exp_cfg['reward_fn']}, "
         f"fair_w={exp_cfg.get('fairness_weight', 0.0)}, sw_w={exp_cfg.get('switch_penalty_weight', 0.0)}, "
         f"pr_w={exp_cfg.get('pressure_weight', 0.0)}, nbr_w={exp_cfg.get('neighbour_reward_weight', 0.0)}, "
         f"guard={exp_cfg.get('guard_max_red_wait', 0)}, obs_maxW={exp_cfg.get('obs_include_max_wait', False)}, "
@@ -358,6 +365,8 @@ def train(
         vec_env.close()
 
     ep_df = pd.DataFrame(callback.episode_rows)
+    if not ep_df.empty:
+        ep_df["delta_time_s"] = delta_time_s
     upd_df = pd.DataFrame(callback.update_rows)
     ep_csv = out_dir / f"{prefix}_episodes.csv"
     upd_csv = out_dir / f"{prefix}_updates.csv"
@@ -375,6 +384,7 @@ def train(
             f"Rolling episode reward: total={upd_df['rolling_mean_ep_reward'].iloc[-1]:.2f} "
             f"(wait={upd_df['rolling_mean_ep_wait_reward'].iloc[-1]:.2f}, "
             f"fair={upd_df['rolling_mean_ep_fairness_penalty'].iloc[-1]:.2f}, "
+            f"pr={upd_df['rolling_mean_ep_pressure_penalty'].iloc[-1]:.2f}, "
             f"sw={upd_df['rolling_mean_ep_switch_penalty'].iloc[-1]:.2f}), "
             f"queue={upd_df['rolling_mean_ep_queue'].iloc[-1]:.2f}",
             flush=True,
@@ -385,7 +395,7 @@ def train(
 def main() -> None:
     """CLI entrypoint for shared-policy PPO training across Stage A and Stage B experiments."""
     parser = argparse.ArgumentParser(description="Train shared-policy PPO across signal experiments.")
-    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (stage_a, exp_a..exp_e_large, stage_b).")
+    parser.add_argument("--exp", default="stage_a", help="Config key under [training.<exp>] (e.g. stage_a, exp_c, stage_c1, stage_c1_dr).")
     parser.add_argument("--mode", choices=["short", "long"], default="long")
     parser.add_argument("--timesteps", type=int, default=None)
     parser.add_argument("--ckpt-freq", type=int, default=None)

@@ -1,0 +1,12 @@
+target_step,saved_step,elapsed_s,path
+50000,50010,41.07,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_050000.zip
+100000,100020,82.07,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_100000.zip
+150000,150000,124.67,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_150000.zip
+200000,200010,165.57,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_200000.zip
+250000,250020,206.12,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_250000.zip
+300000,300000,247.35,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_300000.zip
+350000,350010,288.93,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_350000.zip
+400000,400020,328.76,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_400000.zip
+450000,450000,369.72,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_450000.zip
+500000,500010,408.12,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_500000.zip
+540000,541440,451.17,D:\Traffic_Management\results\stage_c1_dual_ring\seed_2000\checkpoints\ckpt_540000.zip

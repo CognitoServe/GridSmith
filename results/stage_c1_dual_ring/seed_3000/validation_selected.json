@@ -1,0 +1,15 @@
+{
+  "status": "NO_QUALIFYING_CHECKPOINT",
+  "exp": "stage_c1_dr",
+  "train_seed": 3000,
+  "best_checkpoint": null,
+  "best_step": null,
+  "selection_criterion": "NO_QUALIFYING_CHECKPOINT: no checkpoint achieved 0 validation teleports, 0 collapsed runs, and 0 safety violations",
+  "val_seeds": [
+    501,
+    602,
+    703,
+    804,
+    905
+  ]
+}

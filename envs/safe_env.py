@@ -143,6 +143,8 @@ def resolve_exp_run_dir(
     exp_cfg = cfg["training"][exp_name]
     default_seed = int(exp_cfg["train_seed_start"])
     effective_seed = default_seed if train_seed is None else int(train_seed)
+    if exp_cfg.get("seed_subdirs", False):
+        return ROOT / exp_cfg["results_dir"] / f"seed_{effective_seed}"
     if effective_seed == default_seed:
         return ROOT / exp_cfg["results_dir"]
     rob_root = ROOT / cfg.get("robustness", {}).get("results_dir", "results/robustness")

@@ -1,0 +1,4 @@
+baseline,scenario,total_seed_pairs,c1_wins,baseline_wins,wait_diff_mean_s,wait_diff_std_s,max_wait_diff_mean_s,c1_res_q_mean,c1_res_q_max
+coordinated_fixed_time_cd,evening,10,0,10,27.363999999999997,10.417388454993038,75.6,0.294,25
+coordinated_fixed_time_cd,morning,10,0,10,22.293,8.576172482199997,52.2,0.197,21
+coordinated_fixed_time_cd,offpeak,10,10,0,-12.975999999999999,2.4161962760596345,12.3,0.001,1
