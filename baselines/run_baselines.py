@@ -553,10 +553,19 @@ class DualRingRunRecorder:
         self.warmup_sb: dict | None = None
         self.bottleneck_cfg = bottleneck_cfg
         self.bn_active = False
-        self.bn_edge = str(bottleneck_cfg["bottleneck_edge"]) if bottleneck_cfg else ""
-        self.bn_speed = float(bottleneck_cfg["bottleneck_speed_mps"]) if bottleneck_cfg else 0.0
-        self.bn_start = int(bottleneck_cfg["bottleneck_start_s"]) if bottleneck_cfg else 0
-        self.bn_end = int(bottleneck_cfg["bottleneck_end_s"]) if bottleneck_cfg else 0
+        self.bn_edge = str(bottleneck_cfg.get("bottleneck_edge", "")) if bottleneck_cfg else ""
+        self.bn_speed = float(bottleneck_cfg.get("bottleneck_speed_mps", 0.0)) if bottleneck_cfg else 0.0
+        self.bn_lane = str(bottleneck_cfg.get("blocked_lane", "")) if bottleneck_cfg else ""
+        self.bn_start = (
+            int(bottleneck_cfg.get("bottleneck_start_s", bottleneck_cfg.get("block_start_s", 0)))
+            if bottleneck_cfg
+            else 0
+        )
+        self.bn_end = (
+            int(bottleneck_cfg.get("bottleneck_end_s", bottleneck_cfg.get("block_end_s", 0)))
+            if bottleneck_cfg
+            else 0
+        )
         self.orig_edge_speed = float(cfg["network"]["main_road_speed_mps"])
 
     def attach(self, env) -> None:
@@ -576,10 +585,16 @@ class DualRingRunRecorder:
         t_sec = int(round(sim_step))
         if self.bottleneck_cfg and sumo is not None:
             if self.bn_start <= t_sec < self.bn_end and not self.bn_active:
-                sumo.edge.setMaxSpeed(self.bn_edge, self.bn_speed)
+                if self.bn_edge:
+                    sumo.edge.setMaxSpeed(self.bn_edge, self.bn_speed)
+                if self.bn_lane:
+                    sumo.lane.setDisallowed(self.bn_lane, ["passenger"])
                 self.bn_active = True
             elif t_sec >= self.bn_end and self.bn_active:
-                sumo.edge.setMaxSpeed(self.bn_edge, self.orig_edge_speed)
+                if self.bn_edge:
+                    sumo.edge.setMaxSpeed(self.bn_edge, self.orig_edge_speed)
+                if self.bn_lane:
+                    sumo.lane.setDisallowed(self.bn_lane, [])
                 self.bn_active = False
         if t_sec == self.warmup_s and self.env is not None and self.warmup_sb is None:
             self.warmup_sb = self.env.get_spillback_stats()

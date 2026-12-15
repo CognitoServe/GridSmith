@@ -176,6 +176,20 @@ bottleneck_speed_mps = 0.45   # Severe work-zone/incident exit bottleneck (~1.6 
 bottleneck_start_s = 300      # Apply downstream bottleneck at start of measured hour (after 300s warmup)
 bottleneck_end_s = 2400       # Clear incident after 35 minutes so remaining 25 min measures recovery/jams/teleports
 
+[stress_suite]
+results_dir = "results/stress_suite_val"
+base_scenario = "morning"
+seeds = [501, 602, 703, 804, 905]
+plus_20_scale = 1.20
+plus_35_scale = 1.35
+surge_start_s = 1200
+surge_end_s = 2100
+surge_extra_ew_veh_per_h = 750.0
+blocked_lane = "J1_to_J2_1"
+block_start_s = 1200
+block_end_s = 2100
+right_turn_probs = { straight = 0.60, left = 0.15, right = 0.25 }
+
 [startup_delay_study]
 results_dir = "results/startup_delay_val"
 calibration_results_dir = "results/calibration"

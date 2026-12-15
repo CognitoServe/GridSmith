@@ -686,3 +686,67 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 * **Impact on official validation rankings (Seeds `501–905`):**
   * **Actuated DR `(2.0 / 3.0)`** drops wait in every scenario (`37.30 ± 2.15 s` Morning, `37.05 ± 1.21 s` Evening, `16.16 ± 0.88 s` Off-Peak) and now sweeps **`5/5` seeds** even against `Coordinated FT + Countdown` (`-4.94 s` M, `-4.67 s` E, `-27.34 s` O), `SCATS + CD` (`-12.43 s` M, `-12.67 s` E, `-26.98 s` O), `Max-Pressure 12 s` (`-20.95 s` M, `-25.92 s` E, `-4.86 s` O), and `stage_c1_dr` (`10/10` in all 3 scenarios: `-27.23 s` M, `-32.03 s` E, `-14.37 s` O).
 * **Artifacts:** `results/actuated_tuning_val/` (`tuning_runs.csv`, `tuning_summary.csv`, `tuning_selection.csv`, `tuning_heatmap.png`), updated `config/settings.toml`, `results/dual_ring_baselines_val/`, `results/startup_delay_val/`, `results/scats_val/`, `results/stage_c1_dual_ring/`.
+
+
+---
+
+## 2026-12-15 — Item 2c: Corridor Stress-Test Suite (All Baselines + Qualified `stage_c1_dr`, Val Seeds `501–905`)
+
+* **Scope (`[stress_suite]`, `baselines/run_stress_suite.py`, `225` runs = `5` stress regimes × `9` controller runs × `5` val Morning seeds `501–905`):**
+  * Stress conditions applied to calibrated `morning` validation demand (`8/4/2/60 s`, `80%` spillback gate, static baselines keeping nominal Morning plan):
+    1. **`plus_20pct`**: `+20%` demand across all movements (`~3265 veh/h`).
+    2. **`plus_35pct`**: `+35%` demand across all movements (`~3698 veh/h`).
+    3. **`surge_15min`**: `+750 veh/h` Eastbound burst injected in `t in [1200, 2100 s)` (`~2923 veh/h` full-hour mean).
+    4. **`lane_blocked_15min`**: `J1_to_J2_1` (center EB straight lane) disallowed for `t in [1200, 2100 s)` (`2733 veh/h`).
+    5. **`right_25pct`**: right-turn share raised from `15% -> 25%` (`60% S / 15% L / 25% R`, `~2758 veh/h`).
+
+### Summary by Stress Case (`results/stress_suite_val/`)
+
+| Stress Case | Controller (`Runs`) | Avg Wait (`s`) | Max Wait (`s`) | `Tput % Dem` | `Wait-Enter (End)` | `ResQ Mean (Worst)` | Collapsed (`N/Tot`) | `Tel (Sum)` | vs `Act DR` Diff (`s`) |
+| --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: |
+| `+20% Demand` | `actuated_dual_ring` (`5`) | **`45.27 ± 1.66`** | **`230.2`** | `99.74%` | `0.0` | **`0.00` (`0`)** | `0/5` | `0` | — |
+| `+20% Demand` | `coordinated_fixed_time` (`CD`, `5`) | `59.61 ± 7.52` | `354.0` | `98.92%` | `0.0` | `0.21` (`12`) | `0/5` | `0` | `+14.33` (`0/5`) |
+| `+20% Demand` | `scats` (`CD`, `5`) | `62.23 ± 11.17` | `313.4` | **`100.26%`** | `0.0` | `0.04` (`9`) | `0/5` | `0` | `+16.95` (`0/5`) |
+| `+20% Demand` | `coordinated_fixed_time` (`No CD`, `5`) | `73.11 ± 10.33` | `519.8` | `98.23%` | `0.0` | `0.48` (`18`) | `0/5` | `0` | `+27.84` (`0/5`) |
+| `+20% Demand` | `scats` (`No CD`, `5`) | `79.44 ± 6.54` | `384.8` | `99.34%` | `0.0` | `0.09` (`11`) | `0/5` | `0` | `+34.17` (`0/5`) |
+| `+20% Demand` | `fixed_time` (`No CD`, `5`) | `97.38 ± 10.10` | `530.6` | `97.94%` | `0.0` | `0.52` (`17`) | `0/5` | `0` | `+52.11` (`0/5`) |
+| `+20% Demand` | `max_pressure` (`12 s`, `5`) | `97.73 ± 9.05` | `334.2` | `96.65%` | `1.8` | `1.96` (`56`) | `0/5` | `0` | `+52.46` (`0/5`) |
+| `+20% Demand` | `stage_c1_dr` (`2×5=10`) | `101.05 ± 13.00` | `427.6` | `97.55%` | `0.0` | `0.84` (`26`) | `0/10` | `0` | `+55.78` (`0/10`) |
+| **`+35% Demand`** | **`actuated_dual_ring`** (`5`) | **`54.61 ± 3.48`** | **`251.0`** | **`99.36%`** | **`0.0`** | **`0.00` (`0`)** | **`0/5`** | `0` | — |
+| `+35% Demand` | `scats` (`CD`, `5`) | `105.17 ± 13.98` | `468.2` | `96.08%` | `55.0` | `0.64` (`47`) | **`3/5`** | `0` | `+50.56` (`0/5`) |
+| `+35% Demand` | `coordinated_fixed_time` (`CD`, `5`) | `110.44 ± 27.61` | `708.0` | `94.63%` | `40.8` | `2.08` (`52`) | **`3/5`** | `0` | `+55.84` (`0/5`) |
+| `+35% Demand` | `scats` (`No CD`, `5`) | `125.95 ± 14.07` | `543.8` | `94.59%` | `116.4` | `1.13` (`65`) | **`5/5`** | `0` | `+71.34` (`0/5`) |
+| `+35% Demand` | `max_pressure` (`12 s`, `5`) | `138.09 ± 12.69` | `609.2` | `92.37%` | `132.2` | `3.98` (`77`) | **`5/5`** | `0` | `+83.48` (`0/5`) |
+| `+35% Demand` | `coordinated_fixed_time` (`No CD`, `5`) | `145.44 ± 34.82` | `860.6` | `91.30%` | `109.2` | `3.57` (`76`) | **`5/5`** | `0` | `+90.83` (`0/5`) |
+| `+35% Demand` | `stage_c1_dr` (`2×5=10`) | `149.73 ± 19.24` | `741.8` | `95.61%` | `2.8` | `2.27` (`43`) | **`2/10`** | `0` | `+95.12` (`0/10`) |
+| `+35% Demand` | `fixed_time` (`No CD`, `5`) | `166.94 ± 30.14` | `875.4` | `91.67%` | `95.0` | `3.49` (`74`) | **`5/5`** | `0` | `+112.33` (`0/5`) |
+| `15m Main Surge` | `actuated_dual_ring` (`5`) | **`44.42 ± 6.93`** | **`211.2`** | `99.63%` | `0.0` | **`0.03` (`6`)** | `0/5` | `0` | — |
+| `15m Main Surge` | `coordinated_fixed_time` (`CD`, `5`) | `64.30 ± 5.55` | `273.4` | `99.73%` | `0.0` | `0.56` (`65`) | `0/5` | `0` | `+19.88` (`0/5`) |
+| `15m Main Surge` | `scats` (`CD`, `5`) | `73.32 ± 16.04` | `389.6` | **`100.23%`** | `0.0` | `0.15` (`21`) | `0/5` | `0` | `+28.89` (`0/5`) |
+| `15m Main Surge` | `stage_c1_dr` (`2×5=10`) | `79.47 ± 9.23` | `445.1` | `99.16%` | `0.0` | `0.43` (`28`) | `0/10` | `0` | `+35.04` (`0/10`) |
+| `15m Main Surge` | `max_pressure` (`12 s`, `5`) | `79.54 ± 5.84` | `310.0` | `98.65%` | `0.0` | `1.13` (`61`) | `0/5` | `0` | `+35.11` (`0/5`) |
+| `15m Main Surge` | `coordinated_fixed_time` (`No CD`, `5`) | `83.96 ± 7.20` | `399.0` | `98.11%` | `3.6` | `1.25` (`82`) | **`1/5`** | `0` | `+39.54` (`0/5`) |
+| `15m Main Surge` | `fixed_time` (`No CD`, `5`) | `99.26 ± 4.19` | `372.0` | `99.11%` | `0.0` | `0.71` (`69`) | `0/5` | `0` | `+54.83` (`0/5`) |
+| `15m Main Surge` | `scats` (`No CD`, `5`) | `122.66 ± 8.64` | `535.8` | `97.18%` | `7.8` | `1.02` (`62`) | **`2/5`** | `0` | `+78.23` (`0/5`) |
+| `15m Lane Block` | `actuated_dual_ring` (`5`) | `69.32 ± 5.95` | `699.8` | `99.97%` | `0.0` | `0.36` (`45`) | `0/5` | **`14` (`DISQ`)** | — |
+| `15m Lane Block` | `coordinated_fixed_time` (`CD`, `5`) | `83.08 ± 4.62` | `806.6` | `99.04%` | `0.0` | `1.02` (`53`) | `0/5` | **`13` (`DISQ`)** | `+13.76` |
+| `15m Lane Block` | `coordinated_fixed_time` (`No CD`, `5`) | `94.35 ± 8.37` | `758.4` | `98.06%` | `3.0` | `1.32` (`61`) | **`1/5`** | **`11` (`DISQ`)** | `+25.03` |
+| `15m Lane Block` | `scats` (`CD`, `5`) | `111.24 ± 12.46` | `790.4` | `98.11%` | `5.8` | `0.80` (`52`) | **`1/5`** | **`15` (`DISQ`)** | `+41.93` |
+| `15m Lane Block` | `max_pressure` (`12 s`, `5`) | `112.20 ± 10.77` | `768.6` | `96.95%` | `1.4` | `2.37` (`69`) | **`1/5`** | **`15` (`DISQ`)** | `+42.89` |
+| `15m Lane Block` | `stage_c1_dr` (`2×5=10`) | `113.09 ± 18.20` | `846.7` | `98.72%` | `0.0` | `1.14` (`60`) | `0/10` | **`22` (`DISQ`)** | `+43.77` |
+| `15m Lane Block` | `fixed_time` (`No CD`, `5`) | `116.85 ± 5.29` | `801.4` | `98.20%` | `0.8` | `1.25` (`60`) | `0/5` | **`12` (`DISQ`)** | `+47.53` |
+| `15m Lane Block` | `scats` (`No CD`, `5`) | `126.84 ± 5.38` | `777.0` | `96.37%` | `19.4` | `1.14` (`65`) | **`3/5`** | **`14` (`DISQ`)** | `+57.52` |
+| `25% Right Turns` | `actuated_dual_ring` (`5`) | **`39.73 ± 1.60`** | **`191.2`** | `99.66%` | `0.0` | **`0.00` (`0`)** | `0/5` | `0` | — |
+| `25% Right Turns` | `coordinated_fixed_time` (`CD`, `5`) | `42.72 ± 1.91` | `267.0` | `99.86%` | `0.0` | `0.01` (`2`) | `0/5` | `0` | `+3.00` (`0/5`) |
+| `25% Right Turns` | `scats` (`CD`, `5`) | `46.60 ± 2.50` | `261.6` | **`100.65%`** | `0.0` | `0.01` (`3`) | `0/5` | `0` | `+6.87` (`0/5`) |
+| `25% Right Turns` | `max_pressure` (`12 s`, `5`) | `53.26 ± 4.01` | `242.6` | `99.18%` | `0.0` | `0.24` (`25`) | `0/5` | `0` | `+13.53` (`0/5`) |
+| `25% Right Turns` | `scats` (`No CD`, `5`) | `58.89 ± 4.30` | `373.6` | **`100.67%`** | `0.0` | `0.02` (`5`) | `0/5` | `0` | `+19.16` (`0/5`) |
+| `25% Right Turns` | `coordinated_fixed_time` (`No CD`, `5`) | `61.88 ± 8.30` | `804.8` | `98.93%` | `0.0` | `0.40` (`17`) | `0/5` | `0` | `+22.16` (`0/5`) |
+| `25% Right Turns` | `fixed_time` (`No CD`, `5`) | `79.10 ± 6.72` | `792.2` | `98.72%` | `0.0` | `0.39` (`17`) | `0/5` | `0` | `+39.38` (`0/5`) |
+| `25% Right Turns` | `stage_c1_dr` (`2×5=10`) | `91.54 ± 14.86` | `401.2` | `98.70%` | `0.0` | `0.79` (`17`) | `0/10` | `0` | `+51.82` (`0/10`) |
+
+* **Key findings:**
+  1. **Headroom champion:** `actuated_dual_ring (2.0/3.0)` is the **only controller with `0/5` collapses at `+35%` demand** (`54.61 s`, `99.36%` tput, `0.00` residual queue), whereas `Fixed-Time`, `Coordinated FT (No CD)`, `SCATS (No CD)`, and `Max-Pressure (12s)` collapse **`5/5`** (`91.3–94.6%` tput), `CFT CD` / `SCATS CD` collapse **`3/5`**, and `stage_c1_dr` collapses **`2/10`** (`95.61%` mean tput).
+  2. **15-minute lane blockage (`J1_to_J2_1`):** ALL 9 controller configurations suffer `~2.2–3.0` teleports per run during the 15-min bottleneck (`116` total teleports across the 45 lane-block runs, `0` teleports elsewhere), so per our strict teleport rule **all controllers are disqualified on `lane_blocked_15min`**. `Actuated DR` still achieves `0/5` throughput collapse and the lowest delay (`69.32 s`, `99.97%` tput).
+  3. **25% right turns & 15-min surge:** Every controller survives `25% R` cleanly (`0` collapses, `0` teleports), with `SCATS CD` adapting its cycle/splits cleanly (`46.60 s`) while static nominal plans double `resQ` (`0.40`). In `surge_15min`, `stage_c1_dr` (`79.47 s`, `0/10` col) ties `Max-Pressure (12 s)` (`79.54 s`) and outperforms uncoordinated `FT`, `CFT No CD` (`1/5` col), and `SCATS No CD` (`2/5` col).
+* **Artifacts:** `results/stress_suite_val/` (`stress_runs.csv`, `stress_summary.csv`, `stress_paired_vs_actuated.csv`, `stress_comparison.png`).

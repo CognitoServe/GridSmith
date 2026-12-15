@@ -5,10 +5,11 @@
 __pycache__/
 *.py[cod]
 
-# Trained RL model files (per AGENTS.md)
+# Trained RL model files & ephemeral stress route XMLs
 results/**/*.zip
 results/**/*.pt
 results/**/*.pth
+results/stress_suite_val/routes/
 
 # OS files
 Thumbs.db

@@ -115,6 +115,7 @@ def evaluate_ppo_episode(
     phase_map: dict[str, dict[str, str]],
     collect_junction_stats: bool = False,
     exp_name: str = "stage_a",
+    bottleneck_cfg: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one deterministic PPO episode under experiment settings and collect full dual-ring metrics."""
     exp_cfg = cfg["training"][exp_name]
@@ -142,6 +143,7 @@ def evaluate_ppo_episode(
         decision_step_s=dec_step_s,
         phase_map=phase_map,
         allow_initial_mid_cycle=False,
+        bottleneck_cfg=bottleneck_cfg,
         collect_junction_stats=collect_junction_stats,
     )
     model = _get_cached_model(ckpt_path)
