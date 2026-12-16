@@ -25,6 +25,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
             cfg,
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
+            dynamic_countdown_s=dynamic_countdown_s,
         )
         self.cfg = cfg
         self.j_ids = list(env.ts_ids)
@@ -310,21 +311,29 @@ def run_episode(
     countdown_enabled: bool = False,
     green_extension_override: Optional[float] = None,
     max_gap_override: Optional[float] = None,
+    dynamic_countdown_s: int = 0,
+    dynamic_countdown_effect: Optional[bool] = None,
 ) -> dict:
     """Run one 1s Coordinated-Actuated Dual-Ring episode and return telemetry."""
-    if countdown_enabled:
+    if countdown_enabled and dynamic_countdown_s <= 0:
         raise ValueError(
             "Coordinated-Actuated varies green end times dynamically; use dynamic 8s countdown instead of full-red countdown."
         )
     cfg = load_config(config_path)
     ca_cfg = cfg["baselines"]["coordinated_actuated"]
     step_s = int(ca_cfg.get("step_seconds", 1))
+    use_dyn_effect = bool(
+        dynamic_countdown_s > 0
+        and (countdown_enabled if dynamic_countdown_effect is None else dynamic_countdown_effect)
+    )
     env_kwargs: dict = {
         "delta_time": step_s,
         "observation_class": NullObservationFunction,
         "reward_fn": lambda _ts: 0.0,
         "skip_empty_movements": bool(cfg["baselines"]["actuated_dual_ring"].get("skip_empty_movements", True)),
         "track_spillback_exposure": bool(track_spillback_exposure),
+        "countdown_enabled": use_dyn_effect,
+        "dynamic_countdown_only": True,
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
@@ -360,6 +369,7 @@ def run_episode(
             cfg,
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
+            dynamic_countdown_s=dynamic_countdown_s,
         )
         done = {"__all__": False}
         while not done["__all__"]:
@@ -379,6 +389,7 @@ def run_episode(
             "ca_final_cycle_s": final_cycle,
             "ca_final_speed_mps": float(controller.measured_speed_mps),
             "ca_rounds": len(rounds),
+            **controller.get_dynamic_countdown_stats(),
             **env.get_spillback_stats(),
         }
     finally:

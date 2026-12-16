@@ -234,6 +234,8 @@ seeds = [501, 602, 703, 804, 905]
 
 [startup_delay_study]
 results_dir = "results/startup_delay_val"
+dynamic_countdown_results_dir = "results/dynamic_countdown_val"
+dynamic_countdown_lock_s = 8          # Once gap-out or limit hits, lock final 8s green & show closing countdown
 calibration_results_dir = "results/calibration"
 default_startup_delay_s = 0.50          # Calibrated realistic default (L1 ~ 4.2 s, h ~ 2.0 s)
 countdown_front_vehicles = 5            # Front stopped vehicles per lane seeing signal countdown

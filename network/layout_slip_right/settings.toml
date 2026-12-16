@@ -191,6 +191,8 @@ seeds = [501, 602, 703, 804, 905]
 
 [startup_delay_study]
 results_dir = "results/startup_delay_val"
+dynamic_countdown_results_dir = "results/dynamic_countdown_val"
+dynamic_countdown_lock_s = 8
 calibration_results_dir = "results/calibration"
 default_startup_delay_s = 0.5
 countdown_front_vehicles = 5

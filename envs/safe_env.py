@@ -1218,6 +1218,7 @@ class SafeSumoEnvironment(SumoEnvironment):
         self.track_spillback_exposure = bool(kwargs.pop("track_spillback_exposure", False))
         sd_cfg = cfg.get("startup_delay_study", {})
         self.countdown_enabled = bool(kwargs.pop("countdown_enabled", False))
+        self.dynamic_countdown_only = bool(kwargs.pop("dynamic_countdown_only", False))
         self.countdown_front_vehicles = int(kwargs.pop("countdown_front_vehicles", sd_cfg.get("countdown_front_vehicles", 5)))
         self.countdown_zone_m = float(kwargs.pop("countdown_zone_m", sd_cfg.get("countdown_zone_m", 45.0)))
         self.countdown_front_accel = float(kwargs.pop("countdown_front_accel", sd_cfg.get("countdown_front_accel", 1.30)))
@@ -1230,6 +1231,9 @@ class SafeSumoEnvironment(SumoEnvironment):
         self._cd_lane_lengths: dict[str, float] = {}
         self._prev_mov_green: dict[str, list[bool]] = {}
         self._cd_tracked: dict[str, tuple[str, str]] = {}
+        self._cd_eligible_by_ts_mov: dict[str, list[set[str]]] = {}
+        self.countdown_boosted_greens: int = 0
+        self.countdown_boosted_vehicles_total: int = 0
         self._cd_base_vtype: str = "car"
 
         kwargs.setdefault("delta_time", int(timings["delta_time"]))
@@ -1278,7 +1282,8 @@ class SafeSumoEnvironment(SumoEnvironment):
 
     def close(self) -> None:
         """Close SUMO simulation and clean any temporary countdown route file."""
-        super().close()
+        if hasattr(self, "sumo"):
+            super().close()
         if getattr(self, "_cd_tmpdir", None) is not None and getattr(self, "sumo", None) is None:
             self._cd_tmpdir.cleanup()
             self._cd_tmpdir = None
@@ -1450,6 +1455,9 @@ class SafeSumoEnvironment(SumoEnvironment):
         self._cd_lane_lengths.clear()
         self._prev_mov_green.clear()
         self._cd_tracked.clear()
+        self._cd_eligible_by_ts_mov.clear()
+        self.countdown_boosted_greens = 0
+        self.countdown_boosted_vehicles_total = 0
         if not self.countdown_enabled:
             return
 
@@ -1474,10 +1482,26 @@ class SafeSumoEnvironment(SumoEnvironment):
                                 self._cd_lane_lengths[in_lane] = float(self.sumo.lane.getLength(in_lane))
                 mov_lanes.append(seen)
             self._cd_lanes_by_ts_mov[ts_id] = mov_lanes
+            self._cd_eligible_by_ts_mov[ts_id] = [set() for _ in range(n_mov)]
             if ts.kernel is not None:
                 self._prev_mov_green[ts_id] = [st == "GREEN" for st in ts.kernel.states]
             else:
                 self._prev_mov_green[ts_id] = [False] * n_mov
+
+    def record_dynamic_countdown_witnesses(
+        self, ts_id: str, mov_idx: int, veh_ids: set[str] | list[str]
+    ) -> None:
+        """Record stopped front-queue vehicle IDs that saw a dynamic closing countdown on RED."""
+        if self.countdown_enabled and self.dynamic_countdown_only and veh_ids:
+            ts_lists = self._cd_eligible_by_ts_mov.get(ts_id)
+            if ts_lists is not None:
+                ts_lists[mov_idx].update(veh_ids)
+
+    def clear_dynamic_countdown_witnesses(self, ts_id: str, mov_idx: int) -> None:
+        """Clear pending dynamic countdown witnesses for a RED movement without an active display."""
+        ts_lists = self._cd_eligible_by_ts_mov.get(ts_id)
+        if ts_lists is not None:
+            ts_lists[mov_idx].clear()
 
     def _apply_countdown_step(self) -> None:
         """Switch front k stopped queued vehicles per lane on newly GREEN movements to car_cd."""
@@ -1501,6 +1525,12 @@ class SafeSumoEnvironment(SumoEnvironment):
             for m_idx, m_state in enumerate(ts.kernel.states):
                 is_green = m_state == "GREEN"
                 if is_green and not prev_flags[m_idx]:
+                    eligible = (
+                        self._cd_eligible_by_ts_mov[ts_id][m_idx]
+                        if self.dynamic_countdown_only
+                        else None
+                    )
+                    green_boosted = 0
                     for lane_id in mov_lanes[m_idx]:
                         lane_len = self._cd_lane_lengths[lane_id]
                         edge_id = lane_id.rsplit("_", 1)[0]
@@ -1511,14 +1541,22 @@ class SafeSumoEnvironment(SumoEnvironment):
                             if dist_to_stop > self.countdown_zone_m:
                                 break
                             if float(self.sumo.vehicle.getSpeed(vid)) < 1.5:
+                                if eligible is not None and vid not in eligible:
+                                    continue
                                 if vid not in self._cd_tracked:
                                     orig_vt = self.sumo.vehicle.getTypeID(vid)
                                     if orig_vt != "car_cd":
                                         self.sumo.vehicle.setType(vid, "car_cd")
                                         self._cd_tracked[vid] = (edge_id, orig_vt)
                                 boosted += 1
+                                green_boosted += 1
                                 if boosted >= self.countdown_front_vehicles:
                                     break
+                    if green_boosted > 0:
+                        self.countdown_boosted_greens += 1
+                        self.countdown_boosted_vehicles_total += green_boosted
+                    if eligible is not None:
+                        eligible.clear()
                 prev_flags[m_idx] = is_green
 
     def _sumo_step(self) -> None:

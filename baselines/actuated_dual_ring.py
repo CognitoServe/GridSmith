@@ -14,6 +14,7 @@ class ActuatedDualRingController:
         cfg: dict,
         green_extension_override: Optional[float] = None,
         max_gap_override: Optional[float] = None,
+        dynamic_countdown_s: int = 0,
     ) -> None:
         self.env = env
         self.spec = env.dual_ring_spec
@@ -66,12 +67,25 @@ class ActuatedDualRingController:
         self.coord_approach_m: float = float(act_cfg.get("coord_approach_m", 180.0))
         self.coord_cross_wait_cap_s: float = float(act_cfg.get("coord_cross_wait_cap_s", 55.0))
 
+        self.dynamic_countdown_s: int = max(0, int(dynamic_countdown_s))
+        self.countdown_end_at: dict[str, list[Optional[int]]] = {
+            ts: [None] * n_mov for ts in env.ts_ids
+        }
+        self.locked_terminating: dict[str, list[bool]] = {
+            ts: [False] * n_mov for ts in env.ts_ids
+        }
+
         self.gap_outs = 0
         self.extensions_granted = 0
         self.empty_skips = 0
         self.tuned_max_outs = 0
         self.coord_force_offs = 0
         self.coord_cross_defers = 0
+        self.dyn_cd_locks_gap_or_force = 0
+        self.dyn_cd_locks_limit = 0
+        self.dyn_cd_extra_green_s = 0
+        self.dyn_cd_waiting_greens_with_cd = 0
+        self.dyn_cd_waiting_greens_without_cd = 0
 
     def apply_tuner_params(
         self,
@@ -229,8 +243,64 @@ class ActuatedDualRingController:
         assert kernel is not None
         gapped = self._update_movement_detectors(ts, mov_idx)
         if kernel.states[mov_idx] != "GREEN":
+            self.countdown_end_at[ts.id][mov_idx] = None
+            if kernel.states[mov_idx] == "RED":
+                self.locked_terminating[ts.id][mov_idx] = False
             return False
+
         cap_s = self.mov_max_greens.get(ts.id, [kernel.max_green] * kernel.n_mov)[mov_idx]
+        cap_s = max(int(kernel.min_green), min(int(kernel.max_green), int(cap_s)))
+        el = int(kernel.elapsed[mov_idx])
+
+        if self.dynamic_countdown_s > 0:
+            cd_end = self.countdown_end_at[ts.id][mov_idx]
+            if cd_end is not None:
+                if cap_s < cd_end and el >= kernel.min_green:
+                    cd_end = max(el, cap_s)
+                    self.countdown_end_at[ts.id][mov_idx] = cd_end
+                if el >= cd_end and el >= kernel.min_green:
+                    if cd_end >= cap_s:
+                        self.tuned_max_outs += 1
+                    return True
+                return False
+
+            if (cap_s - el) <= self.dynamic_countdown_s:
+                self.countdown_end_at[ts.id][mov_idx] = cap_s
+                self.locked_terminating[ts.id][mov_idx] = True
+                self.dyn_cd_locks_limit += 1
+                if el >= cap_s and el >= kernel.min_green:
+                    self.tuned_max_outs += 1
+                    return True
+                return False
+
+            wants_early_end = gapped
+            coord_forced = False
+            if (
+                not wants_early_end
+                and self.spec.barriers[mov_idx] == "CROSS"
+                and el >= kernel.min_green
+            ):
+                clearance_s = float(kernel.yellow_time + kernel.all_red_time)
+                should_yield, _ = self._coord_wants_main_now(ts, clearance_s)
+                if should_yield:
+                    wants_early_end = True
+                    coord_forced = True
+                    self.coord_force_offs += 1
+
+            if wants_early_end or coord_forced:
+                if gapped:
+                    self.gap_outs += 1
+                lock_end = min(cap_s, el + self.dynamic_countdown_s)
+                self.countdown_end_at[ts.id][mov_idx] = lock_end
+                self.locked_terminating[ts.id][mov_idx] = True
+                self.dyn_cd_locks_gap_or_force += 1
+                self.dyn_cd_extra_green_s += max(0, lock_end - el)
+                if el >= lock_end and el >= kernel.min_green:
+                    return True
+                return False
+
+            return False
+
         if kernel.elapsed[mov_idx] >= cap_s and kernel.elapsed[mov_idx] >= kernel.min_green:
             self.tuned_max_outs += 1
             return True
@@ -250,7 +320,114 @@ class ActuatedDualRingController:
 
     def _on_movement_start(self, ts: SafeTrafficSignal, mov_idx: int) -> None:
         """Hook invoked when a RED movement is committed to start GREEN."""
-        return None
+        if self.dynamic_countdown_s > 0:
+            eligible_map = getattr(self.env, "_cd_eligible_by_ts_mov", {}).get(ts.id)
+            if eligible_map and eligible_map[mov_idx]:
+                self.dyn_cd_waiting_greens_with_cd += 1
+            else:
+                self.dyn_cd_waiting_greens_without_cd += 1
+        self.countdown_end_at[ts.id][mov_idx] = None
+        self.locked_terminating[ts.id][mov_idx] = False
+
+    def _is_movement_showing_countdown(
+        self, ts: SafeTrafficSignal, mov_idx: int, coord_defer_cross: bool
+    ) -> bool:
+        """Return True when a waiting RED movement sees a committed closing countdown."""
+        kernel = ts.kernel
+        assert kernel is not None
+        if kernel.states[mov_idx] != "RED" or kernel.cooldown_s[mov_idx] > 0:
+            return False
+        if not self._has_call(ts, mov_idx):
+            return False
+
+        has_locked_foe = False
+        for f in kernel.mov_foes[mov_idx]:
+            st = kernel.states[f]
+            if st == "RED":
+                continue
+            if st == "GREEN":
+                if self.countdown_end_at[ts.id][f] is None:
+                    return False
+                has_locked_foe = True
+            else:  # YELLOW or ALL_RED
+                if not self.locked_terminating[ts.id][f]:
+                    return False
+                has_locked_foe = True
+        if not has_locked_foe:
+            return False
+
+        w_bar = self.spec.barriers[mov_idx]
+        curr_bar = self.barrier[ts.id]
+        if w_bar == "CROSS" and coord_defer_cross and curr_bar != "CROSS":
+            return False
+        if curr_bar in ("MAIN", "CROSS") and w_bar != curr_bar:
+            if self._barrier_has_call(ts, curr_bar, unserved_only=True):
+                return False
+
+        order_map = self.ring_order_by_ts.get(ts.id, self.spec.ring_movements)
+        served = self.served_in_visit[ts.id]
+        for r in (1, 2):
+            seq = order_map.get((w_bar, r), ())
+            if mov_idx in seq:
+                for prev_m in seq:
+                    if prev_m == mov_idx:
+                        break
+                    if w_bar == curr_bar and prev_m in served:
+                        continue
+                    if self._has_call(ts, prev_m):
+                        return False
+                break
+        return True
+
+    def _update_dynamic_countdown_witnesses(
+        self, ts: SafeTrafficSignal, coord_defer_cross: bool, chosen_action: frozenset[int]
+    ) -> None:
+        """Track front-queue stopped vehicles that visibly witness a closing countdown before GREEN."""
+        if self.dynamic_countdown_s <= 0 or not self.env.countdown_enabled:
+            return
+        kernel = ts.kernel
+        assert kernel is not None
+        sumo = self.env.sumo
+        zone_m = float(self.env.countdown_zone_m)
+        front_k = int(self.env.countdown_front_vehicles)
+
+        for mov_idx in range(kernel.n_mov):
+            if mov_idx in chosen_action or kernel.states[mov_idx] != "RED":
+                continue
+            if self._is_movement_showing_countdown(ts, mov_idx, coord_defer_cross):
+                seen_ids: list[str] = []
+                for lane_id in kernel.mov_in_lanes[mov_idx]:
+                    lane_len = kernel.lane_lengths[lane_id]
+                    vehs = list(sumo.lane.getLastStepVehicleIDs(lane_id))
+                    cnt = 0
+                    for vid in reversed(vehs):
+                        dist_to_stop = lane_len - float(sumo.vehicle.getLanePosition(vid))
+                        if dist_to_stop > zone_m:
+                            break
+                        if float(sumo.vehicle.getSpeed(vid)) < 1.5:
+                            seen_ids.append(vid)
+                            cnt += 1
+                            if cnt >= front_k:
+                                break
+                if seen_ids:
+                    self.env.record_dynamic_countdown_witnesses(ts.id, mov_idx, seen_ids)
+            else:
+                self.env.clear_dynamic_countdown_witnesses(ts.id, mov_idx)
+
+    def get_dynamic_countdown_stats(self) -> dict[str, int]:
+        """Return summary counters for dynamic closing countdown locks and boosted queues."""
+        return {
+            "dynamic_countdown_s": int(self.dynamic_countdown_s),
+            "dyn_cd_locks_gap_or_force": int(self.dyn_cd_locks_gap_or_force),
+            "dyn_cd_locks_limit": int(self.dyn_cd_locks_limit),
+            "dyn_cd_extra_green_s": int(self.dyn_cd_extra_green_s),
+            "dyn_cd_waiting_greens_with_cd": int(self.dyn_cd_waiting_greens_with_cd),
+            "dyn_cd_waiting_greens_without_cd": int(self.dyn_cd_waiting_greens_without_cd),
+            "countdown_boosted_greens": int(getattr(self.env, "countdown_boosted_greens", 0)),
+            "countdown_boosted_vehicles_total": int(
+                getattr(self.env, "countdown_boosted_vehicles_total", 0)
+            ),
+        }
 
     def _has_call(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
         """Check whether a movement has demand and is not blocked by downstream spillback."""
@@ -327,6 +504,8 @@ class ActuatedDualRingController:
                 elif kernel.elapsed[curr] >= kernel.min_green and kernel.is_spillback_blocked(curr):
                     r_choice[r] = None
                     kernel._tick_cut[curr] = True
+                    self.countdown_end_at[ts_id][curr] = None
+                    self.locked_terminating[ts_id][curr] = False
                 elif retire[curr]:
                     r_choice[r] = None
 
@@ -377,6 +556,7 @@ class ActuatedDualRingController:
                         self._assign_free_rings(ts, new_bar, check_served=False)
 
             req = frozenset(m for m in (r_choice[1], r_choice[2]) if m is not None)
+            self._update_dynamic_countdown_witnesses(ts, coord_defer_cross, req)
             actions[ts_id] = req
 
         return actions
@@ -399,19 +579,27 @@ def run_episode(
     countdown_enabled: bool = False,
     green_extension_override: Optional[float] = None,
     max_gap_override: Optional[float] = None,
+    dynamic_countdown_s: int = 0,
+    dynamic_countdown_effect: Optional[bool] = None,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
-    if countdown_enabled:
+    if countdown_enabled and dynamic_countdown_s <= 0:
         raise ValueError("Actuated Dual-Ring varies green end times dynamically and cannot show a reliable countdown timer.")
     cfg = load_config(config_path)
     act_cfg = cfg["baselines"]["actuated_dual_ring"]
     step_s = int(act_cfg.get("step_seconds", 1))
+    use_dyn_effect = bool(
+        dynamic_countdown_s > 0
+        and (countdown_enabled if dynamic_countdown_effect is None else dynamic_countdown_effect)
+    )
     env_kwargs: dict = {
         "delta_time": step_s,
         "observation_class": NullObservationFunction,
         "reward_fn": lambda _ts: 0.0,
         "skip_empty_movements": bool(act_cfg.get("skip_empty_movements", True)),
         "track_spillback_exposure": bool(track_spillback_exposure),
+        "countdown_enabled": use_dyn_effect,
+        "dynamic_countdown_only": True,
     }
     if max_green_override is not None:
         env_kwargs["max_green"] = int(max_green_override)
@@ -447,6 +635,7 @@ def run_episode(
             cfg,
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
+            dynamic_countdown_s=dynamic_countdown_s,
         )
         done = {"__all__": False}
         while not done["__all__"]:
@@ -458,6 +647,7 @@ def run_episode(
             "gap_outs": int(controller.gap_outs),
             "extensions_granted": int(controller.extensions_granted),
             "empty_skips": int(controller.empty_skips),
+            **controller.get_dynamic_countdown_stats(),
             **env.get_spillback_stats(),
         }
     finally:

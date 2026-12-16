@@ -941,3 +941,32 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * **Beats all cycle-plan baselines (`15/15` vs `SCATS CD`, `11/15` vs `Coord FT CD`, and ONLY baseline besides free `Actuated DR` and `Stage D` to pass `+35%` demand with `0/5` collapses)** because empty skips and `1 s` gap-outs prevent wasted green on empty approaches.
   * **Why it loses `+3.3–5.7 s` to `Actuated DR`:** `compute_scats_splits` subtracts `4 × 6 s = 24 s` clearance across `4` phase groups and clamps minor/off-peak limits down near `8–9 s`. On `seed=501` (`morning/evening/offpeak`), that forced **`370 / 386 / 1099` premature `tuned_max_outs`** before natural gap-out (plus `18 / 11 / 0` coordination force-offs and `1 / 0 / 21` cross-street defers, with final cycle/speed `(88s, 11.27 m/s) / (106s, 11.39 m/s) / (56s, 11.99 m/s)`). This leaves clear headroom for **Stage D v2** (Item 3) to tune splits, gaps, cycle, and wave offset trims around this coordinated frame.
 * **Verification:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`60/60` OK in `13.782 s`** (includes `tests/test_coordinated_actuated.py`).
+
+---
+
+## 2026-12-16 — Item 2: Dynamic 8 s Closing Countdown (Actuated, Coordinated-Actuated, Stage D v1)
+
+* **What was built (`[startup_delay_study].dynamic_countdown_lock_s = 8`, `results/dynamic_countdown_val/`):**
+  * Extended `ActuatedDualRingController` (`baselines/actuated_dual_ring.py`) and `SafeSumoEnvironment` (`envs/safe_env.py`) cleanly across `actuated_dual_ring`, `coordinated_actuated`, and `StageDCorridorEnv` (`baselines/run_dynamic_countdown.py`).
+  * **Lock rule (`dynamic_countdown_s = 8`):** Actuated green runs completely freely until either (a) reaching `(cap_s - 8)` (locks the final `8 s` ending cleanly at `cap_s`, never past `60 s`) or (b) `gap-out` / `coord_force_off` (locks `end_at = min(cap_s, elapsed + 8)` and stops further extensions).
+  * **Waiting-queue witness filter (`dynamic_countdown_only = True`):** Stopped front vehicles (`dist <= 45 m`, `speed < 1.5 m/s`, front `<= 5/lane`) only get the Bangkok `car_cd` launch effect if their waiting `RED` movement actually displayed an active closing countdown (all conflicting foes locked in `GREEN(locked) -> YELLOW -> ALL_RED`, next in barrier/ring order). Greens starting straight from `IDLE` (`41–404/h` depending on controller/scenario) or without stopped red witnesses get **`0` countdown boost**.
+
+* **Validation Results (`[501..905]`, `150` new runs = `75` `dyn8_cd` + `75` `dyn8_nocd` ablation vs Stock; `0` collapsed, `0` teleports, `0` violations):**
+
+| Controller | Variant | Morning Wait (s) | Evening Wait (s) | Off-Peak Wait (s) | Extra Lock Green (M/O s/h) | Limit Locks / Gap Locks (M) | Pure CD Effect (`dyn8_cd - dyn8_nocd` M/E/O) | vs Own Stock (`M/E/O`) | vs Stock `Actuated DR` (`M/E/O`) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Actuated DR` | `Stock` | **`37.30 ± 2.15`** | **`37.05 ± 1.21`** | **`16.16 ± 0.88`** | `0 / 0` | `0 / 0` | `—` | `—` | `—` |
+| `Actuated DR` | `Dyn 8s (No CD)` | `67.61 ± 6.27` | `65.75 ± 3.26` | `37.37 ± 1.77` | `4986 / 6205` | `21 / 623` | `—` | `+30.32 / +28.70 / +21.21 s` (`0/5`) | `+30.32 / +28.70 / +21.21 s` |
+| `Actuated DR` | `Dyn 8s + Queue CD` | `66.04 ± 1.89` | `64.11 ± 5.71` | `36.99 ± 1.22` | `5171 / 6234` | `18 / 646` | `-1.57 / -1.65 / -0.38 s` | `+28.74 / +27.05 / +20.83 s` (`0/5`) | `+28.74 / +27.05 / +20.83 s` |
+| `Coord-Actuated` | `Stock` | **`41.44 ± 2.60`** | **`40.36 ± 1.82`** | `21.90 ± 2.03` | `0 / 0` | `0 / 0` | `—` | `—` | `+4.14 / +3.30 / +5.74 s` |
+| `Coord-Actuated` | `Dyn 8s (No CD)` | `54.09 ± 1.97` | `52.86 ± 2.47` | `24.01 ± 2.78` | `2264 / 350` | `584 / 283` | `—` | `+12.65 / +12.50 / +2.11 s` | `+16.80 / +15.80 / +7.85 s` |
+| `Coord-Actuated` | `Dyn 8s + Queue CD` | `46.97 ± 1.82` | `47.59 ± 2.84` | **`19.64 ± 1.15`** | `1848 / 358` | `706 / 231` | **`-7.13 / -5.27 / -4.37 s`** (`15/15`) | `+5.53 / +7.23 /` **`-2.26 s`** (`0/5, 0/5,` **`4/5`**) | `+9.67 / +10.53 / +3.48 s` |
+| `Stage D v1` | `Stock` | **`35.84 ± 1.87`** | **`36.05 ± 1.59`** | **`16.47 ± 0.96`** | `0 / 0` | `0 / 0` | `—` | `—` | **`-1.46 / -1.01 / +0.31 s`** |
+| `Stage D v1` | `Dyn 8s (No CD)` | `65.61 ± 4.09` | `65.63 ± 2.81` | `36.53 ± 1.17` | `5174 / 6232` | `29 / 647` | `—` | `+29.77 / +29.58 / +20.06 s` (`0/15`) | `+28.31 / +28.58 / +20.37 s` |
+| `Stage D v1` | `Dyn 8s + Queue CD` | `62.30 ± 3.17` | `63.94 ± 2.89` | `36.89 ± 1.69` | `5340 / 6265` | `27 / 668` | **`-3.31 / -1.69`** `/ +0.36 s` | `+26.46 / +27.89 / +20.42 s` (`0/15`) | `+25.00 / +26.88 / +20.73 s` |
+
+* **Key Engineering Finding:**
+  * **Gap-out tail cost dominates when caps are loose (`Actuated DR` & `Stage D`):** Almost every green ends via `gap-out` (`~646–783/h` vs `0–29` limit hits), so locking an extra `+8 s` after gap-out inflates average green (`13.3 -> 23.6 s`) and cycle (`~78 -> ~122 s`), costing **`+27–30 s`** while the waiting-queue `car_cd` launch saves only **`1.6–3.3 s`** in peaks (`+25–29 s` net worse than Stock).
+  * **Tight split limits unlock strong net driver gains (`Coord-Actuated`):** Under tighter split limits (`706–1102` greens locking cleanly at `cap_s - 8` with zero extra tail), only `45–231` gap-out tails occurred, and the waiting-queue countdown improved waiting time by **`-4.37 to -7.13 s` (`15/15` seeds vs No-CD)** — even beating Stock `Coord-Actuated` in Off-Peak (**`19.64 vs 21.90 s`**, `4/5` seeds). Still, Stock No-Countdown `Actuated DR` and `Stage D` remain faster overall across all three scenarios.
+* **Artifacts:** `envs/safe_env.py`, `baselines/actuated_dual_ring.py`, `baselines/coordinated_actuated.py`, `envs/stage_d_env.py`, `baselines/run_dynamic_countdown.py`, `config/settings.toml`, `network/layout_slip_right/settings.toml`, `tests/test_dynamic_countdown.py`, `results/dynamic_countdown_val/` (`dynamic_countdown_*.csv`, `dynamic_countdown_comparison.png`).
+* **Verification:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`63/63` OK in `14.982 s`** (includes `tests/test_dynamic_countdown.py`).

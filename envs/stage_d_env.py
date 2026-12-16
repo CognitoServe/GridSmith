@@ -448,6 +448,8 @@ class StageDCorridorEnv(gym.Env):
         use_gui: bool = False,
         on_start: Optional[Callable[[SafeSumoEnvironment], None]] = None,
         track_spillback_exposure: bool = False,
+        dynamic_countdown_s: int = 0,
+        dynamic_countdown_effect: bool = False,
     ) -> None:
         super().__init__()
         self.config_path = Path(config_path) if config_path else (ROOT / "config" / "settings.toml")
@@ -486,6 +488,8 @@ class StageDCorridorEnv(gym.Env):
         self.use_gui = bool(use_gui)
         self.on_start = on_start
         self.track_spillback_exposure = bool(track_spillback_exposure)
+        self.dynamic_countdown_s = max(0, int(dynamic_countdown_s))
+        self.dynamic_countdown_effect = bool(self.dynamic_countdown_s > 0 and dynamic_countdown_effect)
 
         obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
@@ -569,13 +573,17 @@ class StageDCorridorEnv(gym.Env):
                 self.cfg["baselines"]["actuated_dual_ring"].get("skip_empty_movements", True)
             ),
             track_spillback_exposure=self.track_spillback_exposure,
+            countdown_enabled=self.dynamic_countdown_effect,
+            dynamic_countdown_only=True,
             additional_sumo_cmd=self.additional_sumo_cmd,
         )
         self.env.reset(seed=run_seed)
         if self.on_start is not None:
             self.on_start(self.env)
 
-        self.controller = ActuatedDualRingController(self.env, self.cfg)
+        self.controller = ActuatedDualRingController(
+            self.env, self.cfg, dynamic_countdown_s=self.dynamic_countdown_s
+        )
         self.tracker = _CycleTelemetryTracker(self.env, self.cfg)
         self.tracker.seed_initial_vehicles()
 
@@ -825,6 +833,8 @@ def run_stage_d_episode(
     config_path: Optional[Union[str, Path]] = None,
     on_start=None,
     deterministic: bool = True,
+    dynamic_countdown_s: int = 0,
+    dynamic_countdown_effect: bool = False,
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -843,6 +853,8 @@ def run_stage_d_episode(
         additional_sumo_cmd=additional_cmd,
         on_start=on_start,
         track_spillback_exposure=True,
+        dynamic_countdown_s=dynamic_countdown_s,
+        dynamic_countdown_effect=dynamic_countdown_effect,
     )
     cycle_logs: list[dict[str, Any]] = []
     try:
@@ -870,6 +882,7 @@ def run_stage_d_episode(
             "coord_force_offs": int(env.controller.coord_force_offs),
             "coord_cross_defers": int(env.controller.coord_cross_defers),
             "cycle_logs": cycle_logs,
+            **env.controller.get_dynamic_countdown_stats(),
             **env.env.get_spillback_stats(),
         }
     finally:

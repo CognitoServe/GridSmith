@@ -1,0 +1,10 @@
+controller,scenario,pairs,cd_wins_over_nocd,nocd_wins,cd_minus_nocd_s
+actuated_dual_ring,morning,5,4,1,-1.57
+actuated_dual_ring,evening,5,2,3,-1.65
+actuated_dual_ring,offpeak,5,4,1,-0.38
+coordinated_actuated,morning,5,5,0,-7.13
+coordinated_actuated,evening,5,5,0,-5.27
+coordinated_actuated,offpeak,5,5,0,-4.37
+stage_d,morning,15,12,3,-3.31
+stage_d,evening,15,10,5,-1.69
+stage_d,offpeak,15,7,8,0.36
