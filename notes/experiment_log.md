@@ -970,3 +970,51 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * **Tight split limits unlock strong net driver gains (`Coord-Actuated`):** Under tighter split limits (`706–1102` greens locking cleanly at `cap_s - 8` with zero extra tail), only `45–231` gap-out tails occurred, and the waiting-queue countdown improved waiting time by **`-4.37 to -7.13 s` (`15/15` seeds vs No-CD)** — even beating Stock `Coord-Actuated` in Off-Peak (**`19.64 vs 21.90 s`**, `4/5` seeds). Still, Stock No-Countdown `Actuated DR` and `Stage D` remain faster overall across all three scenarios.
 * **Artifacts:** `envs/safe_env.py`, `baselines/actuated_dual_ring.py`, `baselines/coordinated_actuated.py`, `envs/stage_d_env.py`, `baselines/run_dynamic_countdown.py`, `config/settings.toml`, `network/layout_slip_right/settings.toml`, `tests/test_dynamic_countdown.py`, `results/dynamic_countdown_val/` (`dynamic_countdown_*.csv`, `dynamic_countdown_comparison.png`).
 * **Verification:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`63/63` OK in `14.982 s`** (includes `tests/test_dynamic_countdown.py`).
+
+---
+
+## 2026-12-16 — Item 3: Stage D v2 (Cycle-Level Corridor AI Tuning Coordinated-Actuated)
+
+* **Architecture (`[training.stage_d_v2]`, `envs/stage_d_env.py`, `baselines/coordinated_actuated.py`):**
+  * Same central cycle-level corridor PPO algorithm (`51,200` cycle steps per run, `gamma = 0.90`, `TimeLimit.truncated = True`, `obs_dim = 171`, `act_dim = 43`), now tuning **Item 1's `CoordinatedActuatedController`** underneath (`1 s` loop resolution, all Section 5 safety rules unchanged).
+  * At each cycle boundary, `CoordinatedActuatedController` supplies the online base plan `(C_base, splits_base, wave_lags_base = ±500 m / measured_speed_mps, coord_strength_base)` and `+5` base-plan summary features. PPO outputs normalized adjustments `[lo, splits_base, 60 s]` on movement caps, `{2, 3, 4} s` gaps, SL/R ring order, `C_base ± 24 s` (`[50, 150] s`), **`±20 s` trims around the speed-based wave lags**, and `[0, cs_base, 1]` coordination strength.
+  * **Short test gate (`12,800` steps, `6.40 min`, `0` teleports, `0` violations):** Curve climbed (`macro_early = -1.060 -> macro_late = -1.040`, `macro_delta = +0.020`, `explained_variance = 0.928`), and quick deterministic validation (`6400`: `M=35.50 / E=36.61 / O=17.05 s`; `12800`: `M=35.43 / E=38.09 / O=16.01 s`) immediately preserved `±42–43 s` directional green waves -> proceeded cleanly to `3` full runs.
+
+* **Training & Strict Checkpoint Selection (`results/stage_d_v2/stage_d_v2_seed_selection.csv`, `0` teleports, `0` collapsed, `0` violations on ALL 24 checkpoints):**
+  * **Seed `1000` (`51,200` steps, `26.79 min`, `macro_delta = +0.038`):** selected **`stage_d_51200_steps`** — **`mean = 28.92 s`** (`M=34.34`, `E=36.09`, `O=16.34 s`).
+  * **Seed `2000` (`51,200` steps, `27.00 min`, `macro_delta = +0.049`):** selected **`stage_d_51200_steps`** — **`mean = 28.80 s`** (`M=34.70`, `E=35.22`, `O=16.50 s`).
+  * **Seed `3000` (`51,200` steps, `28.26 min`, `macro_delta = +0.065`):** selected **`stage_d_38400_steps`** — **`mean = 28.83 s`** (`M=34.70`, `E=35.25`, `O=16.53 s`).
+  * **Overall 3-scenario validation wait (`3/3` qualified runs):** **`28.85 ± 0.06 s`** (`28.92 / 28.80 / 28.83 s`) vs Stage D v1 **`29.45 s`**, `Actuated DR` **`30.17 s`**, and rule-based `Coord-Actuated` **`34.57 s`**.
+
+* **Nominal Validation (`[501..905]`, `stage_d_v2_val_across_runs_summary.csv` & `stage_d_v2_nominal_paired_vs_refs.csv`, `45` runs, `0` collapsed, `0` teleports, `0` violations):**
+
+| Scenario | Stage D v2 Wait (s) | MaxW (s) | Rel Offsets (`12 / 23 s`) | Learned Params (`C / gap / SL / R / cs`) | vs `Actuated DR` (`wins`) | vs `Coord-Actuated` (`wins`) | vs `Stage D v1` (`wins`) | vs `Coord FT (CD)` (`wins`) | vs `SCATS (CD)` (`wins`) |
+| :--- | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| `Morning` | **`34.58 ± 0.21`** | `184.2` | **`+43.05 / +44.00`** (`d=+0.04/+0.99`) | `121.7s / 2.48s / 41.0s / 30.9s / 0.56` | **`-2.72 s` (`13/15`)** | **`-6.86 s` (`15/15`)** | **`-1.26 s` (`11/15`)** | **`-7.65 s` (`15/15`)** | **`-15.15 s` (`15/15`)** |
+| `Evening` | **`35.52 ± 0.50`** | `191.1` | **`-41.46 / -42.59`** (`d=+1.59/+0.45`) | `135.3s / 2.34s / 44.1s / 32.8s / 0.58` | **`-1.54 s` (`13/15`)** | **`-4.84 s` (`15/15`)** | **`-0.53 s` (`11/15`)** | **`-6.21 s` (`15/15`)** | **`-14.21 s` (`15/15`)** |
+| `Off-Peak` | `16.45 ± 0.10` | `113.1` | **`+0.21 / +0.70`** (`d=+0.71/+1.20`) | `55.6s / 2.96s / 28.3s / 26.5s / 0.42` | `+0.29 s` (`4/15`) | **`-5.45 s` (`15/15`)** | `-0.02 s` (`8/15/1`) | **`-27.05 s` (`15/15`)** | **`-26.69 s` (`15/15`)** |
+
+  * **Why Stage D v2 improved BOTH over Item 1 (`-4.8 to -6.9 s`) and over Stage D v1 (`-1.26 s` M / `-0.53 s` E):**
+    1. **Eliminated split starvation:** Expanded `SL` caps from Item 1's tight splits to `41–44 s` in peaks (`28 s` off-peak), cutting premature `tuned_max_outs` from **`370 / 386 / 1099` down to `17.7 / 11.9 / 2.2`** per hour while preserving natural gap-outs (`964–1085/h`, `resq = 0.000`).
+    2. **Real learned green wave + tight gap:** Kept the `500 m / ~11.6 m/s` directional offsets (`+43.1/+44.0 s` M, `-41.5/-42.6 s` E, with small `+0.0–1.6 s` advance trims) and tightened peak `gap` to `2.34–2.48 s` (vs `2.96 s` off-peak). Wait-time selection & evaluation both used `[501..905]`; final hold-out test `[42, 101, 202, 303, 404]` remains untouched.
+
+* **Morning Stress Suite (`stage_d_v2_stress_paired_vs_refs.csv`, `75` runs, `0` violations, `0/75` collapsed):**
+
+| Stress Case | Stage D v2 Wait (s) | Col (`D2`) | Tel (`D2`) | vs `Actuated DR` (`wins`) | vs `Coord-Actuated` (`wins`) | vs `Stage D v1` (`wins`) | vs `Coord FT (CD)` (`wins`) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `plus_20pct` | `43.89 ± 1.41` | `0/15` | `0` | **`-1.38 s` (`12/15`)** | **`-5.83 s` (`15/15`)** | `+0.96 s` (`4/15`) | **`-15.72 s` (`15/15`)** |
+| `plus_35pct` | **`52.54 ± 3.78`** | `0/15` | `0` | **`-2.07 s` (`12/15`)** | **`-7.02 s` (`15/15`)** | **`-1.78 s` (`9/15`)** | **`-57.90 s` (`15/15`, ref `3` col)** |
+| `surge_15min` | **`40.98 ± 2.75`** | `0/15` | `0` | **`-3.45 s` (`13/15`)** | **`-5.07 s` (`14/15`)** | **`-2.06 s` (`12/15`)** | **`-23.32 s` (`15/15`)** |
+| `right_25pct` | **`37.42 ± 1.88`** | `0/15` | `0` | **`-2.31 s` (`13/15`)** | **`-6.95 s` (`15/15`)** | **`-1.26 s` (`12/15`)** | **`-5.31 s` (`15/15`)** |
+| `lane_blocked_15min` | **`63.46 ± 6.20`** | `0/15` | `38` (`2.53/run`) | **`-5.85 s` (`15/15`, ref `14`=`2.80`)** | **`-3.70 s` (`12/15`, ref `13`=`2.60`)** | **`-5.02 s` (`14/15`, ref `40`=`2.67`)** | **`-19.62 s` (`15/15`, ref `13`=`2.60`)** |
+
+* **Separate Zero-Shot Slip-Lane + `150 m` Right-Bay Layout (`stage_d_v2_layout_paired_vs_refs.csv`, `60/60` clean: `0` collapsed, `0` teleports, `0` violations):**
+  * `Morning`: **`26.65 ± 0.91 s`** (`-0.73 s` vs `Actuated` `12/15`, **`-0.56 s` vs `Stage D v1` `10/15`**, `-5.01 s` vs `CFT CD` `15/15`).
+  * `Evening`: **`26.63 ± 1.02 s`** (`-0.99 s` vs `Actuated` `11/15`, **`-0.68 s` vs `Stage D v1` `10/15`**, `-4.94 s` vs `CFT CD` `15/15`).
+  * `Off-Peak`: **`12.37 ± 0.48 s`** (`+0.28 s` vs `Actuated` `5/15`, **`-0.11 s` vs `Stage D v1` `10/15`**, `-22.90 s` vs `CFT CD` `15/15`).
+  * `25% Right`: **`28.84 ± 1.06 s`** (`-1.20 s` vs `Actuated` `13/15`, **`-1.04 s` vs `Stage D v1` `13/15`**, `-5.90 s` vs `CFT CD` `15/15`).
+
+* **Verification & Artifacts:**
+  * Full test suite: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`65/65` OK in `15.791 s`** (`0` skipped, `0` failures).
+  * Headless watch smoke: `agents/watch_checkpoint.py --controller stage_d_v2 --train-seed 2000 --scenario morning --seed 501 --seconds 260 --no-gui` -> **`sim_steps=260 | max_current_wait=66.0s | teleports=0`**.
+  * **Artifacts:** `baselines/coordinated_actuated.py`, `envs/stage_d_env.py`, `agents/train_stage_d.py`, `agents/eval_stage_d.py`, `agents/watch_checkpoint.py`, `config/settings.toml`, `network/layout_slip_right/settings.toml`, `tests/test_stage_d.py`, `results/stage_d_v2/` (`*.csv`, `*.png`, models excluded via `.gitignore`).

@@ -1,0 +1,9 @@
+train_seed,ckpt_label,ckpt_step,ckpt_path,episodes,mean_wait_all_s,morning_wait_s,evening_wait_s,offpeak_wait_s,max_wait_s,val_teleports,val_collapsed,val_safety_violations,qualified,selected
+3000,stage_d_6400_steps,6400,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_6400_steps.zip,15,29.839,37.51,36.0,16.01,207.0,0,0,0,True,False
+3000,stage_d_12800_steps,12800,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_12800_steps.zip,15,29.28,36.59,35.0,16.24,248.0,0,0,0,True,False
+3000,stage_d_19200_steps,19200,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_19200_steps.zip,15,29.869,36.8,36.36,16.45,230.0,0,0,0,True,False
+3000,stage_d_25600_steps,25600,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_25600_steps.zip,15,29.727,36.56,36.4,16.22,240.0,0,0,0,True,False
+3000,stage_d_32000_steps,32000,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_32000_steps.zip,15,29.639,35.56,36.62,16.74,227.0,0,0,0,True,False
+3000,stage_d_38400_steps,38400,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_38400_steps.zip,15,28.826,34.7,35.25,16.53,220.0,0,0,0,True,True
+3000,stage_d_44800_steps,44800,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_44800_steps.zip,15,28.864,35.02,35.18,16.4,202.0,0,0,0,True,False
+3000,stage_d_51200_steps,51200,D:\Traffic_Management\results\stage_d_v2\seed_3000\checkpoints\stage_d_51200_steps.zip,15,29.403,36.5,35.23,16.48,220.0,0,0,0,True,False

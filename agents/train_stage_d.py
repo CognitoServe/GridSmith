@@ -231,13 +231,14 @@ def save_training_artifacts(records: list[dict], run_dir: Path, title_suffix: st
     return summary
 
 
-def quick_safety_audit(model, cfg: dict, config_path: Path) -> int:
+def quick_safety_audit(model, cfg: dict, config_path: Path, exp_name: str = "stage_d") -> int:
     """Run one morning validation episode on final model and return violation count."""
+    sd_cfg = cfg["training"][exp_name]
     spec = load_dual_ring_spec(cfg)
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
-    val_dir = ROOT / cfg["training"]["stage_d"].get("val_demand_dir", "demand/val")
+    val_dir = ROOT / sd_cfg.get("val_demand_dir", "demand/val")
     route_file = str(val_dir / "morning_seed501.rou.xml")
-    total_s = int(cfg["training"]["stage_d"].get("val_total_seconds", 3900))
+    total_s = int(sd_cfg.get("val_total_seconds", 3900))
     traces: dict[str, list[str]] = {j: [] for j in cfg["network"]["junction_ids"]}
     run_stage_d_episode(
         route_file=route_file,
@@ -250,6 +251,7 @@ def quick_safety_audit(model, cfg: dict, config_path: Path) -> int:
         tripinfo_file=None,
         config_path=config_path,
         deterministic=True,
+        exp_name=exp_name,
     )
     return int(check_dual_ring_trace_safety(traces, foes, cfg["signal_timings"], spec=spec))
 
@@ -260,11 +262,12 @@ def train_single_run(
     total_timesteps: int,
     run_dir: Path,
     short_test: bool = False,
+    exp_name: str = "stage_d",
 ) -> dict:
     """Train one Stage D corridor PPO run and return timing + learning-curve summary."""
     torch.set_num_threads(1)
     cfg = load_config(config_path)
-    sd_cfg = cfg["training"]["stage_d"]
+    sd_cfg = cfg["training"][exp_name]
     n_workers = int(sd_cfg.get("n_workers", 10))
     ckpt_freq = int(sd_cfg.get("checkpoint_freq_steps", 3200))
     scratch_dir = run_dir / "_worker_routes"
@@ -278,6 +281,7 @@ def train_single_run(
         config_path=config_path,
         train_seed_start=train_seed,
         route_scratch_dir=scratch_dir,
+        exp_name=exp_name,
     )
     vec_env = VecNormalize(
         raw_vec_env,
@@ -353,9 +357,9 @@ def train_single_run(
             shutil.rmtree(scratch_dir, ignore_errors=True)
 
     elapsed_s = time.time() - t0
-    tag = "short_test" if short_test else f"seed_{train_seed}"
+    tag = f"{exp_name}_{'short_test' if short_test else f'seed_{train_seed}'}"
     curve_summary = save_training_artifacts(cb.records, run_dir, tag)
-    safety_violations = quick_safety_audit(model, cfg, config_path)
+    safety_violations = quick_safety_audit(model, cfg, config_path, exp_name=exp_name)
     result = {
         "train_seed": int(train_seed),
         "short_test": bool(short_test),
@@ -377,8 +381,9 @@ def train_single_run(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train Stage D corridor PPO tuning Actuated Dual-Ring.")
+    parser = argparse.ArgumentParser(description="Train Stage D corridor PPO tuning Actuated/Coordinated-Actuated Dual-Ring.")
     parser.add_argument("--config", type=Path, default=ROOT / "config" / "settings.toml")
+    parser.add_argument("--exp", type=str, default="stage_d", choices=("stage_d", "stage_d_v2"))
     parser.add_argument("--short-test", action="store_true", help="Run quick test training run.")
     parser.add_argument("--train-seed", type=int, default=None, help="Run one specific training seed.")
     parser.add_argument("--all-seeds", action="store_true", help="Run all configured train_seeds.")
@@ -388,8 +393,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     cfg = load_config(args.config)
-    sd_cfg = cfg["training"]["stage_d"]
-    out_root = ROOT / sd_cfg.get("results_dir", "results/stage_d")
+    exp_name = str(args.exp)
+    sd_cfg = cfg["training"][exp_name]
+    out_root = ROOT / sd_cfg.get("results_dir", f"results/{exp_name}")
 
     if args.short_test:
         short_steps = int(sd_cfg.get("short_test_timesteps", 6400))
@@ -400,11 +406,12 @@ def main() -> None:
             total_timesteps=short_steps,
             run_dir=out_root / "short_test",
             short_test=True,
+            exp_name=exp_name,
         )
         est_one_full_min = (res["elapsed_s"] / max(1, short_steps)) * long_steps / 60.0
         est_three_full_min = est_one_full_min * len(sd_cfg.get("train_seeds", [1000, 2000, 3000]))
         print(
-            f"[Stage D Estimate] 1 full run ({long_steps} steps): ~{est_one_full_min:.1f} min; "
+            f"[{exp_name} Estimate] 1 full run ({long_steps} steps): ~{est_one_full_min:.1f} min; "
             f"3 full runs: ~{est_three_full_min:.1f} min.",
             flush=True,
         )
@@ -427,6 +434,7 @@ def main() -> None:
             total_timesteps=long_steps,
             run_dir=out_root / f"seed_{seed}",
             short_test=False,
+            exp_name=exp_name,
         )
         summaries.append(res)
 

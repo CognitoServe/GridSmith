@@ -19,6 +19,7 @@ from envs.stage_d_env import (
     StageDCorridorEnv,
     compute_stage_d_dimensions,
     decode_stage_d_action,
+    decode_stage_d_v2_action,
 )
 
 
@@ -277,6 +278,113 @@ class StageDCorridorTests(unittest.TestCase):
         cfg = load_config(CONFIG_PATH)
         run_dir = resolve_exp_run_dir(cfg, "stage_d", train_seed=2000)
         self.assertEqual(run_dir, ROOT / "results" / "stage_d" / "seed_2000")
+        run_dir_v2 = resolve_exp_run_dir(cfg, "stage_d_v2", train_seed=2000)
+        self.assertEqual(run_dir_v2, ROOT / "results" / "stage_d_v2" / "seed_2000")
+
+    def test_v2_decode_action_bounds_splits_and_wave_trims(self) -> None:
+        cfg = load_config(CONFIG_PATH)
+        spec = load_dual_ring_spec(cfg)
+        obs_dim, act_dim = compute_stage_d_dimensions(cfg, spec, exp_name="stage_d_v2")
+        self.assertEqual(obs_dim, 171)
+        self.assertEqual(act_dim, 43)
+
+        base_splits = {
+            j_id: {
+                "EB_SL": 28,
+                "WB_SL": 16,
+                "EB_R": 10,
+                "WB_R": 10,
+                "NB_SL": 14,
+                "SB_SL": 14,
+                "NB_R": 9,
+                "SB_R": 9,
+            }
+            for j_id in ("J1", "J2", "J3")
+        }
+        base_plan = {
+            "cycle_s": 88.0,
+            "splits_by_j": base_splits,
+            "base_rel_12_s": 44.0,
+            "base_rel_23_s": 44.0,
+            "coord_strength": 0.65,
+            "busiest_ds": 0.90,
+            "measured_speed_mps": 11.36,
+        }
+
+        mid = decode_stage_d_v2_action(np.zeros(act_dim, dtype=np.float32), cfg, spec, base_plan)
+        self.assertEqual(mid["cycle_s"], 88.0)
+        self.assertEqual(mid["rel_12_s"], 44.0)
+        self.assertEqual(mid["rel_23_s"], 44.0)
+        self.assertAlmostEqual(mid["coord_strength"], 0.65, places=4)
+        self.assertEqual(mid["max_gap_by_j"]["J1"], 3.0)
+        for m_idx, m_name in enumerate(spec.movement_names):
+            self.assertEqual(mid["mov_max_greens_by_j"]["J1"][m_idx], base_splits["J1"][m_name])
+
+        hi = decode_stage_d_v2_action(np.ones(act_dim, dtype=np.float32), cfg, spec, base_plan)
+        self.assertEqual(hi["cycle_s"], 112.0)
+        self.assertEqual(hi["d_rel_12_s"], 20.0)
+        self.assertEqual(hi["rel_12_s"], 64.0)
+        self.assertAlmostEqual(hi["coord_strength"], 1.0, places=4)
+        self.assertEqual(hi["mov_max_greens_by_j"]["J2"], [60] * 8)
+
+        rng = np.random.default_rng(77)
+        for _ in range(25):
+            dec = decode_stage_d_v2_action(
+                rng.uniform(-2.0, 2.0, size=act_dim).astype(np.float32), cfg, spec, base_plan
+            )
+            self.assertGreaterEqual(dec["cycle_s"], 50.0)
+            self.assertLessEqual(dec["cycle_s"], 150.0)
+            self.assertGreaterEqual(dec["coord_strength"], 0.0)
+            self.assertLessEqual(dec["coord_strength"], 1.0)
+            for j_id in ("J1", "J2", "J3"):
+                self.assertIn(dec["max_gap_by_j"][j_id], (2.0, 3.0, 4.0))
+                for m_idx, m_name in enumerate(spec.movement_names):
+                    cap = dec["mov_max_greens_by_j"][j_id][m_idx]
+                    lo = 12 if m_name.endswith("_SL") else 8
+                    self.assertGreaterEqual(cap, max(8, lo))
+                    self.assertLessEqual(cap, 60)
+
+    def test_v2_env_zero_safety_violations_and_wave_preservation(self) -> None:
+        cfg = load_config(CONFIG_PATH)
+        spec = load_dual_ring_spec(cfg)
+        foes = load_network_foes(ROOT / cfg["network"]["net_file"])
+        traces: dict[str, list[str]] = {j: [] for j in cfg["network"]["junction_ids"]}
+        env = StageDCorridorEnv(
+            config_path=CONFIG_PATH,
+            route_file=VAL_MORNING_ROUTE,
+            num_seconds=460,
+            sumo_seed=501,
+            step_callback=lambda _sim_step, states: [
+                traces[j].append(st) for j, st in states.items()
+            ],
+            exp_name="stage_d_v2",
+        )
+        try:
+            obs, _ = env.reset(seed=501)
+            self.assertEqual(obs.shape, (171,))
+            self.assertTrue(np.all(np.isfinite(obs)))
+            # Morning warmup sees EB > WB -> rule base provides positive forward lag (> 0s) & active coord.
+            assert env.current_base_plan is not None
+            self.assertGreater(env.current_base_plan["base_rel_12_s"], 20.0)
+
+            step_acts = [
+                np.zeros(43, dtype=np.float32),
+                np.full(43, 0.5, dtype=np.float32),
+                np.full(43, -0.5, dtype=np.float32),
+            ]
+            done = False
+            idx = 0
+            while not done:
+                obs, rw, term, trunc, info = env.step(step_acts[idx % len(step_acts)])
+                self.assertEqual(obs.shape, (171,))
+                self.assertLessEqual(rw, 0.0)
+                self.assertIn("base_rel_12_s", info["decoded"])
+                done = bool(term or trunc)
+                idx += 1
+            violations = check_dual_ring_trace_safety(traces, foes, cfg["signal_timings"], spec=spec)
+            self.assertEqual(violations, 0)
+        finally:
+            env.close()
 
 
 if __name__ == "__main__":

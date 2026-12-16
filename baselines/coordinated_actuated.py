@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.scats import compute_scats_offsets, compute_scats_splits, step_scats_cycle
@@ -19,6 +19,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         green_extension_override: Optional[float] = None,
         max_gap_override: Optional[float] = None,
         dynamic_countdown_s: int = 0,
+        auto_update: bool = True,
     ) -> None:
         super().__init__(
             env,
@@ -28,6 +29,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
             dynamic_countdown_s=dynamic_countdown_s,
         )
         self.cfg = cfg
+        self.auto_update = bool(auto_update)
         self.j_ids = list(env.ts_ids)
         ca_cfg = cfg["baselines"]["coordinated_actuated"]
 
@@ -267,29 +269,67 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         self.speed_sum_round = 0.0
         self.speed_samples_round = 0
 
-    def _update_round_plan(self, t_now: int) -> None:
+    def compute_and_reset_round(self, t_now: int) -> dict[str, Any]:
+        """Recompute cycle/offsets/splits from last round telemetry, reset stats, and return plan dict."""
         next_c, new_lags, coord_str, busiest_ds, eb_dem, wb_dem = self._compute_next_plan(t_now)
-        self._apply_coordinated_frame(next_c, new_lags, coord_str)
+        splits_by_j: dict[str, dict[str, int]] = {}
+        for j in self.j_ids:
+            splits_by_j[j] = compute_scats_splits(
+                self.y_ema[j], cycle_s=next_c, clr=self.clr, min_g=self.min_g, max_g=self.max_g
+            )
+            self.current_splits[j] = dict(splits_by_j[j])
+        self.current_cycle_s = int(next_c)
+        self.lags = dict(new_lags)
+        base_rel_12 = float(new_lags[self.j_ids[1]] - new_lags[self.j_ids[0]]) if len(self.j_ids) >= 2 else 0.0
+        base_rel_23 = float(new_lags[self.j_ids[2]] - new_lags[self.j_ids[1]]) if len(self.j_ids) >= 3 else 0.0
+        self._reset_round_accumulators(t_now)
+        return {
+            "cycle_s": float(next_c),
+            "lags": dict(new_lags),
+            "splits_by_j": splits_by_j,
+            "base_rel_12_s": base_rel_12,
+            "base_rel_23_s": base_rel_23,
+            "coord_strength": float(coord_str),
+            "busiest_ds": float(busiest_ds),
+            "measured_speed_mps": float(self.measured_speed_mps),
+            "eb_demand_sum": float(eb_dem),
+            "wb_demand_sum": float(wb_dem),
+        }
+
+    def _update_round_plan(self, t_now: int) -> None:
+        plan = self.compute_and_reset_round(t_now)
+        mov_max_greens = {
+            j: [
+                max(self.min_g, min(self.max_g, int(plan["splits_by_j"][j][m])))
+                for m in self.spec.movement_names
+            ]
+            for j in self.j_ids
+        }
+        self.apply_tuner_params(
+            mov_max_greens_by_j=mov_max_greens,
+            offsets_by_j={j: float(plan["lags"][j]) for j in self.j_ids},
+            cycle_s=float(plan["cycle_s"]),
+            coord_strength=float(plan["coord_strength"]),
+        )
         self.round_history.append(
             {
                 "t_s": t_now,
-                "busiest_ds": round(busiest_ds, 3),
+                "busiest_ds": round(plan["busiest_ds"], 3),
                 "cycle_s": int(self.current_cycle_s),
-                "measured_speed_mps": round(self.measured_speed_mps, 3),
-                "eb_demand_sum": round(eb_dem, 1),
-                "wb_demand_sum": round(wb_dem, 1),
+                "measured_speed_mps": round(plan["measured_speed_mps"], 3),
+                "eb_demand_sum": round(plan["eb_demand_sum"], 1),
+                "wb_demand_sum": round(plan["wb_demand_sum"], 1),
                 "lags": dict(self.lags),
-                "coord_strength": round(coord_str, 3),
+                "coord_strength": round(plan["coord_strength"], 3),
             }
         )
-        self._reset_round_accumulators(t_now)
 
     def select_actions(self) -> dict[str, frozenset[int]]:
         """Update 1s demand/speed stats, roll corridor cycle if due, and step actuated dual-ring."""
         t_now = int(round(self.env.sim_step))
         if t_now > 0:
             self._observe_second()
-        if t_now - self.round_start_t >= self.current_cycle_s:
+        if self.auto_update and (t_now - self.round_start_t >= self.current_cycle_s):
             self._update_round_plan(t_now)
         return super().select_actions()
 

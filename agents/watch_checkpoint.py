@@ -72,6 +72,8 @@ def infer_exp_from_path_or_model(model_path: Path, cfg: dict, model: Optional[PP
 
     if model is not None and model.observation_space is not None and len(model.observation_space.shape) == 1:
         obs_dim = int(model.observation_space.shape[0])
+        if obs_dim >= 170 and "stage_d_v2" in cfg.get("training", {}):
+            return "stage_d_v2"
         if obs_dim >= 150 and "stage_d" in cfg.get("training", {}):
             return "stage_d"
         if obs_dim >= 50 and "stage_b" in cfg.get("training", {}):
@@ -112,7 +114,11 @@ def resolve_model_path(
     if checkpoint is not None:
         raw = str(checkpoint).strip()
         if raw.isdigit():
-            ckpt_file = f"stage_d_{int(raw)}_steps.zip" if exp_name == "stage_d" else f"ckpt_{int(raw):06d}.zip"
+            ckpt_file = (
+                f"stage_d_{int(raw)}_steps.zip"
+                if exp_name in ("stage_d", "stage_d_v2")
+                else f"ckpt_{int(raw):06d}.zip"
+            )
         elif raw.endswith(".zip"):
             ckpt_file = raw
         else:
@@ -228,7 +234,7 @@ def watch(
     with tempfile.TemporaryDirectory() as tmp_dir:
         route_path, route_source = resolve_route_file(cfg, scenario, seed, Path(tmp_dir))
 
-        if exp_name == "stage_d":
+        if exp_name in ("stage_d", "stage_d_v2"):
             assert model is not None
             from envs.stage_d_env import StageDCorridorEnv
 
@@ -258,6 +264,7 @@ def watch(
                 additional_sumo_cmd=gui_cmd,
                 use_gui=use_gui,
                 on_start=lambda safe_e: sumo_ref.__setitem__("sumo", safe_e.sumo),
+                exp_name=exp_name,
             )
             try:
                 obs, _ = sd_env.reset(seed=seed)

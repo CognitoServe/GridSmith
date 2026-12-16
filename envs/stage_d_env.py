@@ -14,6 +14,7 @@ from gymnasium import spaces
 from stable_baselines3.common.vec_env.base_vec_env import VecEnv
 
 from baselines.actuated_dual_ring import ActuatedDualRingController
+from baselines.coordinated_actuated import CoordinatedActuatedController
 from demand.generate_demand import generate_scenario_file
 from envs.safe_env import (
     NullObservationFunction,
@@ -32,27 +33,24 @@ BAR_RING_KEYS: tuple[tuple[str, int], ...] = (
 )
 
 
-def _resolve_stage_d_cfg(cfg: dict) -> dict[str, Any]:
-    """Return [training.stage_d] from cfg or fall back to canonical config/settings.toml."""
-    sd = cfg.get("training", {}).get("stage_d")
+def _resolve_stage_d_cfg(cfg: dict, exp_name: str = "stage_d") -> dict[str, Any]:
+    """Return [training.<exp_name>] from cfg or fall back to canonical config/settings.toml."""
+    sd = cfg.get("training", {}).get(exp_name)
     if sd is not None:
         return sd
-    return load_config(ROOT / "config" / "settings.toml")["training"]["stage_d"]
+    return load_config(ROOT / "config" / "settings.toml")["training"][exp_name]
 
 
-def decode_stage_d_action(
-    action: np.ndarray,
-    cfg: dict,
+def _decode_common_prefix(
+    arr: np.ndarray,
+    j_ids: tuple[str, ...],
     spec,
-    min_green_limit: int = 8,
-    max_green_limit: int = 60,
-) -> dict[str, Any]:
-    """Decode normalized 43-D corridor action [-1, 1] into actuated dual-ring parameters."""
-    sd_cfg = _resolve_stage_d_cfg(cfg)
-    j_ids = tuple(str(j) for j in cfg["network"]["junction_ids"])
-    n_j = len(j_ids)
-    n_mov = len(spec.movement_names)
-
+    sd_cfg: dict[str, Any],
+    min_green_limit: int,
+    max_green_limit: int,
+    base_splits_by_j: Optional[dict[str, dict[str, int]]] = None,
+) -> tuple[dict[str, list[int]], dict[str, float], dict[str, dict[tuple[str, int], tuple[int, ...]]], int]:
+    """Decode per-movement max-greens (optionally anchored to rule splits), gaps, and ring orders."""
     sl_lo, sl_hi = [int(v) for v in sd_cfg.get("sl_max_green_bounds_s", [12, 60])]
     r_lo, r_hi = [int(v) for v in sd_cfg.get("r_max_green_bounds_s", [8, 60])]
     sl_lo = max(min_green_limit, min(max_green_limit, sl_lo))
@@ -62,24 +60,21 @@ def decode_stage_d_action(
 
     gap_lo, gap_hi = [float(v) for v in sd_cfg.get("gap_bounds_s", [2.0, 4.0])]
     round_gap = bool(sd_cfg.get("round_gap_to_int", True))
-    cyc_lo, cyc_hi = [float(v) for v in sd_cfg.get("cycle_bounds_s", [50.0, 106.0])]
-    off_lo, off_hi = [float(v) for v in sd_cfg.get("rel_offset_bounds_s", [-55.0, 55.0])]
-    cs_lo, cs_hi = [float(v) for v in sd_cfg.get("coord_strength_bounds", [0.0, 1.0])]
-
-    expected_dim = n_j * n_mov + n_j + n_j * len(BAR_RING_KEYS) + 4
-    arr = np.clip(np.asarray(action, dtype=np.float32).reshape(-1), -1.0, 1.0)
-    if arr.size != expected_dim:
-        raise ValueError(f"Expected Stage D action dim {expected_dim}, got {arr.size}")
 
     idx = 0
     mov_max_greens_by_j: dict[str, list[int]] = {}
     for j_id in j_ids:
         caps: list[int] = []
+        j_splits = base_splits_by_j.get(j_id, {}) if base_splits_by_j else {}
         for m_name in spec.movement_names:
             lo, hi = (sl_lo, sl_hi) if m_name.endswith("_SL") else (r_lo, r_hi)
-            unit = 0.5 * (float(arr[idx]) + 1.0)
-            val = int(round(lo + unit * (hi - lo)))
-            caps.append(max(min_green_limit, min(max_green_limit, val)))
+            a_m = float(arr[idx])
+            if base_splits_by_j is not None and m_name in j_splits:
+                base_cap = float(max(lo, min(hi, int(j_splits[m_name]))))
+                val_f = base_cap + (a_m * (hi - base_cap) if a_m >= 0.0 else a_m * (base_cap - lo))
+            else:
+                val_f = lo + 0.5 * (a_m + 1.0) * (hi - lo)
+            caps.append(max(min_green_limit, min(max_green_limit, int(round(val_f)))))
             idx += 1
         mov_max_greens_by_j[j_id] = caps
 
@@ -112,6 +107,36 @@ def decode_stage_d_action(
             order_map[key] = default_seq if float(arr[idx]) >= 0.0 else tuple(reversed(default_seq))
             idx += 1
         ring_order_by_j[j_id] = order_map
+
+    return mov_max_greens_by_j, max_gap_by_j, ring_order_by_j, idx
+
+
+def decode_stage_d_action(
+    action: np.ndarray,
+    cfg: dict,
+    spec,
+    min_green_limit: int = 8,
+    max_green_limit: int = 60,
+    exp_name: str = "stage_d",
+) -> dict[str, Any]:
+    """Decode normalized 43-D corridor action [-1, 1] into actuated dual-ring parameters."""
+    sd_cfg = _resolve_stage_d_cfg(cfg, exp_name)
+    j_ids = tuple(str(j) for j in cfg["network"]["junction_ids"])
+    n_j = len(j_ids)
+    n_mov = len(spec.movement_names)
+
+    cyc_lo, cyc_hi = [float(v) for v in sd_cfg.get("cycle_bounds_s", [50.0, 106.0])]
+    off_lo, off_hi = [float(v) for v in sd_cfg.get("rel_offset_bounds_s", [-55.0, 55.0])]
+    cs_lo, cs_hi = [float(v) for v in sd_cfg.get("coord_strength_bounds", [0.0, 1.0])]
+
+    expected_dim = n_j * n_mov + n_j + n_j * len(BAR_RING_KEYS) + 4
+    arr = np.clip(np.asarray(action, dtype=np.float32).reshape(-1), -1.0, 1.0)
+    if arr.size != expected_dim:
+        raise ValueError(f"Expected Stage D action dim {expected_dim}, got {arr.size}")
+
+    mov_max_greens_by_j, max_gap_by_j, ring_order_by_j, idx = _decode_common_prefix(
+        arr, j_ids, spec, sd_cfg, min_green_limit, max_green_limit, base_splits_by_j=None
+    )
 
     cyc_unit = 0.5 * (float(arr[idx]) + 1.0)
     cycle_s = float(int(round(cyc_lo + cyc_unit * (cyc_hi - cyc_lo))))
@@ -146,14 +171,107 @@ def decode_stage_d_action(
     }
 
 
-def compute_stage_d_dimensions(cfg: dict, spec=None) -> tuple[int, int]:
+def decode_stage_d_v2_action(
+    action: np.ndarray,
+    cfg: dict,
+    spec,
+    base_plan: dict[str, Any],
+    min_green_limit: int = 8,
+    max_green_limit: int = 60,
+    exp_name: str = "stage_d_v2",
+) -> dict[str, Any]:
+    """Decode normalized 43-D action around CoordinatedActuatedController's rule-based cycle/wave plan."""
+    sd_cfg = _resolve_stage_d_cfg(cfg, exp_name)
+    j_ids = tuple(str(j) for j in cfg["network"]["junction_ids"])
+    n_j = len(j_ids)
+    n_mov = len(spec.movement_names)
+
+    cyc_lo, cyc_hi = [float(v) for v in sd_cfg.get("cycle_bounds_s", [50.0, 150.0])]
+    d_cyc_lo, d_cyc_hi = [float(v) for v in sd_cfg.get("cycle_delta_bounds_s", [-24.0, 24.0])]
+    trim_lo, trim_hi = [float(v) for v in sd_cfg.get("offset_trim_bounds_s", [-20.0, 20.0])]
+    cs_lo, cs_hi = [float(v) for v in sd_cfg.get("coord_strength_bounds", [0.0, 1.0])]
+
+    expected_dim = n_j * n_mov + n_j + n_j * len(BAR_RING_KEYS) + 4
+    arr = np.clip(np.asarray(action, dtype=np.float32).reshape(-1), -1.0, 1.0)
+    if arr.size != expected_dim:
+        raise ValueError(f"Expected Stage D v2 action dim {expected_dim}, got {arr.size}")
+
+    mov_max_greens_by_j, max_gap_by_j, ring_order_by_j, idx = _decode_common_prefix(
+        arr,
+        j_ids,
+        spec,
+        sd_cfg,
+        min_green_limit,
+        max_green_limit,
+        base_splits_by_j=base_plan.get("splits_by_j"),
+    )
+
+    a_cyc = float(arr[idx])
+    d_cyc = (a_cyc * d_cyc_hi) if a_cyc >= 0.0 else (-a_cyc * d_cyc_lo)
+    base_c = float(base_plan.get("cycle_s", 74.0))
+    cycle_s = float(int(round(np.clip(base_c + d_cyc, cyc_lo, cyc_hi))))
+    idx += 1
+
+    a_t12 = float(arr[idx])
+    a_t23 = float(arr[idx + 1])
+    d_rel_12 = round(((a_t12 * trim_hi) if a_t12 >= 0.0 else (-a_t12 * trim_lo)) * 2.0) / 2.0
+    d_rel_23 = round(((a_t23 * trim_hi) if a_t23 >= 0.0 else (-a_t23 * trim_lo)) * 2.0) / 2.0
+    idx += 2
+
+    base_r12 = float(base_plan.get("base_rel_12_s", 0.0))
+    base_r23 = float(base_plan.get("base_rel_23_s", 0.0))
+    rel_12 = base_r12 + d_rel_12
+    rel_23 = base_r23 + d_rel_23
+
+    a_cs = float(arr[idx])
+    cs_base = float(np.clip(float(base_plan.get("coord_strength", 0.0)), cs_lo, cs_hi))
+    coord_strength = float(
+        np.clip(
+            cs_base + (a_cs * (cs_hi - cs_base) if a_cs >= 0.0 else a_cs * (cs_base - cs_lo)),
+            cs_lo,
+            cs_hi,
+        )
+    )
+
+    offsets_by_j: dict[str, float] = {}
+    if n_j >= 1:
+        offsets_by_j[j_ids[0]] = 0.0
+    if n_j >= 2:
+        offsets_by_j[j_ids[1]] = float(rel_12 % cycle_s)
+    if n_j >= 3:
+        offsets_by_j[j_ids[2]] = float((rel_12 + rel_23) % cycle_s)
+    for k in range(3, n_j):
+        offsets_by_j[j_ids[k]] = float(((k * rel_23) % cycle_s))
+
+    return {
+        "mov_max_greens_by_j": mov_max_greens_by_j,
+        "max_gap_by_j": max_gap_by_j,
+        "ring_order_by_j": ring_order_by_j,
+        "cycle_s": cycle_s,
+        "rel_12_s": float(rel_12),
+        "rel_23_s": float(rel_23),
+        "d_rel_12_s": float(d_rel_12),
+        "d_rel_23_s": float(d_rel_23),
+        "base_cycle_s": float(base_c),
+        "base_rel_12_s": float(base_r12),
+        "base_rel_23_s": float(base_r23),
+        "base_speed_mps": float(base_plan.get("measured_speed_mps", 13.89)),
+        "base_busiest_ds": float(base_plan.get("busiest_ds", 0.9)),
+        "offsets_by_j": offsets_by_j,
+        "coord_strength": coord_strength,
+    }
+
+
+def compute_stage_d_dimensions(cfg: dict, spec=None, exp_name: str = "stage_d") -> tuple[int, int]:
     """Return (obs_dim, act_dim) for the central Stage D corridor environment."""
     spec = spec or load_dual_ring_spec(cfg)
+    sd_cfg = _resolve_stage_d_cfg(cfg, exp_name)
     j_ids = tuple(str(j) for j in cfg["network"]["junction_ids"])
     n_j = len(j_ids)
     n_mov = len(spec.movement_names)
     n_links = max(0, 2 * (n_j - 1))  # directed internal EB/WB corridor approaches
-    obs_dim = n_j * n_mov * 6 + n_links * 4 + 6
+    extra_base_dims = 5 if str(sd_cfg.get("tuner_mode", "actuated_dual_ring")) == "coordinated_actuated" else 0
+    obs_dim = n_j * n_mov * 6 + n_links * 4 + 6 + extra_base_dims
     act_dim = n_j * n_mov + n_j + n_j * len(BAR_RING_KEYS) + 4
     return obs_dim, act_dim
 
@@ -161,10 +279,10 @@ def compute_stage_d_dimensions(cfg: dict, spec=None) -> tuple[int, int]:
 class _CycleTelemetryTracker:
     """Collect per-tick cycle metrics for observations and reward without duplicate loops."""
 
-    def __init__(self, env: SafeSumoEnvironment, cfg: dict) -> None:
+    def __init__(self, env: SafeSumoEnvironment, cfg: dict, exp_name: str = "stage_d") -> None:
         self.env = env
         self.cfg = cfg
-        self.sd_cfg = _resolve_stage_d_cfg(cfg)
+        self.sd_cfg = _resolve_stage_d_cfg(cfg, exp_name)
         self.spec = env.dual_ring_spec
         self.j_ids = tuple(str(j) for j in env.ts_ids)
         self.n_mov = len(self.spec.movement_names)
@@ -301,6 +419,7 @@ class _CycleTelemetryTracker:
         last_rel_12_s: float,
         last_rel_23_s: float,
         last_coord_strength: float,
+        ca_base_plan: Optional[dict[str, Any]] = None,
     ) -> np.ndarray:
         sumo = self.env.sumo
         dt = max(1.0, float(self.ticks))
@@ -385,6 +504,16 @@ class _CycleTelemetryTracker:
                 corridor_flow_vph / 5000.0,
             ]
         )
+        if ca_base_plan is not None:
+            feats.extend(
+                [
+                    float(ca_base_plan.get("cycle_s", 74.0)) / 120.0,
+                    float(ca_base_plan.get("measured_speed_mps", 13.89)) / 14.0,
+                    float(ca_base_plan.get("busiest_ds", 0.9)),
+                    float(ca_base_plan.get("base_rel_12_s", 0.0)) / 60.0,
+                    float(ca_base_plan.get("coord_strength", 0.0)),
+                ]
+            )
 
         vec = np.clip(np.asarray(feats, dtype=np.float32), -clip_val, clip_val)
         return vec
@@ -450,11 +579,14 @@ class StageDCorridorEnv(gym.Env):
         track_spillback_exposure: bool = False,
         dynamic_countdown_s: int = 0,
         dynamic_countdown_effect: bool = False,
+        exp_name: str = "stage_d",
     ) -> None:
         super().__init__()
+        self.exp_name = str(exp_name)
         self.config_path = Path(config_path) if config_path else (ROOT / "config" / "settings.toml")
         self.cfg = load_config(self.config_path)
-        self.sd_cfg = _resolve_stage_d_cfg(self.cfg)
+        self.sd_cfg = _resolve_stage_d_cfg(self.cfg, self.exp_name)
+        self.tuner_mode = str(self.sd_cfg.get("tuner_mode", "actuated_dual_ring"))
         self.spec = load_dual_ring_spec(self.cfg)
 
         self.fixed_route_file = str(route_file) if route_file is not None else None
@@ -491,7 +623,7 @@ class StageDCorridorEnv(gym.Env):
         self.dynamic_countdown_s = max(0, int(dynamic_countdown_s))
         self.dynamic_countdown_effect = bool(self.dynamic_countdown_s > 0 and dynamic_countdown_effect)
 
-        obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec)
+        obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
         self.observation_space = spaces.Box(
             low=-clip_val,
@@ -509,6 +641,7 @@ class StageDCorridorEnv(gym.Env):
         self.env: Optional[SafeSumoEnvironment] = None
         self.controller: Optional[ActuatedDualRingController] = None
         self.tracker: Optional[_CycleTelemetryTracker] = None
+        self.current_base_plan: Optional[dict[str, Any]] = None
         self.episode_idx = 0
         self.last_cycle_s = float(np.mean(self.sd_cfg.get("cycle_bounds_s", [50.0, 106.0])))
         self.last_rel_12_s = 0.0
@@ -581,16 +714,25 @@ class StageDCorridorEnv(gym.Env):
         if self.on_start is not None:
             self.on_start(self.env)
 
-        self.controller = ActuatedDualRingController(
-            self.env, self.cfg, dynamic_countdown_s=self.dynamic_countdown_s
-        )
-        self.tracker = _CycleTelemetryTracker(self.env, self.cfg)
+        if self.tuner_mode == "coordinated_actuated":
+            self.controller = CoordinatedActuatedController(
+                self.env,
+                self.cfg,
+                dynamic_countdown_s=self.dynamic_countdown_s,
+                auto_update=True,
+            )
+        else:
+            self.controller = ActuatedDualRingController(
+                self.env, self.cfg, dynamic_countdown_s=self.dynamic_countdown_s
+            )
+        self.tracker = _CycleTelemetryTracker(self.env, self.cfg, exp_name=self.exp_name)
         self.tracker.seed_initial_vehicles()
 
         self.last_cycle_s = float(np.mean(self.sd_cfg.get("cycle_bounds_s", [50.0, 106.0])))
         self.last_rel_12_s = 0.0
         self.last_rel_23_s = 0.0
         self.last_coord_strength = 0.0
+        self.current_base_plan = None
 
         # Warm up initial actuated ticks; reset observation accumulator for final steady cycle.
         obs_window_s = min(75, self.warmup_actuated_s)
@@ -604,11 +746,20 @@ class StageDCorridorEnv(gym.Env):
             if done.get("__all__", False):
                 break
 
+        if isinstance(self.controller, CoordinatedActuatedController):
+            self.controller.auto_update = False
+            self.current_base_plan = self.controller.compute_and_reset_round(int(round(self.env.sim_step)))
+            self.last_cycle_s = float(self.current_base_plan["cycle_s"])
+            self.last_rel_12_s = float(self.current_base_plan["base_rel_12_s"])
+            self.last_rel_23_s = float(self.current_base_plan["base_rel_23_s"])
+            self.last_coord_strength = float(self.current_base_plan["coord_strength"])
+
         obs = self.tracker.build_observation(
             self.last_cycle_s,
             self.last_rel_12_s,
             self.last_rel_23_s,
             self.last_coord_strength,
+            ca_base_plan=self.current_base_plan,
         )
         info = {
             "scenario": self.last_scenario,
@@ -619,13 +770,27 @@ class StageDCorridorEnv(gym.Env):
 
     def step(self, action: np.ndarray):
         assert self.env is not None and self.controller is not None and self.tracker is not None
-        decoded = decode_stage_d_action(
-            action,
-            self.cfg,
-            self.spec,
-            min_green_limit=self.env.min_green,
-            max_green_limit=self.env.max_green,
-        )
+        if isinstance(self.controller, CoordinatedActuatedController):
+            assert self.current_base_plan is not None
+            decoded = decode_stage_d_v2_action(
+                action,
+                self.cfg,
+                self.spec,
+                self.current_base_plan,
+                min_green_limit=self.env.min_green,
+                max_green_limit=self.env.max_green,
+                exp_name=self.exp_name,
+            )
+            self.controller.current_cycle_s = int(round(decoded["cycle_s"]))
+        else:
+            decoded = decode_stage_d_action(
+                action,
+                self.cfg,
+                self.spec,
+                min_green_limit=self.env.min_green,
+                max_green_limit=self.env.max_green,
+                exp_name=self.exp_name,
+            )
         self.controller.apply_tuner_params(
             mov_max_greens_by_j=decoded["mov_max_greens_by_j"],
             max_gap_by_j=decoded["max_gap_by_j"],
@@ -646,6 +811,9 @@ class StageDCorridorEnv(gym.Env):
                 truncated = True
                 break
 
+        if isinstance(self.controller, CoordinatedActuatedController):
+            self.current_base_plan = self.controller.compute_and_reset_round(int(round(self.env.sim_step)))
+
         self.last_cycle_s = float(decoded["cycle_s"])
         self.last_rel_12_s = float(decoded["rel_12_s"])
         self.last_rel_23_s = float(decoded["rel_23_s"])
@@ -656,6 +824,7 @@ class StageDCorridorEnv(gym.Env):
             self.last_rel_12_s,
             self.last_rel_23_s,
             self.last_coord_strength,
+            ca_base_plan=self.current_base_plan,
         )
         rw = self.tracker.compute_reward_breakdown()
         info = {
@@ -725,13 +894,15 @@ class StageDCorridorVecEnv(VecEnv):
         config_path: Optional[Union[str, Path]] = None,
         train_seed_start: int = 1000,
         route_scratch_dir: Optional[Union[str, Path]] = None,
+        exp_name: str = "stage_d",
     ) -> None:
         self.n_workers = max(1, int(n_workers))
+        self.exp_name = str(exp_name)
         self.config_path = Path(config_path) if config_path else (ROOT / "config" / "settings.toml")
         self.cfg = load_config(self.config_path)
-        self.sd_cfg = _resolve_stage_d_cfg(self.cfg)
+        self.sd_cfg = _resolve_stage_d_cfg(self.cfg, self.exp_name)
         self.spec = load_dual_ring_spec(self.cfg)
-        obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec)
+        obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
         obs_space = spaces.Box(low=-clip_val, high=clip_val, shape=(obs_dim,), dtype=np.float32)
         act_space = spaces.Box(low=-1.0, high=1.0, shape=(act_dim,), dtype=np.float32)
@@ -748,6 +919,7 @@ class StageDCorridorVecEnv(VecEnv):
                 "n_workers": self.n_workers,
                 "train_seed_start": int(train_seed_start),
                 "route_scratch_dir": str(route_scratch_dir) if route_scratch_dir is not None else None,
+                "exp_name": self.exp_name,
             }
             proc = ctx.Process(target=_stage_d_worker, args=(work_remote, remote, env_kwargs), daemon=True)
             proc.start()
@@ -835,6 +1007,7 @@ def run_stage_d_episode(
     deterministic: bool = True,
     dynamic_countdown_s: int = 0,
     dynamic_countdown_effect: bool = False,
+    exp_name: str = "stage_d",
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -855,6 +1028,7 @@ def run_stage_d_episode(
         track_spillback_exposure=True,
         dynamic_countdown_s=dynamic_countdown_s,
         dynamic_countdown_effect=dynamic_countdown_effect,
+        exp_name=exp_name,
     )
     cycle_logs: list[dict[str, Any]] = []
     try:

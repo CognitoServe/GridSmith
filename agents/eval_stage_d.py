@@ -64,12 +64,18 @@ def _summarize_stage_d_cycles(cycle_logs: list[dict[str, Any]], spec) -> dict[st
     r_idx = [i for i, n in enumerate(spec.movement_names) if not n.endswith("_SL")]
     cycles, cs_list, r12_list, r23_list = [], [], [], []
     gaps, sl_caps, r_caps, swaps = [], [], [], []
+    d12_list, d23_list, base_c_list, base_spd_list = [], [], [], []
     for entry in cycle_logs:
         d = entry["decoded"]
         cycles.append(float(d["cycle_s"]))
         cs_list.append(float(d["coord_strength"]))
         r12_list.append(float(d["rel_12_s"]))
         r23_list.append(float(d["rel_23_s"]))
+        if "d_rel_12_s" in d:
+            d12_list.append(float(d["d_rel_12_s"]))
+            d23_list.append(float(d["d_rel_23_s"]))
+            base_c_list.append(float(d.get("base_cycle_s", d["cycle_s"])))
+            base_spd_list.append(float(d.get("base_speed_mps", 13.89)))
         for j_id, g_val in d["max_gap_by_j"].items():
             gaps.append(float(g_val))
         for j_id, caps in d["mov_max_greens_by_j"].items():
@@ -78,7 +84,7 @@ def _summarize_stage_d_cycles(cycle_logs: list[dict[str, Any]], spec) -> dict[st
         for j_id, omap in d["ring_order_by_j"].items():
             for key, seq in omap.items():
                 swaps.append(1.0 if tuple(seq) != tuple(spec.ring_movements[key]) else 0.0)
-    return {
+    out = {
         "mean_cycle_s": round(float(np.mean(cycles)), 2),
         "mean_coord_strength": round(float(np.mean(cs_list)), 3),
         "mean_rel_12_s": round(float(np.mean(r12_list)), 2),
@@ -88,23 +94,47 @@ def _summarize_stage_d_cycles(cycle_logs: list[dict[str, Any]], spec) -> dict[st
         "mean_r_max_green_s": round(float(np.mean(r_caps)), 2),
         "pct_swapped_pair_order": round(100.0 * float(np.mean(swaps)), 2),
     }
+    if d12_list:
+        out["mean_d_rel_12_s"] = round(float(np.mean(d12_list)), 2)
+        out["mean_d_rel_23_s"] = round(float(np.mean(d23_list)), 2)
+        out["mean_base_cycle_s"] = round(float(np.mean(base_c_list)), 2)
+        out["mean_base_speed_mps"] = round(float(np.mean(base_spd_list)), 3)
+    return out
 
 
 def _eval_episode_worker(task: tuple) -> dict[str, Any]:
-    (
-        tag,
-        train_seed,
-        ckpt_label,
-        ckpt_step,
-        ckpt_path,
-        scenario,
-        seed,
-        route_path_str,
-        config_path_str,
-        collect_details,
-        bottleneck_cfg,
-        extra_tag,
-    ) = task
+    if len(task) == 13:
+        (
+            tag,
+            train_seed,
+            ckpt_label,
+            ckpt_step,
+            ckpt_path,
+            scenario,
+            seed,
+            route_path_str,
+            config_path_str,
+            collect_details,
+            bottleneck_cfg,
+            extra_tag,
+            exp_name,
+        ) = task
+    else:
+        (
+            tag,
+            train_seed,
+            ckpt_label,
+            ckpt_step,
+            ckpt_path,
+            scenario,
+            seed,
+            route_path_str,
+            config_path_str,
+            collect_details,
+            bottleneck_cfg,
+            extra_tag,
+        ) = task
+        exp_name = "stage_d"
     os.environ["LIBSUMO_AS_TRACI"] = "1"
     os.environ["OMP_NUM_THREADS"] = "1"
     os.environ["MKL_NUM_THREADS"] = "1"
@@ -113,7 +143,7 @@ def _eval_episode_worker(task: tuple) -> dict[str, Any]:
     cfg_path = Path(config_path_str)
     cfg = load_config(cfg_path)
     base_cfg = load_config()
-    sd_cfg = base_cfg["training"]["stage_d"]
+    sd_cfg = base_cfg["training"][exp_name]
     spec = load_dual_ring_spec(cfg)
     foes = load_network_foes(ROOT / cfg["network"]["net_file"])
     tll_file = ROOT / cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
@@ -126,7 +156,7 @@ def _eval_episode_worker(task: tuple) -> dict[str, Any]:
     model = _get_cached_model(ckpt_path)
     rec = DualRingRunRecorder(
         cfg=cfg,
-        controller_name="stage_d",
+        controller_name=exp_name,
         scenario=scenario,
         seed=seed,
         warmup_s=warmup_s,
@@ -152,6 +182,7 @@ def _eval_episode_worker(task: tuple) -> dict[str, Any]:
             config_path=cfg_path,
             on_start=rec.attach,
             deterministic=True,
+            exp_name=exp_name,
         )
         cyc_logs = ep_info.pop("cycle_logs", [])
         row, j_rows, m_rows, p_rows = rec.finalize(
@@ -227,9 +258,9 @@ def _run_tasks(tasks: list[tuple], workers: int, desc: str) -> list[dict]:
     return rows
 
 
-def select_checkpoints(cfg: dict, out_root: Path, workers: int) -> pd.DataFrame:
+def select_checkpoints(cfg: dict, out_root: Path, workers: int, exp_name: str = "stage_d") -> pd.DataFrame:
     """Evaluate all checkpoints on nominal validation seeds and apply strict qualification rule."""
-    sd_cfg = cfg["training"]["stage_d"]
+    sd_cfg = cfg["training"][exp_name]
     train_seeds = [int(s) for s in sd_cfg.get("train_seeds", [1000, 2000, 3000])]
     val_seeds = [int(s) for s in sd_cfg.get("val_seeds", [501, 602, 703, 804, 905])]
     scenarios = list(sd_cfg.get("scenarios", ["morning", "evening", "offpeak"]))
@@ -264,6 +295,7 @@ def select_checkpoints(cfg: dict, out_root: Path, workers: int) -> pd.DataFrame:
                             False,
                             None,
                             None,
+                            exp_name,
                         )
                     )
         print(
@@ -309,7 +341,7 @@ def select_checkpoints(cfg: dict, out_root: Path, workers: int) -> pd.DataFrame:
             ckpt_df.loc[best_idx, "selected"] = True
             best_row = ckpt_df.loc[best_idx]
             best_src = Path(str(best_row["ckpt_path"]))
-            best_dst = seed_dir / "best_stage_d_ppo.zip"
+            best_dst = seed_dir / f"best_{exp_name}_ppo.zip"
             shutil.copy2(best_src, best_dst)
             print(
                 f"  -> Seed {t_seed} SELECTED: {best_row['ckpt_label']} "
@@ -324,11 +356,11 @@ def select_checkpoints(cfg: dict, out_root: Path, workers: int) -> pd.DataFrame:
         sel_rows.extend(ckpt_df.to_dict(orient="records"))
 
     all_sel = pd.DataFrame(sel_rows)
-    all_sel.to_csv(out_root / "stage_d_seed_selection.csv", index=False)
+    all_sel.to_csv(out_root / f"{exp_name}_seed_selection.csv", index=False)
     return all_sel
 
 
-def _load_nominal_refs() -> pd.DataFrame:
+def _load_nominal_refs(include_ca_and_v1: bool = False) -> pd.DataFrame:
     cd_df = pd.read_csv(ROOT / "results" / "startup_delay_val" / "countdown_runs.csv")
     sc_df = pd.read_csv(ROOT / "results" / "scats_val" / "scats_runs.csv")
     parts = [
@@ -345,6 +377,25 @@ def _load_nominal_refs() -> pd.DataFrame:
             ref_label="max_pressure"
         ),
     ]
+    if include_ca_and_v1:
+        ca_p = ROOT / "results" / "coordinated_actuated_val" / "coordinated_actuated_runs.csv"
+        if ca_p.exists():
+            parts.append(pd.read_csv(ca_p).assign(ref_label="coordinated_actuated"))
+        v1_p = ROOT / "results" / "stage_d" / "stage_d_val_runs.csv"
+        if v1_p.exists():
+            v1_df = pd.read_csv(v1_p)
+            v1_agg = (
+                v1_df.groupby(["scenario", "seed"], as_index=False)
+                .agg(
+                    avg_waiting_time_s=("avg_waiting_time_s", "mean"),
+                    max_waiting_time_s=("max_waiting_time_s", "mean"),
+                    residual_queue_after_green_mean=("residual_queue_after_green_mean", "mean"),
+                    collapsed=("collapsed", "sum"),
+                    teleports=("teleports", "sum"),
+                )
+                .assign(ref_label="stage_d")
+            )
+            parts.append(v1_agg)
     return pd.concat(parts, ignore_index=True)
 
 
@@ -424,14 +475,29 @@ def _pair_against_refs(
     return pd.DataFrame(rows)
 
 
-def _plot_bars(summary_df: pd.DataFrame, group_col: str, order: list[str], title: str, out_path: Path) -> None:
+def _plot_bars(
+    summary_df: pd.DataFrame,
+    group_col: str,
+    order: list[str],
+    title: str,
+    out_path: Path,
+    exp_name: str = "stage_d",
+) -> None:
     present_g = [g for g in order if g in set(summary_df[group_col].astype(str))]
     ctrls = [
-        ("stage_d", "Stage D (No CD)", "#2b5c8f"),
+        (exp_name, "Stage D v2 (No CD)" if exp_name == "stage_d_v2" else "Stage D (No CD)", "#2b5c8f"),
         ("actuated_dual_ring", "Actuated DR (No CD)", "#1b9e77"),
-        ("coordinated_fixed_time_cd", "Coord FT (CD)", "#7570b3"),
-        ("scats_cd", "SCATS (CD)", "#d95f02"),
     ]
+    if "coordinated_actuated" in set(summary_df["controller_label"].astype(str)):
+        ctrls.append(("coordinated_actuated", "Coord-Actuated", "#e6ab02"))
+    if exp_name == "stage_d_v2" and "stage_d" in set(summary_df["controller_label"].astype(str)):
+        ctrls.append(("stage_d", "Stage D v1 (No CD)", "#66a61e"))
+    ctrls.extend(
+        [
+            ("coordinated_fixed_time_cd", "Coord FT (CD)", "#7570b3"),
+            ("scats_cd", "SCATS (CD)", "#d95f02"),
+        ]
+    )
     fig, axes = plt.subplots(1, len(present_g), figsize=(4.0 * len(present_g), 4.6), squeeze=False)
     for idx, g_val in enumerate(present_g):
         ax = axes[0, idx]
@@ -460,14 +526,16 @@ def _plot_bars(summary_df: pd.DataFrame, group_col: str, order: list[str], title
     plt.close(fig)
 
 
-def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, workers: int) -> None:
+def evaluate_selected_models(
+    cfg: dict, sel_df: pd.DataFrame, out_root: Path, workers: int, exp_name: str = "stage_d"
+) -> None:
     """Run selected Stage D checkpoints across nominal validation, stress suite, and slip-right layout."""
     qual_sel = sel_df[sel_df["selected"]].copy()
     if qual_sel.empty:
-        print("[Eval] No qualified Stage D checkpoints to evaluate.", flush=True)
+        print(f"[Eval] No qualified {exp_name} checkpoints to evaluate.", flush=True)
         return
 
-    sd_cfg = cfg["training"]["stage_d"]
+    sd_cfg = cfg["training"][exp_name]
     val_seeds = [int(s) for s in sd_cfg.get("val_seeds", [501, 602, 703, 804, 905])]
     scenarios = list(sd_cfg.get("scenarios", ["morning", "evening", "offpeak"]))
     val_dir = ROOT / sd_cfg.get("val_demand_dir", "demand/val")
@@ -477,7 +545,7 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
     nom_tasks = []
     for _, row in qual_sel.iterrows():
         t_seed = int(row["train_seed"])
-        best_path = str(ROOT / "results" / "stage_d" / f"seed_{t_seed}" / "best_stage_d_ppo.zip")
+        best_path = str(out_root / f"seed_{t_seed}" / f"best_{exp_name}_ppo.zip")
         if not Path(best_path).exists():
             best_path = str(row["ckpt_path"])
         for sc in scenarios:
@@ -496,26 +564,27 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
                         True,
                         None,
                         None,
+                        exp_name,
                     )
                 )
-    print(f"[Eval Nominal] Running {len(nom_tasks)} detailed validation runs...", flush=True)
-    nom_raw = _run_tasks(nom_tasks, workers, "nominal")
+    print(f"[Eval Nominal {exp_name}] Running {len(nom_tasks)} detailed validation runs...", flush=True)
+    nom_raw = _run_tasks(nom_tasks, workers, f"nominal_{exp_name}")
     mov_rows, junc_rows, pair_rows = [], [], []
     for r in nom_raw:
         mov_rows.extend(r.pop("_movement_rows", []))
         junc_rows.extend(r.pop("_junction_rows", []))
         pair_rows.extend(r.pop("_pair_rows", []))
     nom_df = pd.DataFrame(nom_raw).sort_values(["scenario", "train_seed", "seed"]).reset_index(drop=True)
-    nom_df.to_csv(out_root / "stage_d_val_runs.csv", index=False)
+    nom_df.to_csv(out_root / f"{exp_name}_val_runs.csv", index=False)
     if mov_rows:
-        pd.DataFrame(mov_rows).to_csv(out_root / "stage_d_val_movements.csv", index=False)
+        pd.DataFrame(mov_rows).to_csv(out_root / f"{exp_name}_val_movements.csv", index=False)
     if junc_rows:
-        pd.DataFrame(junc_rows).to_csv(out_root / "stage_d_val_junctions.csv", index=False)
+        pd.DataFrame(junc_rows).to_csv(out_root / f"{exp_name}_val_junctions.csv", index=False)
     if pair_rows:
-        pd.DataFrame(pair_rows).to_csv(out_root / "stage_d_val_pair_usage.csv", index=False)
+        pd.DataFrame(pair_rows).to_csv(out_root / f"{exp_name}_val_pair_usage.csv", index=False)
 
     per_run_sum = build_summary(nom_df, extra_group_cols=["train_seed"])
-    per_run_sum.to_csv(out_root / "stage_d_val_per_run_summary.csv", index=False)
+    per_run_sum.to_csv(out_root / f"{exp_name}_val_per_run_summary.csv", index=False)
     across_rows = []
     for sc in scenarios:
         sub_r = per_run_sum[per_run_sum["scenario"] == sc]
@@ -546,24 +615,38 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
                 "total_collapsed": int(sub_ep["collapsed"].sum()),
                 "total_teleports": int(sub_ep["teleports"].sum()),
                 "total_violations": int(sub_ep["safety_violations"].sum()),
+                **(
+                    {
+                        "mean_base_cycle_s": round(float(sub_ep["mean_base_cycle_s"].mean()), 2),
+                        "mean_base_speed_mps": round(float(sub_ep["mean_base_speed_mps"].mean()), 3),
+                        "mean_d_rel_12_s": round(float(sub_ep["mean_d_rel_12_s"].mean()), 2),
+                        "mean_d_rel_23_s": round(float(sub_ep["mean_d_rel_23_s"].mean()), 2),
+                    }
+                    if "mean_d_rel_12_s" in sub_ep.columns
+                    else {}
+                ),
             }
         )
-    pd.DataFrame(across_rows).to_csv(out_root / "stage_d_val_across_runs_summary.csv", index=False)
+    pd.DataFrame(across_rows).to_csv(out_root / f"{exp_name}_val_across_runs_summary.csv", index=False)
 
-    nom_refs = _load_nominal_refs()
+    include_ca_v1 = exp_name == "stage_d_v2"
+    nom_refs = _load_nominal_refs(include_ca_and_v1=include_ca_v1)
+    ref_list = ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
+    if include_ca_v1:
+        ref_list = ["actuated_dual_ring", "coordinated_actuated", "stage_d", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
     nom_paired = _pair_against_refs(
         nom_df,
         nom_refs,
-        ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"],
+        ref_list,
         "scenario",
         "scenario",
     )
-    nom_paired.to_csv(out_root / "stage_d_nominal_paired_vs_refs.csv", index=False)
+    nom_paired.to_csv(out_root / f"{exp_name}_nominal_paired_vs_refs.csv", index=False)
 
     # Combined nominal chart
     nom_chart_df = pd.concat(
         [
-            nom_df.assign(controller_label="stage_d"),
+            nom_df.assign(controller_label=exp_name),
             nom_refs.assign(controller_label=nom_refs["ref_label"]),
         ],
         ignore_index=True,
@@ -576,8 +659,9 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
         nom_chart_sum,
         "scenario",
         scenarios,
-        "Nominal Validation (Seeds 501-905): Stage D vs Official Champion & Countdowns",
-        out_root / "stage_d_nominal_comparison.png",
+        f"Nominal Validation (Seeds 501-905): {exp_name} vs Official Champion & Baselines",
+        out_root / f"{exp_name}_nominal_comparison.png",
+        exp_name=exp_name,
     )
 
     # 2. Corridor Stress Suite Evaluation
@@ -594,7 +678,7 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
     stress_tasks = []
     for _, row in qual_sel.iterrows():
         t_seed = int(row["train_seed"])
-        best_path = str(ROOT / "results" / "stage_d" / f"seed_{t_seed}" / "best_stage_d_ppo.zip")
+        best_path = str(out_root / f"seed_{t_seed}" / f"best_{exp_name}_ppo.zip")
         if not Path(best_path).exists():
             best_path = str(row["ckpt_path"])
         for c_name in STRESS_ORDER:
@@ -614,31 +698,50 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
                         False,
                         bn,
                         {"stress_case": c_name},
+                        exp_name,
                     )
                 )
-    print(f"[Eval Stress] Running {len(stress_tasks)} stress episodes...", flush=True)
+    print(f"[Eval Stress {exp_name}] Running {len(stress_tasks)} stress episodes...", flush=True)
     stress_df = (
-        pd.DataFrame(_run_tasks(stress_tasks, workers, "stress"))
+        pd.DataFrame(_run_tasks(stress_tasks, workers, f"stress_{exp_name}"))
         .sort_values(["stress_case", "train_seed", "seed"])
         .reset_index(drop=True)
     )
-    stress_df.to_csv(out_root / "stage_d_stress_runs.csv", index=False)
+    stress_df.to_csv(out_root / f"{exp_name}_stress_runs.csv", index=False)
     stress_sum = build_summary(stress_df, extra_group_cols=["stress_case"])
-    stress_sum.to_csv(out_root / "stage_d_stress_summary.csv", index=False)
+    stress_sum.to_csv(out_root / f"{exp_name}_stress_summary.csv", index=False)
     stress_refs = pd.read_csv(ss_out / "stress_runs.csv")
+    stress_ref_list = ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
+    if include_ca_v1:
+        v1_s_p = ROOT / "results" / "stage_d" / "stage_d_stress_runs.csv"
+        if v1_s_p.exists():
+            v1_s_df = pd.read_csv(v1_s_p)
+            v1_s_agg = (
+                v1_s_df.groupby(["stress_case", "seed"], as_index=False)
+                .agg(
+                    avg_waiting_time_s=("avg_waiting_time_s", "mean"),
+                    max_waiting_time_s=("max_waiting_time_s", "mean"),
+                    residual_queue_after_green_mean=("residual_queue_after_green_mean", "mean"),
+                    collapsed=("collapsed", "sum"),
+                    teleports=("teleports", "sum"),
+                )
+                .assign(controller_label="stage_d")
+            )
+            stress_refs = pd.concat([stress_refs, v1_s_agg], ignore_index=True)
+        stress_ref_list = ["actuated_dual_ring", "coordinated_actuated", "stage_d", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
     stress_paired = _pair_against_refs(
         stress_df,
         stress_refs,
-        ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"],
+        stress_ref_list,
         "stress_case",
         "stress_case",
         ref_label_col="controller_label",
     )
-    stress_paired.to_csv(out_root / "stage_d_stress_paired_vs_refs.csv", index=False)
+    stress_paired.to_csv(out_root / f"{exp_name}_stress_paired_vs_refs.csv", index=False)
     stress_chart_df = pd.concat(
         [
-            stress_df.assign(controller_label="stage_d"),
-            stress_refs[stress_refs["controller_label"].isin(["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd"])],
+            stress_df.assign(controller_label=exp_name),
+            stress_refs[stress_refs["controller_label"].isin([c for c in stress_ref_list if c != "max_pressure"])],
         ],
         ignore_index=True,
     )
@@ -650,8 +753,9 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
         stress_chart_sum,
         "stress_case",
         list(STRESS_ORDER),
-        "Corridor Stress Suite (Morning Seeds 501-905 | Hatched/* = Collapsed Runs)",
-        out_root / "stage_d_stress_comparison.png",
+        f"Corridor Stress Suite ({exp_name}, Morning Seeds 501-905 | Hatched/* = Collapsed Runs)",
+        out_root / f"{exp_name}_stress_comparison.png",
+        exp_name=exp_name,
     )
 
     # 3. Slip-Right Layout Transfer Evaluation (reported separately per AGENTS.md)
@@ -665,7 +769,7 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
         l_tasks = []
         for _, row in qual_sel.iterrows():
             t_seed = int(row["train_seed"])
-            best_path = str(ROOT / "results" / "stage_d" / f"seed_{t_seed}" / "best_stage_d_ppo.zip")
+            best_path = str(out_root / f"seed_{t_seed}" / f"best_{exp_name}_ppo.zip")
             if not Path(best_path).exists():
                 best_path = str(row["ckpt_path"])
             for l_sc in l_scs:
@@ -685,31 +789,50 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
                             False,
                             None,
                             {"layout_scenario": l_sc},
+                            exp_name,
                         )
                     )
-        print(f"[Eval Layout] Running {len(l_tasks)} slip-right layout episodes...", flush=True)
+        print(f"[Eval Layout {exp_name}] Running {len(l_tasks)} slip-right layout episodes...", flush=True)
         l_df = (
-            pd.DataFrame(_run_tasks(l_tasks, workers, "layout"))
+            pd.DataFrame(_run_tasks(l_tasks, workers, f"layout_{exp_name}"))
             .sort_values(["layout_scenario", "train_seed", "seed"])
             .reset_index(drop=True)
         )
-        l_df.to_csv(out_root / "stage_d_layout_runs.csv", index=False)
+        l_df.to_csv(out_root / f"{exp_name}_layout_runs.csv", index=False)
         l_sum = build_summary(l_df, extra_group_cols=["layout_scenario"])
-        l_sum.to_csv(out_root / "stage_d_layout_summary.csv", index=False)
+        l_sum.to_csv(out_root / f"{exp_name}_layout_summary.csv", index=False)
         l_refs = pd.read_csv(l_out / "layout_runs.csv")
+        l_ref_list = ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
+        if include_ca_v1:
+            v1_l_p = ROOT / "results" / "stage_d" / "stage_d_layout_runs.csv"
+            if v1_l_p.exists():
+                v1_l_df = pd.read_csv(v1_l_p)
+                v1_l_agg = (
+                    v1_l_df.groupby(["layout_scenario", "seed"], as_index=False)
+                    .agg(
+                        avg_waiting_time_s=("avg_waiting_time_s", "mean"),
+                        max_waiting_time_s=("max_waiting_time_s", "mean"),
+                        residual_queue_after_green_mean=("residual_queue_after_green_mean", "mean"),
+                        collapsed=("collapsed", "sum"),
+                        teleports=("teleports", "sum"),
+                    )
+                    .assign(controller_label="stage_d")
+                )
+                l_refs = pd.concat([l_refs, v1_l_agg], ignore_index=True)
+            l_ref_list = ["actuated_dual_ring", "stage_d", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"]
         l_paired = _pair_against_refs(
             l_df,
             l_refs,
-            ["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd", "max_pressure"],
+            l_ref_list,
             "layout_scenario",
             "layout_scenario",
             ref_label_col="controller_label",
         )
-        l_paired.to_csv(out_root / "stage_d_layout_paired_vs_refs.csv", index=False)
+        l_paired.to_csv(out_root / f"{exp_name}_layout_paired_vs_refs.csv", index=False)
         l_chart_df = pd.concat(
             [
-                l_df.assign(controller_label="stage_d"),
-                l_refs[l_refs["controller_label"].isin(["actuated_dual_ring", "coordinated_fixed_time_cd", "scats_cd"])],
+                l_df.assign(controller_label=exp_name),
+                l_refs[l_refs["controller_label"].isin(["actuated_dual_ring", "stage_d", "coordinated_fixed_time_cd", "scats_cd"])],
             ],
             ignore_index=True,
         )
@@ -721,28 +844,31 @@ def evaluate_selected_models(cfg: dict, sel_df: pd.DataFrame, out_root: Path, wo
             l_chart_sum,
             "layout_scenario",
             list(LAYOUT_SCENARIO_ORDER),
-            "Free-Left Slip + 150m Right Bay Layout (Separate Zero-Shot Evaluation)",
-            out_root / "stage_d_layout_comparison.png",
+            f"Free-Left Slip + 150m Right Bay Layout ({exp_name}, Separate Zero-Shot Evaluation)",
+            out_root / f"{exp_name}_layout_comparison.png",
+            exp_name=exp_name,
         )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate Stage D checkpoints cleanly on validation seeds.")
+    parser.add_argument("--exp", type=str, default="stage_d", choices=("stage_d", "stage_d_v2"))
     parser.add_argument("--workers", type=int, default=10)
-    parser.add_argument("--skip-selection", action="store_true", help="Reuse stage_d_seed_selection.csv.")
+    parser.add_argument("--skip-selection", action="store_true", help="Reuse seed_selection CSV.")
     parser.add_argument("--quick-model", nargs="+", default=None, help="Quickly benchmark specific .zip models on val seeds.")
     args = parser.parse_args()
 
     cfg = load_config()
+    exp_name = str(args.exp)
     if args.quick_model:
-        sd_cfg = cfg["training"]["stage_d"]
+        sd_cfg = cfg["training"][exp_name]
         val_seeds = [int(s) for s in sd_cfg.get("val_seeds", [501, 602, 703, 804, 905])]
         scenarios = list(sd_cfg.get("scenarios", ["morning", "evening", "offpeak"]))
         val_dir = ROOT / sd_cfg.get("val_demand_dir", "demand/val")
         cfg_str = str(ROOT / "config" / "settings.toml")
         for m_str in args.quick_model:
             tasks = [
-                ("quick", 0, Path(m_str).stem, 0, m_str, sc, vs, str(val_dir / f"{sc}_seed{vs}.rou.xml"), cfg_str, False, None, None)
+                ("quick", 0, Path(m_str).stem, 0, m_str, sc, vs, str(val_dir / f"{sc}_seed{vs}.rou.xml"), cfg_str, False, None, None, exp_name)
                 for sc in scenarios
                 for vs in val_seeds
             ]
@@ -769,13 +895,13 @@ def main() -> None:
             )
         return
 
-    out_root = ROOT / cfg["training"]["stage_d"].get("results_dir", "results/stage_d")
-    sel_csv = out_root / "stage_d_seed_selection.csv"
+    out_root = ROOT / cfg["training"][exp_name].get("results_dir", f"results/{exp_name}")
+    sel_csv = out_root / f"{exp_name}_seed_selection.csv"
     if args.skip_selection and sel_csv.exists():
         sel_df = pd.read_csv(sel_csv)
     else:
-        sel_df = select_checkpoints(cfg, out_root, workers=int(args.workers))
-    evaluate_selected_models(cfg, sel_df, out_root, workers=int(args.workers))
+        sel_df = select_checkpoints(cfg, out_root, workers=int(args.workers), exp_name=exp_name)
+    evaluate_selected_models(cfg, sel_df, out_root, workers=int(args.workers), exp_name=exp_name)
 
 
 if __name__ == "__main__":
