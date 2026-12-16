@@ -20,6 +20,7 @@ max_green = 60
 time_to_teleport = 300
 spillback_enabled = true
 spillback_threshold = 0.8
+safety_recall_interval_s = 120
 
 [phases]
 names = ["P1_EW_SL", "P2_EW_R", "P3_EB_ALL", "P4_WB_ALL", "P5_NS_SL", "P6_NS_R", "P7_NB_ALL", "P8_SB_ALL"]

@@ -22,6 +22,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         dynamic_countdown_s: int = 0,
         auto_update: bool = True,
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
+        safety_recall_override: Optional[float] = None,
     ) -> None:
         super().__init__(
             env,
@@ -30,6 +31,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
             max_gap_override=max_gap_override,
             dynamic_countdown_s=dynamic_countdown_s,
             sensor_noise_cfg=sensor_noise_cfg,
+            safety_recall_override=safety_recall_override,
         )
         self.cfg = cfg
         self.auto_update = bool(auto_update)
@@ -358,6 +360,7 @@ def run_episode(
     dynamic_countdown_s: int = 0,
     dynamic_countdown_effect: Optional[bool] = None,
     sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
+    safety_recall_override: Optional[float] = None,
 ) -> dict:
     """Run one 1s Coordinated-Actuated Dual-Ring episode and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -416,6 +419,7 @@ def run_episode(
             max_gap_override=max_gap_override,
             dynamic_countdown_s=dynamic_countdown_s,
             sensor_noise_cfg=sensor_noise_cfg,
+            safety_recall_override=safety_recall_override,
         )
         done = {"__all__": False}
         while not done["__all__"]:

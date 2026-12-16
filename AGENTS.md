@@ -76,8 +76,9 @@ Safety comes from rules, not from the score. These are enforced by the environme
 3. **All-red / intergreen clearance** (`2 s`, set in config): a turning-off movement waits `2 s` after yellow before any conflicting movement may turn green (non-conflicting partner movements may stay green).
 4. **Safety minimum green** (`8 s`, set in config — updated from `15 s` with owner approval for dual-ring responsiveness). Every movement that turns green stays green at least `8 s`.
 5. **Maximum green** (`60 s`, set in config). Every movement is forced to turn yellow after `60 s` of continuous green.
-6. **Skip empty movements:** Do not turn green any movement with no waiting cars.
+6. **Skip empty movements (unless safety recall is due):** Do not turn green any movement with no waiting cars unless its periodic safety recall interval has elapsed.
 7. **Spillback prevention (hard rule for all controllers):** Do not give (or keep past `min_green`) green to a movement whose downstream road is more than `80%` full (`spillback_threshold = 0.80` in config).
+8. **Safety recall (`120 s`, set in config via `safety_recall_interval_s = 120`):** Apply to Actuated Dual-Ring and Stage D v2 — every movement gets at least `min_green` (`8 s`) at least once every `120 s` even if no vehicle is detected (subject to hard spillback rule 7), so undetected/invisible vehicles never starve or teleport.
 
 Any code change that weakens these rules must be flagged loudly and needs the owner's approval. Automated tests fail if any conflicting green, right-vs-oncoming-straight overlap, missing clearance, `< 8 s` / `> 60 s` green, or green into a `> 80%` full downstream road (after `min_green`) ever happens.
 

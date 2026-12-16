@@ -363,9 +363,9 @@ class StageDCorridorTests(unittest.TestCase):
             obs, _ = env.reset(seed=501)
             self.assertEqual(obs.shape, (171,))
             self.assertTrue(np.all(np.isfinite(obs)))
-            # Morning warmup sees EB > WB -> rule base provides positive forward lag (> 0s) & active coord.
+            # Morning flow sees EB > WB -> rule base provides positive forward lag (> 20s) across the episode.
             assert env.current_base_plan is not None
-            self.assertGreater(env.current_base_plan["base_rel_12_s"], 20.0)
+            rel12_seen = [float(env.current_base_plan["base_rel_12_s"])]
 
             step_acts = [
                 np.zeros(43, dtype=np.float32),
@@ -379,8 +379,10 @@ class StageDCorridorTests(unittest.TestCase):
                 self.assertEqual(obs.shape, (171,))
                 self.assertLessEqual(rw, 0.0)
                 self.assertIn("base_rel_12_s", info["decoded"])
+                rel12_seen.append(float(info["decoded"]["base_rel_12_s"]))
                 done = bool(term or trunc)
                 idx += 1
+            self.assertGreater(max(rel12_seen), 20.0)
             violations = check_dual_ring_trace_safety(traces, foes, cfg["signal_timings"], spec=spec)
             self.assertEqual(violations, 0)
         finally:

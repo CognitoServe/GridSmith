@@ -21,7 +21,9 @@ if str(ROOT) not in sys.path:
 
 from agents.run_final_eval import build_edge_turn_movement_map, get_seed_sets
 from agents.verify_tripinfo import compute_tripinfo_metrics, verify_holdout_csv
+from baselines import actuated_dual_ring
 from baselines.run_baselines import DualRingRunRecorder, check_trace_safety, load_phase_state_map
+from stable_baselines3 import PPO
 from envs.safe_env import load_config, load_dual_ring_spec, load_network_foes
 from envs.sensor_noise import SensorFeed, SensorNoiseConfig
 from envs.stage_d_env import compute_stage_d_dimensions, run_stage_d_episode
@@ -228,6 +230,117 @@ class TestFinalRobustnessAndVerification(unittest.TestCase):
                 )
             with self.assertRaises(AssertionError):
                 verify_holdout_csv(runs_csv, tdir, tdir / "out2.csv", warmup_s=300.0, total_s=3900.0)
+
+    def _max_steady_red_gaps(self, states: list[str], warmup_s: int = 180) -> list[int]:
+        """Return max consecutive non-GREEN stretch starting after warmup for each movement."""
+        max_gaps = [0] * self.spec.num_links
+        out = [0] * len(self.spec.movement_names)
+        for m_idx, grp in enumerate(self.spec.link_groups):
+            k = grp[0]
+            curr = 0
+            best = 0
+            seen_first_green = False
+            for t, st in enumerate(states):
+                is_g = st[k] in ("G", "g")
+                if is_g:
+                    if seen_first_green and t >= warmup_s:
+                        best = max(best, curr)
+                    seen_first_green = True
+                    curr = 0
+                else:
+                    curr += 1
+            out[m_idx] = best
+        return out
+
+    def test_safety_recall_120s_serves_100pct_invisible_cars_for_actuated_and_stage_d(self) -> None:
+        route_file = str(ROOT / "demand" / "demo.rou.xml")
+        all_blind = SensorNoiseConfig(0.20, 0.30, invisible_veh_prob=1.0, seed=77)
+        self.assertEqual(int(self.cfg["signal_timings"]["safety_recall_interval_s"]), 120)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rec_act = DualRingRunRecorder(
+                cfg=self.cfg,
+                controller_name="actuated_dual_ring",
+                scenario="demo",
+                seed=7,
+                warmup_s=60,
+                total_s=450,
+                min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                phase_map=self.phase_map,
+                collect_junction_stats=False,
+            )
+            ep_act = actuated_dual_ring.run_episode(
+                route_file=route_file,
+                seed=7,
+                total_seconds=450,
+                step_callback=rec_act.on_step,
+                tripinfo_file=str(Path(tmp) / "act.xml"),
+                on_start=rec_act.attach,
+                sensor_noise_cfg=all_blind,
+            )
+            self.assertGreater(ep_act["recall_triggers"], 0)
+            self.assertEqual(rec_act.teleports, 0)
+            self.assertEqual(
+                check_trace_safety(
+                    rec_act.trace,
+                    self.foes,
+                    self.cfg["signal_timings"],
+                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                    spec=self.spec,
+                ),
+                0,
+            )
+            for j_id, states in rec_act.trace.items():
+                gaps = self._max_steady_red_gaps(states, warmup_s=180)
+                self.assertTrue(
+                    all(0 < g <= 170 for g in gaps),
+                    f"Actuated steady red gaps at {j_id} exceeded recall bound: {gaps}",
+                )
+
+            frozen_model = PPO.load(str(ROOT / self.cfg["final_eval"]["frozen_model"]), device="cpu")
+            rec_sd = DualRingRunRecorder(
+                cfg=self.cfg,
+                controller_name="stage_d_v2",
+                scenario="demo",
+                seed=7,
+                warmup_s=60,
+                total_s=450,
+                min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                phase_map=self.phase_map,
+                collect_junction_stats=False,
+            )
+            ep_sd = run_stage_d_episode(
+                route_file=route_file,
+                seed=7,
+                total_seconds=450,
+                model=frozen_model,
+                step_callback=rec_sd.on_step,
+                tripinfo_file=str(Path(tmp) / "sd.xml"),
+                on_start=rec_sd.attach,
+                deterministic=True,
+                exp_name="stage_d_v2",
+                sensor_noise_cfg=all_blind,
+            )
+            self.assertGreater(ep_sd["recall_triggers"], 0)
+            self.assertEqual(rec_sd.teleports, 0)
+            self.assertEqual(
+                check_trace_safety(
+                    rec_sd.trace,
+                    self.foes,
+                    self.cfg["signal_timings"],
+                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                    spec=self.spec,
+                ),
+                0,
+            )
+            for j_id, states in rec_sd.trace.items():
+                gaps = self._max_steady_red_gaps(states, warmup_s=180)
+                self.assertTrue(
+                    all(0 < g <= 170 for g in gaps),
+                    f"Stage D v2 steady red gaps at {j_id} exceeded recall bound: {gaps}",
+                )
 
 
 if __name__ == "__main__":

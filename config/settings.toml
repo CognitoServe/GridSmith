@@ -22,6 +22,7 @@ max_green = 60                # Maximum green time per movement in seconds (hard
 time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
 spillback_enabled = true      # Hard rule for all controllers: do not feed >80% full downstream road
 spillback_threshold = 0.80    # Maximum allowed downstream lane fullness fraction (0.80 = 80%)
+safety_recall_interval_s = 120 # Hard recall rule for actuated & Stage D v2: serve >= min_green every 120 s even without detection
 
 [phases]
 names = [

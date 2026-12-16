@@ -394,6 +394,7 @@ def _episode_worker(task: dict[str, Any]) -> dict[str, Any]:
     if task.get("noisy_sensors", False):
         sensor_noise_cfg = sensor_config_from_cfg(cfg, seed=10_000 + seed)
     ai_outage_windows = task.get("ai_outage_windows", None)
+    recall_override = task.get("safety_recall_override", None)
 
     warmup_s = int(cfg["demand"]["warmup_seconds"])
     measure_s = int(cfg["demand"]["measure_seconds"])
@@ -436,11 +437,14 @@ def _episode_worker(task: dict[str, Any]) -> dict[str, Any]:
             exp_name="stage_d_v2",
             sensor_noise_cfg=sensor_noise_cfg,
             ai_outage_windows=ai_outage_windows,
+            safety_recall_override=recall_override,
         )
         cyc_logs = ep_info.pop("cycle_logs", [])
         cyc_stats = _summarize_stage_d_cycles(cyc_logs, spec)
         extra_fields = {
             **cyc_stats,
+            "recall_triggers": int(ep_info.get("recall_triggers", 0)),
+            "recall_force_offs": int(ep_info.get("recall_force_offs", 0)),
             "ai_predict_errors": int(ep_info.get("ai_predict_errors", 0)),
             "fallback_activations": int(ep_info.get("fallback_activations", 0)),
             "fallback_seconds": int(ep_info.get("fallback_seconds", 0)),
@@ -499,6 +503,7 @@ def _episode_worker(task: dict[str, Any]) -> dict[str, Any]:
             tripinfo_save_path=tripinfo_path,
             sensor_noise_cfg=sensor_noise_cfg,
             recorder_override=rec,
+            safety_recall_override=recall_override,
         )
         row.pop("_movement_rows", None)
         row["controller"] = ctrl_label
@@ -624,6 +629,7 @@ def run_holdout_suite(cfg: dict, workers: int) -> tuple[pd.DataFrame, pd.DataFra
                         "tripinfo_path": str(tripinfo_dir / f"{ctrl_label}_{sc}_seed{seed}.xml"),
                         "noisy_sensors": False,
                         "ai_outage_windows": None,
+                        "safety_recall_override": 0.0,
                         "condition": "holdout",
                     }
                 )
@@ -708,6 +714,7 @@ def run_robustness_suite(cfg: dict, holdout_runs_df: pd.DataFrame, workers: int)
                         "tripinfo_path": str(tripinfo_dir / f"{ctrl_label}_{sc}_seed{seed}.xml"),
                         "noisy_sensors": noisy,
                         "ai_outage_windows": win,
+                        "safety_recall_override": 0.0,
                         "condition": cond,
                     }
                 )
@@ -729,6 +736,167 @@ def run_robustness_suite(cfg: dict, holdout_runs_df: pd.DataFrame, workers: int)
     paired_rob = pd.concat([p_vs_clean_act, p_noisy_vs_noisy], ignore_index=True)
     paired_rob.to_csv(out_dir / "robustness_paired.csv", index=False)
     return rob_df, paired_rob
+
+
+def run_recall_suite(
+    cfg: dict,
+    holdout_runs_df: pd.DataFrame,
+    rob_runs_df: pd.DataFrame,
+    workers: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Run 120s safety-recall rule (from config) on normal hold-out and 10%-invisible noisy tests."""
+    fe = cfg["final_eval"]
+    out_dir = ROOT / fe["results_dir"]
+    tripinfo_dir = ROOT / fe["tripinfo_dir"] / "recall"
+    tripinfo_dir.mkdir(parents=True, exist_ok=True)
+    old_seeds, _, all_seeds = get_seed_sets(cfg)
+    old_set = set(old_seeds)
+
+    specs = [
+        ("stage_d_v2_recall", "stage_d_v2", False, "recall_clean"),
+        ("actuated_dual_ring_recall", "actuated_dual_ring", False, "recall_clean"),
+        ("stage_d_v2_noisy_recall", "stage_d_v2", True, "recall_noisy"),
+        ("actuated_dual_ring_noisy_recall", "actuated_dual_ring", True, "recall_noisy"),
+    ]
+    tasks: list[dict[str, Any]] = []
+    for ctrl_label, base_ctrl, noisy, cond in specs:
+        for sc in fe["scenarios"]:
+            for seed in all_seeds:
+                tasks.append(
+                    {
+                        "ctrl_label": ctrl_label,
+                        "base_ctrl": base_ctrl,
+                        "countdown": False,
+                        "scenario": sc,
+                        "seed": seed,
+                        "seed_split": "old_5" if seed in old_set else "new_10",
+                        "collect_hacks": False,
+                        "tripinfo_path": str(tripinfo_dir / f"{ctrl_label}_{sc}_seed{seed}.xml"),
+                        "noisy_sensors": noisy,
+                        "ai_outage_windows": None,
+                        "safety_recall_override": None,
+                        "condition": cond,
+                    }
+                )
+
+    res_list = _run_parallel_tasks(tasks, workers=workers, label="120s Safety Recall (4x3x15=180)")
+    recall_df = pd.DataFrame([r["row"] for r in res_list])
+    runs_csv = out_dir / "recall_runs.csv"
+    recall_df.to_csv(runs_csv, index=False)
+
+    rec_summary = build_summary(recall_df, extra_group_cols=["condition"])
+    rec_summary.to_csv(out_dir / "recall_summary.csv", index=False)
+
+    c_sd = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "stage_d_v2_recall"],
+        baseline_df=holdout_runs_df[holdout_runs_df["controller"] == "stage_d_v2"],
+        baseline_ctrl="stage_d_v2",
+    )
+    c_act = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "actuated_dual_ring_recall"],
+        baseline_df=holdout_runs_df[holdout_runs_df["controller"] == "actuated_dual_ring"],
+        baseline_ctrl="actuated_dual_ring",
+    )
+    h2h_clean = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "stage_d_v2_recall"],
+        baseline_df=recall_df[recall_df["controller"] == "actuated_dual_ring_recall"],
+        baseline_ctrl="actuated_dual_ring_recall",
+    )
+    n_sd = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "stage_d_v2_noisy_recall"],
+        baseline_df=rob_runs_df[rob_runs_df["controller"] == "stage_d_v2_noisy"],
+        baseline_ctrl="stage_d_v2_noisy",
+    )
+    n_act = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "actuated_dual_ring_noisy_recall"],
+        baseline_df=rob_runs_df[rob_runs_df["controller"] == "actuated_dual_ring_noisy"],
+        baseline_ctrl="actuated_dual_ring_noisy",
+    )
+    h2h_noisy = build_paired_vs_actuated(
+        recall_df[recall_df["controller"] == "stage_d_v2_noisy_recall"],
+        baseline_df=recall_df[recall_df["controller"] == "actuated_dual_ring_noisy_recall"],
+        baseline_ctrl="actuated_dual_ring_noisy_recall",
+    )
+    paired_rec = pd.concat([c_sd, c_act, h2h_clean, n_sd, n_act, h2h_noisy], ignore_index=True)
+    paired_rec.to_csv(out_dir / "recall_paired.csv", index=False)
+
+    warmup_s = float(cfg["demand"]["warmup_seconds"])
+    total_s = warmup_s + float(cfg["demand"]["measure_seconds"])
+    tol_s = max(0.015, float(fe.get("tripinfo_tol_s", 0.01)) + 0.005)
+    ver_rows = verify_holdout_csv(
+        runs_csv=runs_csv,
+        tripinfo_dir=tripinfo_dir,
+        out_csv=out_dir / "recall_tripinfo_verification.csv",
+        warmup_s=warmup_s,
+        total_s=total_s,
+        tol_s=tol_s,
+    )
+    print(f"Verified all {len(ver_rows)} recall raw tripinfo XML files cleanly.", flush=True)
+    return recall_df, paired_rec
+
+
+def make_recall_chart(cfg: dict, out_dir: Path) -> Optional[Path]:
+    """Plot teleport elimination under 10% invisible cars and normal-traffic wait cost of 120s recall."""
+    rec_path = out_dir / "recall_runs.csv"
+    if not rec_path.exists():
+        return None
+    rec_df = pd.read_csv(rec_path)
+    hold_df = pd.read_csv(out_dir / "final_holdout_runs.csv")
+    rob_df = pd.read_csv(out_dir / "robustness_runs.csv")
+    sc_order = list(cfg["final_eval"]["scenarios"])
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
+    fig.suptitle(
+        "120 s Safety Recall Rule: Invisible-Vehicle Fix & Cost in Normal Hold-Out Traffic (15 Seeds/Scenario)",
+        fontsize=12.5,
+        fontweight="bold",
+    )
+
+    ax = axes[0]
+    x = np.arange(len(sc_order))
+    w = 0.19
+    t_series = [
+        ("Actuated DR (No Recall)", rob_df[rob_df["controller"] == "actuated_dual_ring_noisy"], "#ff9896"),
+        ("Stage D v2 (No Recall)", rob_df[rob_df["controller"] == "stage_d_v2_noisy"], "#d62728"),
+        ("Actuated DR (+120s Recall)", rec_df[rec_df["controller"] == "actuated_dual_ring_noisy_recall"], "#2ca02c"),
+        ("Stage D v2 (+120s Recall)", rec_df[rec_df["controller"] == "stage_d_v2_noisy_recall"], "#1f77b4"),
+    ]
+    for i, (lab, df_s, col) in enumerate(t_series):
+        sums = [int(df_s[df_s["scenario"] == s]["teleports"].sum()) for s in sc_order]
+        bars = ax.bar(x + (i - 1.5) * w, sums, width=w, label=lab, color=col)
+        for b, val in zip(bars, sums):
+            ax.text(b.get_x() + b.get_width() / 2, val + 0.8, str(val), ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(x)
+    ax.set_xticklabels([s.title() for s in sc_order])
+    ax.set_ylabel("Total Teleports across 15 Seeds")
+    ax.set_ylim(0, 62)
+    ax.set_title("A. 10% Invisible Cars: Teleports Before vs With 120s Recall")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(fontsize=8)
+
+    ax = axes[1]
+    w_series = [
+        ("Actuated DR (Clean)", hold_df[hold_df["controller"] == "actuated_dual_ring"], "#98df8a"),
+        ("Actuated DR (+120s Recall)", rec_df[rec_df["controller"] == "actuated_dual_ring_recall"], "#2ca02c"),
+        ("Stage D v2 (Clean)", hold_df[hold_df["controller"] == "stage_d_v2"], "#aec7e8"),
+        ("Stage D v2 (+120s Recall)", rec_df[rec_df["controller"] == "stage_d_v2_recall"], "#1f77b4"),
+    ]
+    for i, (lab, df_s, col) in enumerate(w_series):
+        means = [float(df_s[df_s["scenario"] == s]["avg_waiting_time_s"].mean()) for s in sc_order]
+        ax.bar(x + (i - 1.5) * w, means, width=w, label=lab, color=col)
+    ax.set_xticks(x)
+    ax.set_xticklabels([s.title() for s in sc_order])
+    ax.set_ylabel("Avg Waiting Time (s)")
+    ax.set_ylim(0, 47)
+    ax.set_title("B. Normal Hold-Out Traffic: Wait Cost of 120s Recall")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(fontsize=8)
+
+    plt.tight_layout()
+    out_p = out_dir / "recall_impact.png"
+    fig.savefig(out_p, dpi=160)
+    plt.close(fig)
+    return out_p
 
 
 def make_final_charts(cfg: dict, out_dir: Path) -> Path:
@@ -1095,14 +1263,129 @@ def write_final_report_md(cfg: dict, out_dir: Path) -> Path:
             f"`{out_sd_m:.2f} s` vs `{clean_act_m:.2f} s` "
             f"(**{out_sd_m - clean_act_m:+.2f} s** overall, {outage_vs_clean_cmp} clean actuated), "
             f"every run fell back immediately (`{int(out_sd['fallback_seconds'].mean())} s` / run) with `0` teleports, `0` crashes, and `0` safety violations.",
+        ]
+    )
+
+    rec_csv = out_dir / "recall_runs.csv"
+    if rec_csv.exists():
+        rec_df = pd.read_csv(rec_csv)
+        rec_paired = pd.read_csv(out_dir / "recall_paired.csv")
+        rec_s = int(cfg["signal_timings"].get("safety_recall_interval_s", 120))
+        lines.extend(
+            [
+                "",
+                f"### 4.2 {rec_s} s Safety Recall Rule Fix (Invisible-Vehicle Elimination & Normal-Traffic Cost)",
+                "",
+                f"Both `actuated_dual_ring` and frozen `stage_d_v2` (no retraining) were updated with the same `{rec_s} s` safety recall rule: any movement that has not received GREEN for `{rec_s} s` gets a `min_green` (`8 s`) service on the next safe opportunity even if `0` vehicles are detected (still obeying hard `80%` spillback protection).",
+                "",
+                "#### 10% Invisible-Vehicle Fix (`stage_d_v2_noisy_recall` & `actuated_dual_ring_noisy_recall`)",
+                "",
+                "| Controller | Scenario | Wait w/o Recall -> w/ Recall (s) | Max Wait w/o -> w/ Recall (s) | Teleports w/o -> w/ Recall | Collapsed | Recall Triggers/h |",
+                "|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for base_lbl, rec_lbl, old_lbl in (
+            ("actuated_dual_ring", "actuated_dual_ring_noisy_recall", "actuated_dual_ring_noisy"),
+            ("stage_d_v2", "stage_d_v2_noisy_recall", "stage_d_v2_noisy"),
+        ):
+            for sc in sc_order:
+                o_s = rob_df[(rob_df["controller"] == old_lbl) & (rob_df["scenario"] == sc)]
+                r_s = rec_df[(rec_df["controller"] == rec_lbl) & (rec_df["scenario"] == sc)]
+                lines.append(
+                    f"| `{base_lbl}` (noisy 10% blind) | {sc} | "
+                    f"{o_s['avg_waiting_time_s'].mean():.2f} -> {r_s['avg_waiting_time_s'].mean():.2f} | "
+                    f"{o_s['max_waiting_time_s'].mean():.1f} -> {r_s['max_waiting_time_s'].mean():.1f} "
+                    f"(max {o_s['max_waiting_time_s'].max():.1f} -> {r_s['max_waiting_time_s'].max():.1f}) | "
+                    f"{int(o_s['teleports'].sum())} -> **{int(r_s['teleports'].sum())}** | "
+                    f"{int(r_s['collapsed'].sum())}/15 | {r_s['recall_triggers'].mean():.1f} |"
+                )
+            o_all = rob_df[rob_df["controller"] == old_lbl]
+            r_all = rec_df[rec_df["controller"] == rec_lbl]
+            lines.append(
+                f"| **`{base_lbl}` (noisy ALL 45)** | **ALL 3** | "
+                f"**{o_all['avg_waiting_time_s'].mean():.2f} -> {r_all['avg_waiting_time_s'].mean():.2f}** | "
+                f"**{o_all['max_waiting_time_s'].mean():.1f} -> {r_all['max_waiting_time_s'].mean():.1f}** | "
+                f"**{int(o_all['teleports'].sum())} -> {int(r_all['teleports'].sum())}** | "
+                f"**{int(r_all['collapsed'].sum())}/45** | **{r_all['recall_triggers'].mean():.1f}** |"
+            )
+
+        lines.extend(
+            [
+                "",
+                "#### Cost of the 120 s Recall Rule in Normal Hold-Out Traffic (Paired across all 15 Seeds)",
+                "",
+                "| Comparison | Scenario | Recall Wait (s) | Reference Wait (s) | Paired Δ Wait (s) | % Cost / Gain | Recall Triggers/h | Max Wait Ref -> Recall (s) | Tel / Viol / Col |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---|",
+            ]
+        )
+        for c_lbl, b_lbl in (
+            ("actuated_dual_ring_recall", "actuated_dual_ring"),
+            ("stage_d_v2_recall", "stage_d_v2"),
+            ("stage_d_v2_recall", "actuated_dual_ring_recall"),
+        ):
+            ps = rec_paired[(rec_paired["controller"] == c_lbl) & (rec_paired["baseline"] == b_lbl)]
+            for sc in sc_order:
+                pr = ps[ps["scenario"] == sc].iloc[0]
+                rs_c = rec_df[(rec_df["controller"] == c_lbl) & (rec_df["scenario"] == sc)]
+                src_b = runs_df if b_lbl in ("actuated_dual_ring", "stage_d_v2") else rec_df
+                rs_b = src_b[(src_b["controller"] == b_lbl) & (src_b["scenario"] == sc)]
+                lines.append(
+                    f"| `{c_lbl}` vs `{b_lbl}` | {sc} | {pr['cand_wait_mean_s']:.2f} | {pr['base_wait_mean_s']:.2f} | "
+                    f"{pr['diff_wait_mean_s']:+.2f} ± {pr['diff_wait_std_s']:.2f} | {pr['pct_change_wait']:+.2f}% | "
+                    f"{rs_c['recall_triggers'].mean():.1f} | "
+                    f"{rs_b['max_waiting_time_s'].mean():.1f} -> {rs_c['max_waiting_time_s'].mean():.1f} | "
+                    f"{int(rs_c['teleports'].sum())} / {int(rs_c['safety_violations'].sum())} / {int(rs_c['collapsed'].sum())}/15 |"
+                )
+            all_c = rec_df[rec_df["controller"] == c_lbl]
+            src_b = runs_df if b_lbl in ("actuated_dual_ring", "stage_d_v2") else rec_df
+            all_b = src_b[src_b["controller"] == b_lbl]
+            dw_all = float(all_c["avg_waiting_time_s"].mean() - all_b["avg_waiting_time_s"].mean())
+            pct_all = 100.0 * dw_all / float(all_b["avg_waiting_time_s"].mean())
+            lines.append(
+                f"| **`{c_lbl}` vs `{b_lbl}`** | **ALL 3 (45)** | **{all_c['avg_waiting_time_s'].mean():.2f}** | "
+                f"**{all_b['avg_waiting_time_s'].mean():.2f}** | **{dw_all:+.2f}** | **{pct_all:+.2f}%** | "
+                f"**{all_c['recall_triggers'].mean():.1f}** | "
+                f"**{all_b['max_waiting_time_s'].mean():.1f} -> {all_c['max_waiting_time_s'].mean():.1f}** | "
+                f"**{int(all_c['teleports'].sum())} / {int(all_c['safety_violations'].sum())} / {int(all_c['collapsed'].sum())}/45** |"
+            )
+
+        rec_ver_path = out_dir / "recall_tripinfo_verification.csv"
+        if rec_ver_path.exists():
+            rver_df = pd.read_csv(rec_ver_path)
+            lines.append("")
+            lines.append(
+                f"- Verified all **{len(rver_df)}** recall raw SUMO `.xml` files via `verify_tripinfo.py` "
+                f"(`exact_match = {bool(rver_df['exact_match'].all())}`, `max|d_wait| = {rver_df['diff_avg_wait_s'].max():.4f} s`)."
+            )
+        hn_sub = rec_paired[
+            (rec_paired["controller"] == "stage_d_v2_noisy_recall")
+            & (rec_paired["baseline"] == "actuated_dual_ring_noisy_recall")
+        ]
+        if not hn_sub.empty:
+            tot_w = int(hn_sub["wins"].sum())
+            tot_n = int(hn_sub["n_seeds"].sum())
+            sd_nr_m = float(rec_df[rec_df["controller"] == "stage_d_v2_noisy_recall"]["avg_waiting_time_s"].mean())
+            act_nr_m = float(rec_df[rec_df["controller"] == "actuated_dual_ring_noisy_recall"]["avg_waiting_time_s"].mean())
+            parts_nr = ", ".join(
+                f"{r['scenario'].title()} **{int(r['wins'])}/{int(r['n_seeds'])}** ({r['diff_wait_mean_s']:+.2f} s)"
+                for _, r in hn_sub.sort_values("scenario").iterrows()
+            )
+            lines.append(
+                f"- **Head-to-head under 10% invisible cars + noise WITH 120 s recall (`stage_d_v2_noisy_recall` vs `actuated_dual_ring_noisy_recall`):** "
+                f"`{sd_nr_m:.2f} s` vs `{act_nr_m:.2f} s` (**{sd_nr_m - act_nr_m:+.2f} s**, **{tot_w}/{tot_n}** wins overall; {parts_nr}; `0` teleports for both)."
+            )
+
+    lines.extend(
+        [
             "",
             "## 5. Chart & Artifacts",
             "",
-            "- Chart: `results/final/final_comparison.png`",
+            "- Main final chart: `results/final/final_comparison.png`",
+            "- Safety recall impact chart: `results/final/recall_impact.png`",
             "- Raw per-run hold-out CSV: `results/final/final_holdout_runs.csv`",
-            "- Independent XML verification CSV: `results/final/tripinfo_verification.csv`",
+            "- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`",
             "- Hack check CSVs: `results/final/hack_internal_links_runs.csv`, `results/final/hack_movement_waits_runs.csv`, `results/final/hack_trip_role_waits_runs.csv`",
-            "- Robustness CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`",
+            "- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_summary.csv`, `results/final/recall_paired.csv`",
             "",
             "## 6. Honest Limitations",
             "",
@@ -1123,6 +1406,7 @@ def main() -> None:
     parser.add_argument("--gen-routes", action="store_true")
     parser.add_argument("--holdout", action="store_true")
     parser.add_argument("--robustness", action="store_true")
+    parser.add_argument("--recall", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
@@ -1137,18 +1421,27 @@ def main() -> None:
         print(f"Prepared {len(written)} new hold-out route files under {cfg['final_eval']['new_demand_dir']}.", flush=True)
 
     runs_df = None
+    rob_df = None
     if args.holdout or args.all:
         runs_df, _, _, _ = run_holdout_suite(cfg, workers=workers)
 
     if args.robustness or args.all:
         if runs_df is None:
             runs_df = pd.read_csv(out_dir / "final_holdout_runs.csv")
-        run_robustness_suite(cfg, holdout_runs_df=runs_df, workers=workers)
+        rob_df, _ = run_robustness_suite(cfg, holdout_runs_df=runs_df, workers=workers)
 
-    if args.all or args.report_only or args.robustness:
+    if args.recall or args.all:
+        if runs_df is None:
+            runs_df = pd.read_csv(out_dir / "final_holdout_runs.csv")
+        if rob_df is None:
+            rob_df = pd.read_csv(out_dir / "robustness_runs.csv")
+        run_recall_suite(cfg, holdout_runs_df=runs_df, rob_runs_df=rob_df, workers=workers)
+
+    if args.all or args.report_only or args.robustness or args.recall:
         chart = make_final_charts(cfg, out_dir)
+        rec_chart = make_recall_chart(cfg, out_dir)
         rep = write_final_report_md(cfg, out_dir)
-        print(f"Saved {chart} and {rep}", flush=True)
+        print(f"Saved {chart}, {rec_chart}, and {rep}", flush=True)
 
 
 if __name__ == "__main__":

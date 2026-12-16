@@ -590,6 +590,7 @@ class StageDCorridorEnv(gym.Env):
         exp_name: str = "stage_d",
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
         ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
+        safety_recall_override: Optional[float] = None,
     ) -> None:
         super().__init__()
         self.exp_name = str(exp_name)
@@ -638,6 +639,7 @@ class StageDCorridorEnv(gym.Env):
         self.fallback_active = False
         self.fallback_activations = 0
         self.fallback_ticks = 0
+        self.safety_recall_override = safety_recall_override
 
         obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
@@ -737,6 +739,7 @@ class StageDCorridorEnv(gym.Env):
                 dynamic_countdown_s=self.dynamic_countdown_s,
                 auto_update=True,
                 sensor_noise_cfg=self.sensor_noise_cfg,
+                safety_recall_override=self.safety_recall_override,
             )
         else:
             self.controller = ActuatedDualRingController(
@@ -744,6 +747,7 @@ class StageDCorridorEnv(gym.Env):
                 self.cfg,
                 dynamic_countdown_s=self.dynamic_countdown_s,
                 sensor_noise_cfg=self.sensor_noise_cfg,
+                safety_recall_override=self.safety_recall_override,
             )
         self.tracker = _CycleTelemetryTracker(
             self.env, self.cfg, exp_name=self.exp_name, sensor_feed=self.sensor
@@ -1096,6 +1100,7 @@ def run_stage_d_episode(
     ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
     predict_fn: Optional[Callable[[np.ndarray], np.ndarray]] = None,
     fallback_on_error: bool = True,
+    safety_recall_override: Optional[float] = None,
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -1119,6 +1124,7 @@ def run_stage_d_episode(
         exp_name=exp_name,
         sensor_noise_cfg=sensor_noise_cfg,
         ai_outage_windows=ai_outage_windows,
+        safety_recall_override=safety_recall_override,
     )
     cycle_logs: list[dict[str, Any]] = []
     ai_predict_errors = 0
@@ -1159,6 +1165,8 @@ def run_stage_d_episode(
             "gap_outs": int(env.controller.gap_outs),
             "extensions_granted": int(env.controller.extensions_granted),
             "empty_skips": int(env.controller.empty_skips),
+            "recall_triggers": int(env.controller.recall_triggers),
+            "recall_force_offs": int(env.controller.recall_force_offs),
             "tuned_max_outs": int(env.controller.tuned_max_outs),
             "coord_force_offs": int(env.controller.coord_force_offs),
             "coord_cross_defers": int(env.controller.coord_cross_defers),

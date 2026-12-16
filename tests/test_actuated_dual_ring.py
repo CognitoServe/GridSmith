@@ -124,10 +124,11 @@ class TestActuatedAndMaxPressureDualRing(unittest.TestCase):
             self.assertGreater(eb_green_len, 12)
             self.assertGreater(ctrl.extensions_granted, 4)
             self.assertGreater(ctrl.gap_outs, 0)
-            # Single NB car gets >=8s green, then gaps out quickly; empty WB_R/SB/WB_SL remain skipped!
+            # Single NB car gets >=8s green, then gaps out quickly; empty WB_SL/SB_SL stay skipped until 120s safety recall!
             self.assertGreaterEqual(nb_green_len, 8)
-            self.assertTrue(all(st[4] == "r" for st in j1), "Empty WB_SL was not skipped")
-            self.assertTrue(all(st[8] == "r" for st in j1), "Empty SB_SL was not skipped")
+            self.assertTrue(all(st[4] == "r" for st in j1[:120]), "Empty WB_SL was not skipped before 120s recall")
+            self.assertTrue(all(st[8] == "r" for st in j1[:120]), "Empty SB_SL was not skipped before 120s recall")
+            self.assertGreater(ctrl.recall_triggers, 0)
             self.assertGreater(arrived, 0)
 
     def test_actuated_independent_wb_gap_out_while_eb_continues_and_eb_right_joins(self) -> None:

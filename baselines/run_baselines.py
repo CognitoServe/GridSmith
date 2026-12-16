@@ -889,6 +889,8 @@ class DualRingRunRecorder:
             "gap_outs": int(ep_info.get("gap_outs", 0)),
             "extensions_granted": int(ep_info.get("extensions_granted", 0)),
             "empty_skips": int(ep_info.get("empty_skips", 0)),
+            "recall_triggers": int(ep_info.get("recall_triggers", 0)),
+            "recall_force_offs": int(ep_info.get("recall_force_offs", 0)),
             "guard_overrides": guard_overrides,
             "spillback_triggers": sb_triggers,
             "spillback_cutoffs": sb_cutoffs,
@@ -941,6 +943,7 @@ def evaluate_run(
     tripinfo_save_path: str | Path | None = None,
     sensor_noise_cfg=None,
     recorder_override=None,
+    safety_recall_override: float | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -1022,6 +1025,8 @@ def evaluate_run(
             ep_kwargs["max_gap_override"] = act_gap_s
         if sensor_noise_cfg is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
             ep_kwargs["sensor_noise_cfg"] = sensor_noise_cfg
+        if safety_recall_override is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
+            ep_kwargs["safety_recall_override"] = safety_recall_override
         ep_info = runner_mod.run_episode(**ep_kwargs)
         cycle_override = None
         if controller_name in ("fixed_time", "coordinated_fixed_time"):

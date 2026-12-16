@@ -159,13 +159,51 @@ Both intersection queueing delays (per movement approach lanes) and full SUMO tr
 - **Honest sensor-invisibility finding (`teleports > 0` on BOTH noisy controllers):** With `10%` of vehicles persistently invisible to sensors, lone invisible cars waiting on an otherwise empty minor/right-turn approach never trip stop-bar call detection and trigger SUMO's `300 s` waiting teleport limit across **both** `stage_d_v2_noisy` (`108` teleports across 45 runs) and `actuated_dual_ring_noisy` (`127` teleports). Per `AGENTS.md`, neither noisy run can be declared a clean `0`-teleport winner under unmitigated 10% total invisibility (which would require minimum recall or redundant radar/loop detection in real deployments), though `stage_d_v2_noisy` still had **19 fewer teleports** (`-15.0%`) and lower peak wait than `actuated_dual_ring_noisy`.
 - **10-min AI outage (`stage_d_v2_outage_10m` vs clean `actuated_dual_ring`):** `28.44 s` vs `29.41 s` (**-0.97 s** overall, beats clean actuated), every run fell back immediately (`600 s` / run) with `0` teleports, `0` crashes, and `0` safety violations.
 
+### 4.2 120 s Safety Recall Rule Fix (Invisible-Vehicle Elimination & Normal-Traffic Cost)
+
+Both `actuated_dual_ring` and frozen `stage_d_v2` (no retraining) were updated with the same `120 s` safety recall rule: any movement that has not received GREEN for `120 s` gets a `min_green` (`8 s`) service on the next safe opportunity even if `0` vehicles are detected (still obeying hard `80%` spillback protection).
+
+#### 10% Invisible-Vehicle Fix (`stage_d_v2_noisy_recall` & `actuated_dual_ring_noisy_recall`)
+
+| Controller | Scenario | Wait w/o Recall -> w/ Recall (s) | Max Wait w/o -> w/ Recall (s) | Teleports w/o -> w/ Recall | Collapsed | Recall Triggers/h |
+|---|---|---:|---:|---:|---:|---:|
+| `actuated_dual_ring` (noisy 10% blind) | morning | 36.48 -> 41.45 | 339.8 -> 223.7 (max 415.0 -> 248.0) | 35 -> **0** | 0/15 | 101.9 |
+| `actuated_dual_ring` (noisy 10% blind) | evening | 36.95 -> 41.92 | 400.4 -> 240.0 (max 602.0 -> 286.0) | 41 -> **0** | 0/15 | 102.1 |
+| `actuated_dual_ring` (noisy 10% blind) | offpeak | 18.96 -> 24.49 | 401.7 -> 175.4 (max 569.0 -> 257.0) | 51 -> **0** | 0/15 | 229.9 |
+| **`actuated_dual_ring` (noisy ALL 45)** | **ALL 3** | **30.80 -> 35.95** | **380.6 -> 213.0** | **127 -> 0** | **0/45** | **144.6** |
+| `stage_d_v2` (noisy 10% blind) | morning | 34.28 -> 41.00 | 359.3 -> 211.7 (max 525.0 -> 255.0) | 26 -> **0** | 0/15 | 103.7 |
+| `stage_d_v2` (noisy 10% blind) | evening | 34.57 -> 40.00 | 381.3 -> 215.7 (max 634.0 -> 255.0) | 32 -> **0** | 0/15 | 106.1 |
+| `stage_d_v2` (noisy 10% blind) | offpeak | 19.32 -> 24.27 | 363.3 -> 178.5 (max 437.0 -> 237.0) | 50 -> **0** | 0/15 | 230.1 |
+| **`stage_d_v2` (noisy ALL 45)** | **ALL 3** | **29.39 -> 35.09** | **368.0 -> 202.0** | **108 -> 0** | **0/45** | **146.6** |
+
+#### Cost of the 120 s Recall Rule in Normal Hold-Out Traffic (Paired across all 15 Seeds)
+
+| Comparison | Scenario | Recall Wait (s) | Reference Wait (s) | Paired Δ Wait (s) | % Cost / Gain | Recall Triggers/h | Max Wait Ref -> Recall (s) | Tel / Viol / Col |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `actuated_dual_ring_recall` vs `actuated_dual_ring` | morning | 41.33 | 36.45 | +4.88 ± 2.70 | +13.38% | 89.8 | 201.5 -> 217.4 | 0 / 0 / 0/15 |
+| `actuated_dual_ring_recall` vs `actuated_dual_ring` | evening | 41.92 | 36.36 | +5.56 ± 2.51 | +15.29% | 90.2 | 191.9 -> 212.2 | 0 / 0 / 0/15 |
+| `actuated_dual_ring_recall` vs `actuated_dual_ring` | offpeak | 22.72 | 15.42 | +7.31 ± 1.37 | +47.39% | 211.4 | 96.7 -> 122.0 | 0 / 0 / 0/15 |
+| **`actuated_dual_ring_recall` vs `actuated_dual_ring`** | **ALL 3 (45)** | **35.33** | **29.41** | **+5.91** | **+20.11%** | **130.5** | **163.4 -> 183.9** | **0 / 0 / 0/45** |
+| `stage_d_v2_recall` vs `stage_d_v2` | morning | 39.42 | 34.23 | +5.19 ± 1.90 | +15.17% | 89.2 | 181.5 -> 200.0 | 0 / 0 / 0/15 |
+| `stage_d_v2_recall` vs `stage_d_v2` | evening | 39.11 | 33.91 | +5.20 ± 2.04 | +15.33% | 91.7 | 179.7 -> 210.9 | 0 / 0 / 0/15 |
+| `stage_d_v2_recall` vs `stage_d_v2` | offpeak | 23.20 | 16.02 | +7.18 ± 1.06 | +44.81% | 209.3 | 97.6 -> 125.6 | 0 / 0 / 0/15 |
+| **`stage_d_v2_recall` vs `stage_d_v2`** | **ALL 3 (45)** | **33.91** | **28.05** | **+5.86** | **+20.88%** | **130.0** | **152.9 -> 178.8** | **0 / 0 / 0/45** |
+| `stage_d_v2_recall` vs `actuated_dual_ring_recall` | morning | 39.42 | 41.33 | -1.91 ± 2.69 | -4.62% | 89.2 | 217.4 -> 200.0 | 0 / 0 / 0/15 |
+| `stage_d_v2_recall` vs `actuated_dual_ring_recall` | evening | 39.11 | 41.92 | -2.81 ± 2.21 | -6.71% | 91.7 | 212.2 -> 210.9 | 0 / 0 / 0/15 |
+| `stage_d_v2_recall` vs `actuated_dual_ring_recall` | offpeak | 23.20 | 22.72 | +0.48 ± 1.21 | +2.11% | 209.3 | 122.0 -> 125.6 | 0 / 0 / 0/15 |
+| **`stage_d_v2_recall` vs `actuated_dual_ring_recall`** | **ALL 3 (45)** | **33.91** | **35.33** | **-1.41** | **-4.00%** | **130.0** | **183.9 -> 178.8** | **0 / 0 / 0/45** |
+
+- Verified all **180** recall raw SUMO `.xml` files via `verify_tripinfo.py` (`exact_match = True`, `max|d_wait| = 0.0049 s`).
+- **Head-to-head under 10% invisible cars + noise WITH 120 s recall (`stage_d_v2_noisy_recall` vs `actuated_dual_ring_noisy_recall`):** `35.09 s` vs `35.95 s` (**-0.86 s**, **32/45** wins overall; Evening **14/15** (-1.92 s), Morning **9/15** (-0.45 s), Offpeak **9/15** (-0.22 s); `0` teleports for both).
+
 ## 5. Chart & Artifacts
 
-- Chart: `results/final/final_comparison.png`
+- Main final chart: `results/final/final_comparison.png`
+- Safety recall impact chart: `results/final/recall_impact.png`
 - Raw per-run hold-out CSV: `results/final/final_holdout_runs.csv`
-- Independent XML verification CSV: `results/final/tripinfo_verification.csv`
+- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`
 - Hack check CSVs: `results/final/hack_internal_links_runs.csv`, `results/final/hack_movement_waits_runs.csv`, `results/final/hack_trip_role_waits_runs.csv`
-- Robustness CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`
+- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_summary.csv`, `results/final/recall_paired.csv`
 
 ## 6. Honest Limitations
 

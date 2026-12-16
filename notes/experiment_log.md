@@ -1040,3 +1040,17 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * **Sensor noise (`±20%` counts, `±30%` waits, `10%` invisible cars):** `stage_d_v2_noisy` still beat `actuated_dual_ring_noisy` overall (`29.39 s` vs `30.80 s`, `-1.41 s`; Morning `14/15`, Evening `13/15`, Off-Peak `6/15`) and matched clean `actuated_dual_ring` (`29.41 s`, `-0.02 s`). Crucially, persistent `10%` vehicle invisibility caused lone invisible minor-lane vehicles to miss call detection > 300 s and teleport in **both** noisy controllers (`108` vs `127` teleports), showing real deployments need recall/redundant detection when individual cars can drop out completely.
   * **10-min AI outage (`t = 1500..2100 s`):** Immediate fallback to plain `actuated_dual_ring` ran cleanly for `600 s` per episode (`0` crashes, `0` violations, `0` teleports) and **still beat clean `actuated_dual_ring`** (`34.84 / 34.66 / 15.81 s`, overall `28.44 s` vs `29.41 s`).
 * **Artifacts:** `envs/sensor_noise.py`, `agents/verify_tripinfo.py`, `agents/run_final_eval.py`, `tests/test_final_robustness.py`, `results/final/FINAL_RESULTS.md`, `results/final/final_comparison.png`, `results/final/*.csv`, `demand/final_test/*.rou.xml`.
+
+---
+
+## 2026-12-16 (Follow-Up) — 120 s Safety Recall Fix for Invisible Vehicles
+
+* **Rule Added (`safety_recall_interval_s = 120` in `config/settings.toml` and `AGENTS.md` Rule 8):** Applied identically in `ActuatedDualRingController` (`actuated_dual_ring` and frozen `stage_d_v2`, no retraining). Every movement receives at least `min_green` (`8 s`) once it goes `120 s` without GREEN, even with zero detected vehicles (still subject to hard `80%` spillback protection).
+* **10% Invisible Cars + Sensor Noise (`90` runs + `90` prior comparison, `recall_paired.csv`):**
+  * **Teleports reduced to `0`:** `stage_d_v2` dropped from **`108 -> 0`** teleports across all `45` noisy runs (max wait mean `368.0 -> 202.0 s`, worst `634.0 -> 255.0 s`), and `actuated_dual_ring` dropped from **`127 -> 0`** teleports (`380.6 -> 213.0 s`, worst `602.0 -> 286.0 s`), with `0` collapses and `0` safety violations.
+  * **Noisy head-to-head with recall (`stage_d_v2_noisy_recall` vs `actuated_dual_ring_noisy_recall`):** **`35.09 s` vs `35.95 s`** (`-0.86 s`, **`32/45`** wins — Morning `9/15` `-0.45 s`, Evening `14/15` `-1.92 s`, Off-Peak `9/15` `-0.22 s`).
+* **Cost in Normal Hold-Out Traffic (`90` clean runs, paired on all 15 hold-out seeds):**
+  * `actuated_dual_ring`: `29.41 -> 35.33 s` (**`+5.91 s`, `+20.11%`** overall; Morning `+4.88 s` / `+13.38%`, Evening `+5.56 s` / `+15.29%`, Off-Peak `+7.31 s` / `+47.39%`; `130.5` recall triggers/h).
+  * `stage_d_v2`: `28.05 -> 33.91 s` (**`+5.86 s`, `+20.88%`** overall; Morning `+5.19 s` / `+15.17%`, Evening `+5.20 s` / `+15.33%`, Off-Peak `+7.18 s` / `+44.81%`; `130.0` recall triggers/h).
+  * **Head-to-head in normal traffic with 120 s recall (`stage_d_v2_recall` vs `actuated_dual_ring_recall`):** Frozen **`Stage D v2` STILL wins** **`33.91 s` vs `35.33 s` (`-1.41 s`, `-4.00%`**, **`32/45`** wins — Morning `12/15` `-1.91 s`, Evening `14/15` `-2.81 s`, Off-Peak `6/15` `+0.48 s`, `0` teleports/violations/collapses).
+* **Raw XML Audit & Unit Tests:** Verified all `180/180` recall `.xml` tripinfo files (`max|d_wait| = 0.0049 s`), and verified all unit tests including 100%-invisible-car recall tests (`tests/test_final_robustness.py`).
