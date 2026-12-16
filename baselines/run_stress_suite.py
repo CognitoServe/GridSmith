@@ -326,6 +326,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--cases", nargs="+", default=None, choices=STRESS_ORDER)
+    parser.add_argument("--controllers", nargs="+", default=None, help="Subset of controller labels to run and merge.")
     args = parser.parse_args()
 
     cfg = load_config()
@@ -349,9 +350,13 @@ def main() -> None:
         ("scats_cd", "scats", True, -1, ""),
         ("max_pressure", "max_pressure", False, -1, ""),
         ("actuated_dual_ring", "actuated_dual_ring", False, -1, ""),
+        ("coordinated_actuated", "coordinated_actuated", False, -1, ""),
     ]
     for c1_seed, ckpt_path in _resolve_qualified_c1_models(cfg):
         controllers.append(("stage_c1_dr", "stage_c1_dr", False, c1_seed, ckpt_path))
+    if args.controllers:
+        allowed = set(args.controllers)
+        controllers = [c for c in controllers if c[0] in allowed]
 
     tasks = []
     for case_name in cases:
@@ -377,9 +382,19 @@ def main() -> None:
                 st = " COL" if r["collapsed"] else ""
                 print(f"{r['stress_case']:18s} | {r['controller_label']:25s} | s={r['seed']} | wait={r['avg_waiting_time_s']:5.1f}s | tput={r['throughput_pct_demand']:5.1f}% | resQ={r['residual_queue_after_green_mean']:4.2f}({r['residual_queue_after_green_max']}) | tel={r['teleports']}{st}", flush=True)
 
-    df = pd.DataFrame(rows).sort_values(["stress_case", "controller_label", "train_seed", "seed"]).reset_index(drop=True)
+    df = pd.DataFrame(rows)
     out_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out_dir / "stress_runs.csv", index=False)
+    runs_csv = out_dir / "stress_runs.csv"
+    if (args.controllers or args.cases or args.seeds) and runs_csv.exists():
+        old_df = pd.read_csv(runs_csv)
+        new_keys = set(zip(df["stress_case"], df["controller_label"], df["train_seed"], df["seed"]))
+        keep = [
+            (r.stress_case, r.controller_label, r.train_seed, r.seed) not in new_keys
+            for r in old_df.itertuples(index=False)
+        ]
+        df = pd.concat([old_df[keep], df], ignore_index=True)
+    df = df.sort_values(["stress_case", "controller_label", "train_seed", "seed"]).reset_index(drop=True)
+    df.to_csv(runs_csv, index=False)
 
     agg_df = df.drop(columns=["controller"]).rename(columns={"controller_label": "controller"})
     sum_df = build_summary(agg_df, extra_group_cols=["stress_case"]).rename(columns={"controller": "controller_label"})
@@ -388,7 +403,7 @@ def main() -> None:
     make_stress_chart(sum_df, out_dir / "stress_comparison.png")
     n_col = int(df["collapsed"].sum())
     n_tel = int(df["teleports"].sum())
-    print(f"Saved stress suite ({len(df)} runs, {n_col} collapsed, {n_tel} teleports) to {out_dir}")
+    print(f"Saved stress suite ({len(df)} total rows, {n_col} collapsed, {n_tel} teleports) to {out_dir}")
 
 
 if __name__ == "__main__":

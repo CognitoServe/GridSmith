@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 
 from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.committed_green import CommittedGreenController
+from baselines.coordinated_actuated import CoordinatedActuatedController
 from baselines.coordinated_fixed_time import compute_green_wave_lags
 from baselines.fixed_time import StaticScheduleController, resolve_scenario_plan
 from baselines.max_pressure import MaxPressureController
@@ -22,7 +23,15 @@ from baselines.scats import ScatsController
 from demand.generate_demand import generate_scenario_file
 from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config, resolve_exp_run_dir
 
-BASELINE_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring", "committed_green", "scats")
+BASELINE_CONTROLLERS = (
+    "fixed_time",
+    "coordinated_fixed_time",
+    "max_pressure",
+    "actuated_dual_ring",
+    "committed_green",
+    "scats",
+    "coordinated_actuated",
+)
 
 
 def color_for_wait_time(wait_s: float, threshold_s: float = 90.0) -> tuple[int, int, int, int]:
@@ -310,6 +319,11 @@ def watch(
                 env_kwargs["skip_empty_movements"] = bool(
                     cfg["baselines"]["committed_green"].get("skip_empty_movements", True)
                 )
+            elif controller == "coordinated_actuated":
+                env_kwargs["delta_time"] = int(cfg["baselines"]["coordinated_actuated"].get("step_seconds", 1))
+                env_kwargs["skip_empty_movements"] = bool(
+                    cfg["baselines"]["actuated_dual_ring"].get("skip_empty_movements", True)
+                )
             elif controller == "max_pressure":
                 env_kwargs["min_green"] = int(
                     cfg["baselines"]["max_pressure"].get("min_green", cfg["signal_timings"]["min_green"])
@@ -387,6 +401,8 @@ def watch(
                 act_ctrl = ActuatedDualRingController(env, cfg)
             elif controller == "committed_green":
                 act_ctrl = CommittedGreenController(env, cfg)
+            elif controller == "coordinated_actuated":
+                act_ctrl = CoordinatedActuatedController(env, cfg)
 
             done = {"__all__": False}
             while not done["__all__"]:
@@ -396,7 +412,7 @@ def watch(
                     actions = scats_ctrl.select_actions()
                 elif controller == "max_pressure" and mp_ctrl is not None:
                     actions = mp_ctrl.select_actions()
-                elif controller == "actuated_dual_ring" and act_ctrl is not None:
+                elif act_ctrl is not None:
                     actions = act_ctrl.select_actions()
                 else:
                     assert model is not None

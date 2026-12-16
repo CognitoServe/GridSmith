@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines import actuated_dual_ring, committed_green, coordinated_fixed_time, fixed_time, max_pressure, scats
+from baselines import actuated_dual_ring, committed_green, coordinated_actuated, coordinated_fixed_time, fixed_time, max_pressure, scats
 from envs.safe_env import (
     check_dual_ring_trace_safety,
     find_state_conflicts,
@@ -33,9 +33,10 @@ CONTROLLER_MODULES = {
     "actuated_dual_ring": actuated_dual_ring,
     "committed_green": committed_green,
     "scats": scats,
+    "coordinated_actuated": coordinated_actuated,
 }
 CONTROLLERS = ["fixed_time", "coordinated_fixed_time", "max_pressure", "actuated_dual_ring"]
-ALL_CONTROLLERS = CONTROLLERS + ["committed_green", "scats"]
+ALL_CONTROLLERS = CONTROLLERS + ["committed_green", "scats", "coordinated_actuated"]
 PREDICTABLE_COUNTDOWN_CONTROLLERS = ("fixed_time", "coordinated_fixed_time", "scats", "committed_green")
 SCENARIOS = ["morning", "evening", "offpeak"]
 PHASE_SHORT = ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8")
@@ -1911,6 +1912,84 @@ def make_committed_green_chart(combined_sum_df: pd.DataFrame, out_path: Path) ->
     )
 
 
+def build_coordinated_actuated_paired_table(ca_df: pd.DataFrame, ref_df: pd.DataFrame, stage_d_df: pd.DataFrame) -> pd.DataFrame:
+    """Compare Coordinated-Actuated seed-by-seed vs Actuated DR, Stage D, Coord FT (CD), and SCATS (CD)."""
+    refs = [
+        ("actuated_dual_ring", False, "actuated_dual_ring"),
+        ("coordinated_fixed_time", True, "coordinated_fixed_time_cd"),
+        ("scats", True, "scats_cd"),
+    ]
+    rows = _paired_against_refs(
+        ca_df,
+        ref_df,
+        refs=refs,
+        cd_col="countdown_active",
+        wins_col="ca_wins",
+        diff_col="wait_diff_ca_minus_ref_s",
+        res_diff_col="resq_diff_ca_minus_ref",
+        col_col="ca_collapsed_runs",
+        tel_col="ca_teleports_total",
+    )
+    if not stage_d_df.empty:
+        ca_idx = ca_df.set_index(["scenario", "seed"])
+        for sc in SCENARIOS:
+            sd_sc = stage_d_df[stage_d_df["scenario"] == sc]
+            if sd_sc.empty:
+                continue
+            diffs, res_diffs, wins, losses = [], [], 0, 0
+            per_sd_diffs = {}
+            for r in sd_sc.itertuples(index=False):
+                k = (r.scenario, r.seed)
+                if k not in ca_idx.index:
+                    continue
+                rc = ca_idx.loc[k]
+                dw = float(rc["avg_waiting_time_s"]) - float(r.avg_waiting_time_s)
+                dr = float(rc["residual_queue_after_green_mean"]) - float(r.residual_queue_after_green_mean)
+                diffs.append(dw)
+                res_diffs.append(dr)
+                per_sd_diffs.setdefault(int(r.train_seed), []).append(dw)
+                if dw < 0:
+                    wins += 1
+                elif dw > 0:
+                    losses += 1
+            if diffs:
+                ca_only = ca_df[ca_df["scenario"] == sc]
+                rows.append(
+                    {
+                        "countdown_active": False,
+                        "vs_baseline": "stage_d",
+                        "scenario": sc,
+                        "seeds": len(diffs),
+                        "ca_wins": wins,
+                        "baseline_wins": losses,
+                        "wait_diff_ca_minus_ref_s": round(sum(diffs) / len(diffs), 2),
+                        "resq_diff_ca_minus_ref": round(sum(res_diffs) / len(res_diffs), 3),
+                        "ca_collapsed_runs": int(ca_only["collapsed"].sum()),
+                        "ca_teleports_total": int(ca_only["teleports"].sum()),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def make_coordinated_actuated_chart(combined_sum_df: pd.DataFrame, out_path: Path) -> None:
+    """Plot Coordinated-Actuated vs Actuated DR, Stage D, Coord FT (CD), and SCATS (CD)."""
+    series = [
+        ("actuated_dual_ring", False, "Actuated DR", "#2b83ba"),
+        ("coordinated_actuated", False, "Coord-Actuated", "#e66101"),
+        ("stage_d", False, "Stage D (3 runs)", "#1b7837"),
+        ("coordinated_fixed_time", True, "Coord FT (CD)", "#7570b3"),
+        ("scats", True, "SCATS (CD)", "#54278f"),
+    ]
+    xticks = ["Act\nDR", "Coord\nAct", "Stage\nD", "CFT\nCD", "SCATS\nCD"]
+    _plot_countdown_comparison_grid(
+        combined_sum_df,
+        series,
+        xticks,
+        "Coordinated-Actuated vs Actuated Dual-Ring & Stage D | Val Seeds 501-905",
+        out_path,
+    )
+
+
 def make_scats_comparison_chart(combined_sum_df: pd.DataFrame, out_path: Path) -> None:
     """Plot SCATS (No CD and Countdown) vs official calibrated baselines on val seeds."""
     mp_mg = _resolve_ctrl_min_green(combined_sum_df, "max_pressure", default=12)
@@ -2160,6 +2239,11 @@ def main() -> None:
         action="store_true",
         help="Run Committed-Green rule-based countdown test (4s + 2s/car, No CD and CD) on calibrated val seeds.",
     )
+    parser.add_argument(
+        "--coordinated-actuated-val",
+        action="store_true",
+        help="Run Coordinated-Actuated Dual-Ring (DS 85-95%, 500m/speed offsets) on calibrated val seeds.",
+    )
     parser.add_argument("--controllers", nargs="+", default=None, choices=ALL_CONTROLLERS)
     parser.add_argument("--scenarios", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
@@ -2298,6 +2382,19 @@ def main() -> None:
         tasks = [
             (mg, "committed_green", sc, seed, str(route_dir), True, True, None, None, cd_en)
             for cd_en in (False, True)
+            for mg in max_greens
+            for sc in scenarios
+            for seed in seeds
+        ]
+    elif args.coordinated_actuated_val:
+        ca_cfg = cfg["baselines"]["coordinated_actuated"]
+        scenarios = args.scenarios or list(cfg["demand"]["scenarios"].keys())
+        seeds = args.seeds or [int(s) for s in cfg["training"]["stage_c1"]["val_seeds"]]
+        max_greens = args.max_greens or [int(cfg["signal_timings"]["max_green"])]
+        route_dir = ROOT / cfg["training"]["stage_c1"]["val_demand_dir"]
+        out_dir = ROOT / ca_cfg["results_dir"]
+        tasks = [
+            (mg, "coordinated_actuated", sc, seed, str(route_dir), True, True, None, None, False)
             for mg in max_greens
             for sc in scenarios
             for seed in seeds
@@ -2454,6 +2551,47 @@ def main() -> None:
         n_col = int(new_df["collapsed"].sum())
         n_tel = int(new_df["teleports"].sum())
         print(f"Saved Committed-Green validation results ({len(new_df)} runs, {n_col} collapsed, {n_tel} teleports) to {out_dir}")
+        return
+
+    if args.coordinated_actuated_val:
+        new_df.to_csv(out_dir / "coordinated_actuated_runs.csv", index=False)
+        ca_sum = build_summary(new_df)
+        ca_sum.to_csv(out_dir / "coordinated_actuated_summary.csv", index=False)
+        if m_rows_60s:
+            m_df = pd.DataFrame(m_rows_60s)
+            m_df.to_csv(out_dir / "coordinated_actuated_movements.csv", index=False)
+            aggregate_movement_summary(m_df).to_csv(out_dir / "coordinated_actuated_movement_summary.csv", index=False)
+
+        ref_frames: list[pd.DataFrame] = []
+        for p in (
+            ROOT / cfg["baselines"]["dual_ring_val_results_dir"] / "val_runs.csv",
+            ROOT / cfg["startup_delay_study"]["results_dir"] / "countdown_runs.csv",
+            ROOT / cfg["baselines"]["scats"]["results_dir"] / "scats_runs.csv",
+        ):
+            if p.exists():
+                ref_frames.append(pd.read_csv(p))
+        ref_df = pd.concat(ref_frames, ignore_index=True) if ref_frames else pd.DataFrame()
+        if not ref_df.empty:
+            ref_df = ref_df.drop_duplicates(subset=["controller", "countdown_active", "scenario", "seed"])
+
+        sd_path = ROOT / cfg["training"]["stage_d"]["results_dir"] / "stage_d_val_runs.csv"
+        stage_d_df = pd.read_csv(sd_path) if sd_path.exists() else pd.DataFrame()
+        if not ref_df.empty:
+            build_coordinated_actuated_paired_table(new_df, ref_df, stage_d_df).to_csv(
+                out_dir / "coordinated_actuated_paired_vs_refs.csv", index=False
+            )
+            combined_parts = [ref_df, new_df]
+            if not stage_d_df.empty:
+                combined_parts.append(stage_d_df)
+            combined_df = pd.concat(combined_parts, ignore_index=True)
+        else:
+            combined_df = new_df.copy()
+        comb_sum = build_summary(combined_df, extra_group_cols=["countdown_active"])
+        comb_sum.to_csv(out_dir / "coordinated_actuated_vs_all_summary.csv", index=False)
+        make_coordinated_actuated_chart(comb_sum, out_dir / "coordinated_actuated_comparison.png")
+        n_col = int(new_df["collapsed"].sum())
+        n_tel = int(new_df["teleports"].sum())
+        print(f"Saved Coordinated-Actuated validation results ({len(new_df)} runs, {n_col} collapsed, {n_tel} teleports) to {out_dir}")
         return
 
     if args.mp_min_green_sweep:

@@ -1,0 +1,13 @@
+countdown_active,vs_baseline,scenario,seeds,ca_wins,baseline_wins,wait_diff_ca_minus_ref_s,resq_diff_ca_minus_ref,ca_collapsed_runs,ca_teleports_total
+False,actuated_dual_ring,morning,5,1,4,4.14,0.014,0,0
+False,actuated_dual_ring,evening,5,0,5,3.3,0.008,0,0
+False,actuated_dual_ring,offpeak,5,0,5,5.74,0.006,0,0
+False,coordinated_fixed_time_cd,morning,5,3,2,-0.79,-0.002,0,0
+False,coordinated_fixed_time_cd,evening,5,3,2,-1.37,-0.004,0,0
+False,coordinated_fixed_time_cd,offpeak,5,5,0,-21.6,0.004,0,0
+False,scats_cd,morning,5,5,0,-8.29,-0.008,0,0
+False,scats_cd,evening,5,5,0,-9.37,-0.01,0,0
+False,scats_cd,offpeak,5,5,0,-21.24,0.0,0,0
+False,stage_d,morning,15,0,15,5.6,0.014,0,0
+False,stage_d,evening,15,0,15,4.31,0.008,0,0
+False,stage_d,offpeak,15,0,15,5.43,0.006,0,0

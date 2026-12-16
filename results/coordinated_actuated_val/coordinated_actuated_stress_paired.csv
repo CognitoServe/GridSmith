@@ -1,0 +1,6 @@
+stress_case,ca_wait_s,ca_max_wait_s,ca_resq,ca_collapsed,ca_teleports,act_wait_s,diff_vs_act_s,ca_wins_vs_act,sd_wait_s,diff_vs_sd_s,ca_wins_vs_sd
+plus_20pct,49.72,246.0,0.018,0,0,45.27,4.44,0,42.93,6.78,0
+plus_35pct,59.56,315.2,0.044,0,0,54.61,4.95,1,54.32,5.24,0
+surge_15min,46.05,313.4,0.026,0,0,44.42,1.63,2,43.04,3.01,2
+lane_blocked_15min,67.16,701.6,0.36,0,13,69.32,-2.15,0,68.48,-1.32,0
+right_25pct,44.37,269.8,0.01,0,0,39.73,4.64,0,38.68,5.69,0

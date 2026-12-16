@@ -137,6 +137,27 @@ sat_flow_straight_2l = 3400.0
 sat_flow_single_1l = 1650.0
 headway_cal_s = 2.0
 
+[baselines.coordinated_actuated]
+step_seconds = 1
+results_dir = "results/coordinated_actuated_val"
+min_cycle_s = 50
+max_cycle_s = 150
+initial_cycle_s = 80
+target_ds_low = 0.85
+target_ds_high = 0.95
+ds_midpoint = 0.9
+max_cycle_step_s = 12
+ema_alpha = 0.45
+speed_ema_alpha = 0.4
+min_moving_speed_mps = 2.0
+min_wave_speed_mps = 8.0
+stopbar_util_zone_m = 14.0
+directional_bias_ratio = 1.15
+sat_flow_straight_2l = 3400.0
+sat_flow_single_1l = 1650.0
+headway_cal_s = 2.0
+coord_strength_directional = 0.65
+
 [spillback_stress]
 results_dir = "results/spillback_validation"
 bottleneck_edge = "J3_to_E"

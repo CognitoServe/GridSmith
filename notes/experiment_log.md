@@ -902,3 +902,42 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * Full test suite: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`58/58` OK in `13.051 s`** (`0` skipped, `0` failures).
   * Headless watch verification: `watch_checkpoint.py --controller stage_d --train-seed 1000 --scenario morning --seed 501 --seconds 260 --no-gui` -> OK (`0` teleports).
   * **Artifacts:** `baselines/actuated_dual_ring.py` (tuner hooks), `envs/stage_d_env.py`, `agents/train_stage_d.py`, `agents/eval_stage_d.py`, `agents/watch_checkpoint.py`, `config/settings.toml`, `tests/test_stage_d.py`, `results/stage_d/` (`*.csv`, `*.png`, models excluded via `.gitignore`).
+
+* **Owner Acceptance & Evaluation Caveats (recorded 2026-12-16):**
+  * Stage D v1 is accepted as current best (`29.45 s` overall across `3/3` runs vs `actuated_dual_ring`'s `30.17 s`).
+  * **Honest mechanism note:** Those gains came from per-junction parameter tuning (tighter peak `gap`, `max_green` bounds, and local cross force-offs); learned corridor offsets stayed near zero (`-7.3` to `+6.7 s`), so **no real green wave was learned** by Stage D v1.
+  * **Selection vs Hold-Out caveat:** Validation seeds `[501, 602, 703, 804, 905]` were used for both checkpoint selection and reporting; the final hold-out test set (`[42, 101, 202, 303, 404]`) remains untouched and pending.
+
+---
+
+## 2026-12-16 — Item 1: Rule-Based Coordinated-Actuated Dual-Ring Baseline
+
+* **What was built (`[baselines.coordinated_actuated]`):**
+  * Added `baselines/coordinated_actuated.py` (`CoordinatedActuatedController(ActuatedDualRingController)`), registered in `baselines/run_baselines.py`, `baselines/run_stress_suite.py`, `agents/watch_checkpoint.py`, and `config/settings.toml`.
+  * At the end of each corridor cycle, `CoordinatedActuatedController` recalculates:
+    1. Common cycle length (`50–150 s`, bounded `step_scats_cycle` targeting `85–95%` busiest-movement DS).
+    2. Explicit green-wave offsets `500 m / measured_speed_mps` (`compute_scats_offsets` with EMA speed measured on internal `EB_SL`/`WB_SL` corridor lanes, clamped `[8.0, 13.89] m/s`, favoring dominant direction when EB vs WB demand asymmetry `>= 1.25`, `coord_strength = 0.65`).
+    3. SCATS proportional per-movement green limits (`compute_scats_splits`) applied as upper `mov_max_greens` caps inside `1 s` `ActuatedDualRingController`, so every movement can still gap out early or extend up to its coordinated split limit (with hard `80%` spillback gate and all Section 5 rules unchanged).
+
+* **Validation Results (`results/coordinated_actuated_val/`, `15` runs, No-CD, `0` collapsed, `0` teleports, `0` violations):**
+
+| Scenario | CA Wait (s) | MaxW (s) | ResQ | AvgG (s) | Cycle (s) | vs `Actuated DR` (wins) | vs `Stage D v1` (wins) | vs `Coord FT (CD)` (wins) | vs `SCATS (CD)` (wins) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Morning` | `41.44 ± 2.60` | `235.6` | `0.014` | `12.29` | `76.58` | `+4.14 s` (`1/5`) | `+5.60 s` (`0/15`) | **`-0.79 s` (`3/5`)** | **`-8.29 s` (`5/5`)** |
+| `Evening` | `40.36 ± 1.82` | `228.6` | `0.008` | `12.50` | `77.63` | `+3.30 s` (`0/5`) | `+4.31 s` (`0/15`) | **`-1.37 s` (`3/5`)** | **`-9.37 s` (`5/5`)** |
+| `Off-Peak` | `21.90 ± 2.03` | `115.4` | `0.006` | `8.12` | `50.69` | `+5.74 s` (`0/5`) | `+5.43 s` (`0/15`) | **`-21.60 s` (`5/5`)** | **`-21.24 s` (`5/5`)** |
+
+* **Morning Stress Suite (`results/coordinated_actuated_val/coordinated_actuated_stress_paired.csv`, `25` runs, `0` violations):**
+
+| Stress Case | CA Wait (s) | Col (`CA`) | Tel (`CA`) | vs `Actuated DR` (wins) | vs `Stage D v1` (wins) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `plus_20pct` | `49.72 ± 1.43` | `0/5` | `0` | `+4.44 s` (`0/5`) | `+6.78 s` (`0/5`) |
+| `plus_35pct` | `59.56 ± 3.69` | `0/5` | `0` | `+4.95 s` (`1/5`) | `+5.24 s` (`0/5`) |
+| `surge_15min` | `46.05 ± 2.41` | `0/5` | `0` | `+1.63 s` (`2/5`) | `+3.01 s` (`2/5`) |
+| `right_25pct` | `44.37 ± 2.47` | `0/5` | `0` | `+4.64 s` (`0/5`) | `+5.69 s` (`0/5`) |
+| `lane_blocked_15min` | `67.16 ± 8.29` | `0/5` | `13` (`2.6/run`) | `-2.15 s` (`0/5`, ref `14`) | `-1.32 s` (`0/5`, ref `40/15`) |
+
+* **Diagnosis & Engineering Takeaway (why `Coordinated-Actuated` beats `SCATS (CD)`/`CFT (CD)` yet loses to free `Actuated DR`):**
+  * **Beats all cycle-plan baselines (`15/15` vs `SCATS CD`, `11/15` vs `Coord FT CD`, and ONLY baseline besides free `Actuated DR` and `Stage D` to pass `+35%` demand with `0/5` collapses)** because empty skips and `1 s` gap-outs prevent wasted green on empty approaches.
+  * **Why it loses `+3.3–5.7 s` to `Actuated DR`:** `compute_scats_splits` subtracts `4 × 6 s = 24 s` clearance across `4` phase groups and clamps minor/off-peak limits down near `8–9 s`. On `seed=501` (`morning/evening/offpeak`), that forced **`370 / 386 / 1099` premature `tuned_max_outs`** before natural gap-out (plus `18 / 11 / 0` coordination force-offs and `1 / 0 / 21` cross-street defers, with final cycle/speed `(88s, 11.27 m/s) / (106s, 11.39 m/s) / (56s, 11.99 m/s)`). This leaves clear headroom for **Stage D v2** (Item 3) to tune splits, gaps, cycle, and wave offset trims around this coordinated frame.
+* **Verification:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`60/60` OK in `13.782 s`** (includes `tests/test_coordinated_actuated.py`).

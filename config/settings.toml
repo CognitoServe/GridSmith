@@ -179,6 +179,27 @@ sat_flow_straight_2l = 3400.0 # Calibrated 2-lane straight+left saturation flow 
 sat_flow_single_1l = 1650.0   # Calibrated 1-lane right-turn / cross saturation flow (veh/h)
 headway_cal_s = 2.0           # Calibrated single-lane saturation headway (s/veh)
 
+[baselines.coordinated_actuated]
+step_seconds = 1
+results_dir = "results/coordinated_actuated_val"
+min_cycle_s = 50              # Corridor common cycle lower bound (realized floor >= 56s due to 8s minG + 6s clr)
+max_cycle_s = 150             # Corridor common cycle upper bound
+initial_cycle_s = 80          # Starting corridor cycle
+target_ds_low = 0.85          # Busiest-movement Degree of Saturation lower target
+target_ds_high = 0.95         # Busiest-movement Degree of Saturation upper target
+ds_midpoint = 0.90            # Midpoint target inside [0.85, 0.95]
+max_cycle_step_s = 12         # Max cycle change (s) per completed cycle
+ema_alpha = 0.45              # Exponential smoothing factor for demand/DS updates
+speed_ema_alpha = 0.40        # Exponential smoothing factor for measured corridor running speed
+min_moving_speed_mps = 2.0    # Ignore stationary/queued vehicles when measuring cruising speed
+min_wave_speed_mps = 8.0      # Floor on measured speed to avoid huge bogus offsets during heavy slows
+stopbar_util_zone_m = 14.0    # Stop-line detector utilization zone (m) for DS measurement
+directional_bias_ratio = 1.15 # EB/WB demand ratio required to activate directional green wave
+sat_flow_straight_2l = 3400.0
+sat_flow_single_1l = 1650.0
+headway_cal_s = 2.0
+coord_strength_directional = 0.65  # Active wave yield/inhibit strength when one direction dominates
+
 [spillback_stress]
 # Bottleneck stress scenario on validation seeds (throttle downstream exit J3->E to induce >80% corridor spillback)
 results_dir = "results/spillback_validation"
