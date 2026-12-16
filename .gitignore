@@ -11,6 +11,7 @@ results/**/*.pt
 results/**/*.pth
 results/stress_suite_val/routes/
 results/layout_slip_right_val/routes/
+results/final/tripinfo/
 
 # OS files
 Thumbs.db

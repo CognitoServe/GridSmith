@@ -1018,3 +1018,25 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * Full test suite: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` -> **`65/65` OK in `15.791 s`** (`0` skipped, `0` failures).
   * Headless watch smoke: `agents/watch_checkpoint.py --controller stage_d_v2 --train-seed 2000 --scenario morning --seed 501 --seconds 260 --no-gui` -> **`sim_steps=260 | max_current_wait=66.0s | teleports=0`**.
   * **Artifacts:** `baselines/coordinated_actuated.py`, `envs/stage_d_env.py`, `agents/train_stage_d.py`, `agents/eval_stage_d.py`, `agents/watch_checkpoint.py`, `config/settings.toml`, `network/layout_slip_right/settings.toml`, `tests/test_stage_d.py`, `results/stage_d_v2/` (`*.csv`, `*.png`, models excluded via `.gitignore`).
+
+---
+
+## 2026-12-16 — Frozen Stage D v2 Final Hold-Out, Hack Checks & Robustness Audit
+
+* **Frozen Controller (`results/final/frozen_stage_d_v2_seed2000_51200.zip`):** Selected strictly on validation seeds `[501..905]` from the 3 `Stage D v2` runs (no countdown). `seed 2000` (`stage_d_51200_steps`) achieved the lowest overall val wait (`28.80 s`, `M=34.70 / E=35.22 / O=16.50 s`, worst val `maxW=195.0 s`, `0/0/0`). Recorded negative results in `AGENTS.md`: rule-based `coordinated_actuated` lost to `actuated_dual_ring` while AI-tuned coordination won, and dynamic `8 s` closing countdown wasted tail green and is dropped for adaptive controllers.
+* **Final Hold-Out Evaluation (`270` runs = `6` controllers × `3` scenarios × `15` seeds = `[42..404]` old-5 + `[111..999]` new-10, NO retraining):**
+  * **Zero failures:** `0` teleports, `0` collapsed runs, and `0` safety violations across ALL `270/270` hold-out runs.
+  * **`stage_d_v2` (Frozen `seed 2000`) vs `actuated_dual_ring` (15 seeds paired):**
+    * `Morning`: **`34.23 ± 1.81 s`** vs `36.45 ± 1.45 s` (**`-2.22 ± 1.47 s`, `-6.09%`**, wins **`14/15`**: `5/5` old + `9/10` new), `maxW` `181.5 s` (`max 197.0 s`) vs `201.5 s` (`max 252.0 s`).
+    * `Evening`: **`33.91 ± 1.90 s`** vs `36.36 ± 2.02 s` (**`-2.45 ± 1.79 s`, `-6.75%`**, wins **`14/15`**: `4/5` old + `10/10` new), `maxW` `179.7 s` (`max 212.0 s`) vs `191.9 s` (`max 231.0 s`).
+    * `Off-Peak`: `16.02 ± 1.14 s` vs **`15.42 ± 1.16 s`** (`+0.61 ± 0.88 s`, `+3.93%`, wins `4/15`), `maxW` `97.6 s` vs `96.7 s`.
+    * **Combined (45 runs):** **`28.05 s`** vs `29.41 s` (**`-1.36 s`, `-4.61%`**, wins `32/45` individual trials). Beats `coordinated_actuated` (`33.44 s`), `max_pressure` 12 s (`46.20 s`), oracle `coordinated_fixed_time` (`58.53 s`), and oracle `coordinated_fixed_time_cd` (`41.66 s`).
+* **Hack Checks & Independent XML Verification (`stage_d_v2` vs `actuated_dual_ring`):**
+  * **Internal links (`J1_to_J2..J3_to_J2`):** Lower internal queue means in every scenario (`2.405 / 2.390 / 0.422` vs `2.822 / 2.763 / 0.466` veh), worst internal fullness `21.91%` vs `25.81%`, **`0` ticks >80%**, and **`0` junction-box halted ticks (`0 s` stuck)** for both.
+  * **End-of-horizon residual state (`t = 3900 s`):** `108.8 / 111.9 / 40.2` vehicles still in net (`stage_d_v2`) vs `112.9 / 116.2 / 40.7` (`actuated_dual_ring`), matching `tripinfo_unfinished_count`.
+  * **Movement p95 / max waits:** Lower main (`EB_SL/WB_SL` p95 `43.7/44.0` vs `47.1/47.8 s`) and main right turns (`EB_R/WB_R` p95 `52.4/54.6` vs `59.1/57.7 s`), and lower corridor worst max wait (`212.0 s` vs `252.0 s`), trading modest increases on cross right turns (`NB_R/SB_R` p95 `72.5/73.0 s` vs `59.5/57.9 s`, max `176.0/146.0 s` vs `112.0/119.0 s`).
+  * **Raw XML check (`agents/verify_tripinfo.py`):** Independently verified **270/270** raw SUMO `.xml` files against `results/final/final_holdout_runs.csv` (`max|d_wait| = 0.0050 s`, `max|d_travel| = 0.0050 s`, `max|d_maxW| = 0.0000 s`).
+* **Real-World Robustness (45 runs/condition, no retraining):**
+  * **Sensor noise (`±20%` counts, `±30%` waits, `10%` invisible cars):** `stage_d_v2_noisy` still beat `actuated_dual_ring_noisy` overall (`29.39 s` vs `30.80 s`, `-1.41 s`; Morning `14/15`, Evening `13/15`, Off-Peak `6/15`) and matched clean `actuated_dual_ring` (`29.41 s`, `-0.02 s`). Crucially, persistent `10%` vehicle invisibility caused lone invisible minor-lane vehicles to miss call detection > 300 s and teleport in **both** noisy controllers (`108` vs `127` teleports), showing real deployments need recall/redundant detection when individual cars can drop out completely.
+  * **10-min AI outage (`t = 1500..2100 s`):** Immediate fallback to plain `actuated_dual_ring` ran cleanly for `600 s` per episode (`0` crashes, `0` violations, `0` teleports) and **still beat clean `actuated_dual_ring`** (`34.84 / 34.66 / 15.81 s`, overall `28.44 s` vs `29.41 s`).
+* **Artifacts:** `envs/sensor_noise.py`, `agents/verify_tripinfo.py`, `agents/run_final_eval.py`, `tests/test_final_robustness.py`, `results/final/FINAL_RESULTS.md`, `results/final/final_comparison.png`, `results/final/*.csv`, `demand/final_test/*.rou.xml`.

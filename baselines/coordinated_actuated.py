@@ -7,6 +7,7 @@ from typing import Any, Optional
 from baselines.actuated_dual_ring import ActuatedDualRingController
 from baselines.scats import compute_scats_offsets, compute_scats_splits, step_scats_cycle
 from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, load_config
+from envs.sensor_noise import SensorNoiseConfig
 
 
 class CoordinatedActuatedController(ActuatedDualRingController):
@@ -20,6 +21,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         max_gap_override: Optional[float] = None,
         dynamic_countdown_s: int = 0,
         auto_update: bool = True,
+        sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
     ) -> None:
         super().__init__(
             env,
@@ -27,6 +29,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
             dynamic_countdown_s=dynamic_countdown_s,
+            sensor_noise_cfg=sensor_noise_cfg,
         )
         self.cfg = cfg
         self.auto_update = bool(auto_update)
@@ -143,7 +146,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         """Record 1s detector occupancy, discharge counts, green-end residual queues, and platoon speed."""
         sumo = self.env.sumo
         for lane in self.corridor_speed_lanes:
-            for vid in sumo.lane.getLastStepVehicleIDs(lane):
+            for vid in self.sensor.lane_vehicle_ids(sumo, lane):
                 spd = float(sumo.vehicle.getSpeed(vid))
                 if spd >= self.min_moving_speed_mps:
                     self.speed_sum_round += spd
@@ -159,9 +162,9 @@ class CoordinatedActuatedController(ActuatedDualRingController):
                 halting = 0
                 busy = False
                 for lane in lanes:
-                    vids = list(sumo.lane.getLastStepVehicleIDs(lane))
+                    vids = self.sensor.lane_vehicle_ids(sumo, lane)
                     curr_vehs.update(vids)
-                    halting += int(sumo.lane.getLastStepHaltingNumber(lane))
+                    halting += self.sensor.lane_halting_count(sumo, lane)
                     if not busy and vids:
                         l_len = self.lane_lengths[lane]
                         for vid in vids:
@@ -209,7 +212,7 @@ class CoordinatedActuatedController(ActuatedDualRingController):
                 if g_s >= self.min_g:
                     is_curr_green = kernel.states[m_idx] == "GREEN"
                     live_q = (
-                        sum(int(sumo.lane.getLastStepHaltingNumber(l)) for l in self.mov_lanes[j_id][m_idx])
+                        sum(self.sensor.lane_halting_count(sumo, l) for l in self.mov_lanes[j_id][m_idx])
                         if (self.res_q_cnt[j_id][m_idx] == 0 and is_curr_green)
                         else 0
                     )
@@ -220,7 +223,8 @@ class CoordinatedActuatedController(ActuatedDualRingController):
                 if self.ds_ema[j_id][m_name] > busiest_ds:
                     busiest_ds = self.ds_ema[j_id][m_name]
 
-                veh_demand_round = float(self.served_cnt[j_id][m_idx]) + avg_res
+                served_meas = self.sensor.scale_count(self.served_cnt[j_id][m_idx], as_int=False)
+                veh_demand_round = float(served_meas) + avg_res
                 q_h = veh_demand_round * scale_h
                 y_meas = max(0.015, q_h / self.sat_flows[m_name])
                 self.y_ema[j_id][m_name] = (1.0 - a) * self.y_ema[j_id][m_name] + a * y_meas
@@ -353,6 +357,7 @@ def run_episode(
     max_gap_override: Optional[float] = None,
     dynamic_countdown_s: int = 0,
     dynamic_countdown_effect: Optional[bool] = None,
+    sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
 ) -> dict:
     """Run one 1s Coordinated-Actuated Dual-Ring episode and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -410,6 +415,7 @@ def run_episode(
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
             dynamic_countdown_s=dynamic_countdown_s,
+            sensor_noise_cfg=sensor_noise_cfg,
         )
         done = {"__all__": False}
         while not done["__all__"]:

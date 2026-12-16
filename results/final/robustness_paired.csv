@@ -1,0 +1,13 @@
+controller,baseline,scenario,n_seeds,wins,losses,cand_wait_mean_s,cand_wait_std_s,base_wait_mean_s,diff_wait_mean_s,diff_wait_std_s,pct_change_wait,diff_max_wait_mean_s,cand_teleports_sum,cand_collapsed_sum,cand_violations_sum
+actuated_dual_ring_noisy,actuated_dual_ring,evening,15,7,8,36.95,2.15,36.36,0.59,1.47,1.63,208.47,41,0,0
+actuated_dual_ring_noisy,actuated_dual_ring,morning,15,7,8,36.48,1.3,36.45,0.02,1.12,0.06,138.33,35,0,0
+actuated_dual_ring_noisy,actuated_dual_ring,offpeak,15,0,15,18.96,1.23,15.42,3.54,0.87,22.99,305.0,51,0,0
+stage_d_v2_noisy,actuated_dual_ring,evening,15,13,2,34.57,1.31,36.36,-1.79,1.85,-4.94,189.33,32,0,0
+stage_d_v2_noisy,actuated_dual_ring,morning,15,15,0,34.28,1.52,36.45,-2.17,0.99,-5.95,157.8,26,0,0
+stage_d_v2_noisy,actuated_dual_ring,offpeak,15,0,15,19.32,1.16,15.42,3.9,1.21,25.3,266.6,50,0,0
+stage_d_v2_outage_10m,actuated_dual_ring,evening,15,14,1,34.66,2.12,36.36,-1.7,1.28,-4.67,-5.93,0,0,0
+stage_d_v2_outage_10m,actuated_dual_ring,morning,15,11,4,34.84,2.26,36.45,-1.62,2.05,-4.43,-25.47,0,0,0
+stage_d_v2_outage_10m,actuated_dual_ring,offpeak,15,6,9,15.81,1.13,15.42,0.4,0.93,2.57,-1.0,0,0,0
+stage_d_v2_noisy,actuated_dual_ring_noisy,evening,15,13,2,34.57,1.31,36.95,-2.39,2.15,-6.46,-19.13,32,0,0
+stage_d_v2_noisy,actuated_dual_ring_noisy,morning,15,14,1,34.28,1.52,36.48,-2.19,1.48,-6.01,19.47,26,0,0
+stage_d_v2_noisy,actuated_dual_ring_noisy,offpeak,15,6,9,19.32,1.16,18.96,0.36,1.47,1.88,-38.4,50,0,0

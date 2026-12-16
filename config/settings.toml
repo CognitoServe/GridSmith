@@ -706,3 +706,24 @@ short_test_timesteps = 12800
 long_train_timesteps = 51200
 seed_subdirs = true
 results_dir = "results/stage_d_v2"
+
+[final_eval]
+frozen_model = "results/final/frozen_stage_d_v2_seed2000_51200.zip"
+source_model = "results/stage_d_v2/seed_2000/best_stage_d_v2_ppo.zip"
+frozen_train_seed = 2000
+frozen_ckpt = "stage_d_51200_steps"
+old_test_seeds = [42, 101, 202, 303, 404]
+new_test_seeds = [111, 222, 333, 444, 555, 666, 777, 888, 987, 999]
+new_demand_dir = "demand/final_test"
+old_demand_dir = "demand"
+scenarios = ["morning", "evening", "offpeak"]
+results_dir = "results/final"
+tripinfo_dir = "results/final/tripinfo"
+noise_count_rel = 0.20
+noise_wait_rel = 0.30
+noise_invisible_prob = 0.10
+ai_outage_start_s = 1500
+ai_outage_end_s = 2100
+internal_links = ["J1_to_J2", "J2_to_J1", "J2_to_J3", "J3_to_J2"]
+spillback_warn_threshold = 0.80
+tripinfo_tol_s = 0.01

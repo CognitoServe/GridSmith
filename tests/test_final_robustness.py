@@ -1,0 +1,234 @@
+"""Unit tests for final hold-out seed hygiene, sensor noise, AI fallback, and tripinfo verifier."""
+
+from __future__ import annotations
+
+import csv
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("LIBSUMO_AS_TRACI", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from agents.run_final_eval import build_edge_turn_movement_map, get_seed_sets
+from agents.verify_tripinfo import compute_tripinfo_metrics, verify_holdout_csv
+from baselines.run_baselines import DualRingRunRecorder, check_trace_safety, load_phase_state_map
+from envs.safe_env import load_config, load_dual_ring_spec, load_network_foes
+from envs.sensor_noise import SensorFeed, SensorNoiseConfig
+from envs.stage_d_env import compute_stage_d_dimensions, run_stage_d_episode
+
+
+class TestFinalRobustnessAndVerification(unittest.TestCase):
+    """Verify final hold-out test integrity, imperfect sensors, immediate fallback, and XML check."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.cfg = load_config()
+        cls.spec = load_dual_ring_spec(cls.cfg)
+        cls.foes = load_network_foes(ROOT / cls.cfg["network"]["net_file"])
+        tll_file = ROOT / cls.cfg["network"]["net_file"].replace(".net.xml", ".tll.xml")
+        cls.phase_map = load_phase_state_map(tll_file, list(cls.cfg["network"]["junction_ids"]))
+
+    def test_holdout_new_seeds_disjoint_and_movement_map_complete(self) -> None:
+        old_s, new_s, all_s = get_seed_sets(self.cfg)
+        self.assertEqual(len(old_s), 5)
+        self.assertEqual(len(new_s), 10)
+        self.assertEqual(len(set(all_s)), 15)
+        edge_map = build_edge_turn_movement_map(ROOT / self.cfg["network"]["net_file"], self.cfg)
+        self.assertEqual(set(m for _, m in edge_map.values()), set(self.spec.movement_names))
+
+    def test_sensor_feed_bounds_and_persistent_dropout(self) -> None:
+        clean = SensorFeed(None)
+        self.assertFalse(clean.enabled)
+        self.assertEqual(clean.scale_count(10.0), 10.0)
+        self.assertEqual(clean.scale_wait(50.0), 50.0)
+
+        cfg = SensorNoiseConfig(count_rel_noise=0.20, wait_rel_noise=0.30, invisible_veh_prob=0.10, seed=123)
+        feed = SensorFeed(cfg)
+        self.assertTrue(feed.enabled)
+
+        counts = [feed.scale_count(100.0) for _ in range(200)]
+        self.assertGreaterEqual(min(counts), 80.0)
+        self.assertLessEqual(max(counts), 120.0)
+
+        waits = [feed.scale_wait(100.0) for _ in range(200)]
+        self.assertGreaterEqual(min(waits), 70.0)
+        self.assertLessEqual(max(waits), 130.0)
+
+        vis_flags = [feed.is_visible(f"v_{i}") for i in range(500)]
+        drop_rate = 1.0 - (sum(vis_flags) / len(vis_flags))
+        self.assertGreater(drop_rate, 0.05)
+        self.assertLess(drop_rate, 0.16)
+        # Visibility of a given vehicle ID is persistent across repeated queries.
+        for i in range(20):
+            self.assertEqual(feed.is_visible(f"v_{i}"), vis_flags[i])
+
+    def test_stage_d_ai_error_and_outage_fallback_safe(self) -> None:
+        route_file = str(ROOT / "demand" / "demo.rou.xml")
+        _, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name="stage_d_v2")
+        zero_act = np.zeros(act_dim, dtype=np.float32)
+
+        def flaky_predictor(_obs: np.ndarray) -> np.ndarray:
+            raise RuntimeError("Simulated AI inference crash")
+
+        rec = DualRingRunRecorder(
+            cfg=self.cfg,
+            controller_name="stage_d_v2",
+            scenario="demo",
+            seed=7,
+            warmup_s=60,
+            total_s=300,
+            min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+            max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+            phase_map=self.phase_map,
+            collect_junction_stats=False,
+        )
+        info_err = run_stage_d_episode(
+            route_file=route_file,
+            seed=7,
+            total_seconds=300,
+            model=None,
+            step_callback=rec.on_step,
+            on_start=rec.attach,
+            exp_name="stage_d_v2",
+            predict_fn=flaky_predictor,
+            fallback_on_error=True,
+        )
+        self.assertGreater(info_err["ai_predict_errors"], 0)
+        self.assertGreaterEqual(info_err["fallback_activations"], 1)
+        self.assertGreater(info_err["fallback_seconds"], 0)
+        viols = check_trace_safety(
+            rec.trace,
+            self.foes,
+            self.cfg["signal_timings"],
+            max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+            spec=self.spec,
+        )
+        self.assertEqual(viols, 0, f"Safety violation during error fallback: {viols}")
+
+        rec2 = DualRingRunRecorder(
+            cfg=self.cfg,
+            controller_name="stage_d_v2",
+            scenario="demo",
+            seed=7,
+            warmup_s=60,
+            total_s=360,
+            min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+            max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+            phase_map=self.phase_map,
+            collect_junction_stats=False,
+        )
+        info_out = run_stage_d_episode(
+            route_file=route_file,
+            seed=7,
+            total_seconds=360,
+            model=None,
+            step_callback=rec2.on_step,
+            on_start=rec2.attach,
+            exp_name="stage_d_v2",
+            predict_fn=lambda _obs: zero_act,
+            ai_outage_windows=((200, 260),),
+            sensor_noise_cfg=SensorNoiseConfig(0.20, 0.30, 0.10, seed=99),
+        )
+        self.assertEqual(info_out["ai_predict_errors"], 0)
+        self.assertEqual(info_out["fallback_activations"], 1)
+        self.assertEqual(info_out["fallback_seconds"], 60)
+        viols2 = check_trace_safety(
+            rec2.trace,
+            self.foes,
+            self.cfg["signal_timings"],
+            max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+            spec=self.spec,
+        )
+        self.assertEqual(viols2, 0, f"Safety violation during outage fallback: {viols2}")
+
+    def test_verify_tripinfo_matches_and_catches_tampering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            xml_path = tdir / "stage_d_v2_morning_seed42.xml"
+            xml_path.write_text(
+                "<tripinfos>\n"
+                '  <tripinfo id="a" depart="305.0" arrival="355.0" duration="50.0" waitingTime="12.0" departDelay="1.0" />\n'
+                '  <tripinfo id="b" depart="310.0" arrival="370.0" duration="60.0" waitingTime="24.0" departDelay="2.0" />\n'
+                '  <tripinfo id="c" depart="3880.0" arrival="-1.0" duration="20.0" waitingTime="30.0" departDelay="0.0" />\n'
+                "</tripinfos>\n",
+                encoding="utf-8",
+            )
+            raw = compute_tripinfo_metrics(xml_path, warmup_s=300.0, total_s=3900.0)
+            self.assertEqual(raw["completed_count"], 2)
+            self.assertEqual(raw["unfinished_count"], 1)
+            self.assertAlmostEqual(raw["raw_avg_waiting_time_s"], 18.0)
+            self.assertAlmostEqual(raw["raw_avg_travel_time_s"], 55.0)
+            self.assertAlmostEqual(raw["raw_max_waiting_time_s"], 30.0)
+            self.assertAlmostEqual(raw["raw_throughput_per_hour"], 2.0)
+
+            runs_csv = tdir / "runs.csv"
+            with open(runs_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "controller",
+                        "scenario",
+                        "seed",
+                        "avg_waiting_time_s",
+                        "avg_travel_time_s",
+                        "max_waiting_time_s",
+                        "throughput_per_hour",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "controller": "stage_d_v2",
+                        "scenario": "morning",
+                        "seed": 42,
+                        "avg_waiting_time_s": 18.0,
+                        "avg_travel_time_s": 55.0,
+                        "max_waiting_time_s": 30.0,
+                        "throughput_per_hour": 2.0,
+                    }
+                )
+            ver = verify_holdout_csv(runs_csv, tdir, tdir / "out.csv", warmup_s=300.0, total_s=3900.0)
+            self.assertTrue(ver[0]["exact_match"])
+
+            # Tamper with reported waiting time and assert verifier rejects it.
+            with open(runs_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "controller",
+                        "scenario",
+                        "seed",
+                        "avg_waiting_time_s",
+                        "avg_travel_time_s",
+                        "max_waiting_time_s",
+                        "throughput_per_hour",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "controller": "stage_d_v2",
+                        "scenario": "morning",
+                        "seed": 42,
+                        "avg_waiting_time_s": 17.0,
+                        "avg_travel_time_s": 55.0,
+                        "max_waiting_time_s": 30.0,
+                        "throughput_per_hour": 2.0,
+                    }
+                )
+            with self.assertRaises(AssertionError):
+                verify_holdout_csv(runs_csv, tdir, tdir / "out2.csv", warmup_s=300.0, total_s=3900.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

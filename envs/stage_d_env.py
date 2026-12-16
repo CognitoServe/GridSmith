@@ -22,6 +22,7 @@ from envs.safe_env import (
     load_config,
     load_dual_ring_spec,
 )
+from envs.sensor_noise import SensorFeed, SensorNoiseConfig
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -279,10 +280,17 @@ def compute_stage_d_dimensions(cfg: dict, spec=None, exp_name: str = "stage_d") 
 class _CycleTelemetryTracker:
     """Collect per-tick cycle metrics for observations and reward without duplicate loops."""
 
-    def __init__(self, env: SafeSumoEnvironment, cfg: dict, exp_name: str = "stage_d") -> None:
+    def __init__(
+        self,
+        env: SafeSumoEnvironment,
+        cfg: dict,
+        exp_name: str = "stage_d",
+        sensor_feed: Optional[SensorFeed] = None,
+    ) -> None:
         self.env = env
         self.cfg = cfg
         self.sd_cfg = _resolve_stage_d_cfg(cfg, exp_name)
+        self.sensor = sensor_feed if sensor_feed is not None else SensorFeed(None)
         self.spec = env.dual_ring_spec
         self.j_ids = tuple(str(j) for j in env.ts_ids)
         self.n_mov = len(self.spec.movement_names)
@@ -359,14 +367,14 @@ class _CycleTelemetryTracker:
             for m in range(self.n_mov):
                 vehs: set[str] = set()
                 for lane in kernel.mov_in_lanes[m]:
-                    vehs.update(sumo.lane.getLastStepVehicleIDs(lane))
+                    vehs.update(self.sensor.lane_vehicle_ids(sumo, lane))
                 self.prev_mov_vehs[ts_id][m] = vehs
 
     def record_tick(self) -> None:
         sumo = self.env.sumo
         self.ticks += 1
         self.teleports_sum += int(sumo.simulation.getStartingTeleportNumber())
-        self.pending_end = len(sumo.simulation.getPendingVehicles())
+        self.pending_end = int(self.sensor.scale_count(len(sumo.simulation.getPendingVehicles()), as_int=True))
 
         tick_halted_unique = 0
         tick_excess_wait = 0.0
@@ -375,14 +383,13 @@ class _CycleTelemetryTracker:
             assert kernel is not None
             # Per-unique-lane totals for clean corridor waiting & fairness rate (no double counting).
             for lane in self.unique_lanes_by_j[ts_id]:
-                h = int(sumo.lane.getLastStepHaltingNumber(lane))
+                h = self.sensor.lane_halting_count(sumo, lane)
                 tick_halted_unique += h
-                if h > 0:
-                    for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
-                        if float(sumo.vehicle.getSpeed(veh_id)) <= 0.1:
-                            w = float(sumo.vehicle.getWaitingTime(veh_id))
-                            if w > self.fairness_thresh:
-                                tick_excess_wait += w - self.fairness_thresh
+                for veh_id in self.sensor.lane_vehicle_ids(sumo, lane):
+                    if float(sumo.vehicle.getSpeed(veh_id)) <= 0.1:
+                        w = self.sensor.vehicle_wait_s(sumo, veh_id)
+                        if w > self.fairness_thresh:
+                            tick_excess_wait += w - self.fairness_thresh
 
             # Per-movement telemetry (flows, halted sum, residual queue on GREEN -> y).
             for m in range(self.n_mov):
@@ -391,8 +398,8 @@ class _CycleTelemetryTracker:
                 curr_vehs: set[str] = set()
                 mov_halting = 0
                 for lane in kernel.mov_in_lanes[m]:
-                    mov_halting += int(sumo.lane.getLastStepHaltingNumber(lane))
-                    curr_vehs.update(sumo.lane.getLastStepVehicleIDs(lane))
+                    mov_halting += self.sensor.lane_halting_count(sumo, lane)
+                    curr_vehs.update(self.sensor.lane_vehicle_ids(sumo, lane))
 
                 self.halted_sum[ts_id][m] += float(mov_halting)
                 if prev_state in ("GREEN", "YELLOW") or curr_state in ("GREEN", "YELLOW"):
@@ -401,11 +408,12 @@ class _CycleTelemetryTracker:
                         self.served_counts[ts_id][m] += float(len(exited))
 
                 if prev_state == "GREEN" and curr_state == "YELLOW":
-                    self.res_q_sum[ts_id][m] += float(mov_halting)
+                    res_meas = float(mov_halting)
+                    self.res_q_sum[ts_id][m] += res_meas
                     self.res_q_events[ts_id][m] += 1.0
-                    if mov_halting > self.res_q_max[ts_id][m]:
-                        self.res_q_max[ts_id][m] = float(mov_halting)
-                    self.all_res_queues.append(int(mov_halting))
+                    if res_meas > self.res_q_max[ts_id][m]:
+                        self.res_q_max[ts_id][m] = res_meas
+                    self.all_res_queues.append(int(round(res_meas)))
 
                 self.prev_states[ts_id][m] = curr_state
                 self.prev_mov_vehs[ts_id][m] = curr_vehs
@@ -435,21 +443,19 @@ class _CycleTelemetryTracker:
             kernel = self.env.traffic_signals[ts_id].kernel
             assert kernel is not None
             for m in range(self.n_mov):
-                served = float(self.served_counts[ts_id][m])
+                served = float(self.sensor.scale_count(self.served_counts[ts_id][m], as_int=False))
                 total_served += served
                 flow_vph = served * (3600.0 / dt)
 
                 cur_halt = 0
                 max_wait = 0.0
                 for lane in kernel.mov_in_lanes[m]:
-                    h = int(sumo.lane.getLastStepHaltingNumber(lane))
-                    cur_halt += h
-                    if h > 0:
-                        for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
-                            if float(sumo.vehicle.getSpeed(veh_id)) <= 0.1:
-                                w = float(sumo.vehicle.getWaitingTime(veh_id))
-                                if w > max_wait:
-                                    max_wait = w
+                    cur_halt += self.sensor.lane_halting_count(sumo, lane)
+                    for veh_id in self.sensor.lane_vehicle_ids(sumo, lane):
+                        if float(sumo.vehicle.getSpeed(veh_id)) <= 0.1:
+                            w = self.sensor.vehicle_wait_s(sumo, veh_id)
+                            if w > max_wait:
+                                max_wait = w
 
                 mean_q = float(self.halted_sum[ts_id][m]) / dt
                 ev_n = float(self.res_q_events[ts_id][m])
@@ -477,10 +483,12 @@ class _CycleTelemetryTracker:
             total_len = 0.0
             for lane in lanes:
                 total_len += kernel_down.lane_lengths[lane]
-                halted += int(sumo.lane.getLastStepHaltingNumber(lane))
-                vehs = sumo.lane.getLastStepVehicleIDs(lane)
-                moving += max(0, len(vehs) - int(sumo.lane.getLastStepHaltingNumber(lane)))
-                occ_m += len(vehs) * 7.0
+                h_lane = self.sensor.lane_halting_count(sumo, lane)
+                vehs = self.sensor.lane_vehicle_ids(sumo, lane)
+                vis_cnt = int(self.sensor.scale_count(len(vehs), as_int=True)) if self.sensor.enabled else len(vehs)
+                halted += h_lane
+                moving += max(0, vis_cnt - h_lane)
+                occ_m += float(vis_cnt) * 7.0
             density = (occ_m / total_len) if total_len > 0.0 else 0.0
             down_full = float(kernel_down.movement_downstream_fullness(mov_idx))
             feats.extend(
@@ -492,7 +500,7 @@ class _CycleTelemetryTracker:
                 ]
             )
 
-        pending_now = len(sumo.simulation.getPendingVehicles())
+        pending_now = int(self.sensor.scale_count(len(sumo.simulation.getPendingVehicles()), as_int=True))
         corridor_flow_vph = total_served * (3600.0 / dt)
         feats.extend(
             [
@@ -580,6 +588,8 @@ class StageDCorridorEnv(gym.Env):
         dynamic_countdown_s: int = 0,
         dynamic_countdown_effect: bool = False,
         exp_name: str = "stage_d",
+        sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
+        ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
     ) -> None:
         super().__init__()
         self.exp_name = str(exp_name)
@@ -622,6 +632,12 @@ class StageDCorridorEnv(gym.Env):
         self.track_spillback_exposure = bool(track_spillback_exposure)
         self.dynamic_countdown_s = max(0, int(dynamic_countdown_s))
         self.dynamic_countdown_effect = bool(self.dynamic_countdown_s > 0 and dynamic_countdown_effect)
+        self.sensor_noise_cfg = sensor_noise_cfg
+        self.sensor = SensorFeed(sensor_noise_cfg)
+        self.ai_outage_windows = tuple((int(a), int(b)) for a, b in (ai_outage_windows or ()))
+        self.fallback_active = False
+        self.fallback_activations = 0
+        self.fallback_ticks = 0
 
         obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
@@ -720,13 +736,22 @@ class StageDCorridorEnv(gym.Env):
                 self.cfg,
                 dynamic_countdown_s=self.dynamic_countdown_s,
                 auto_update=True,
+                sensor_noise_cfg=self.sensor_noise_cfg,
             )
         else:
             self.controller = ActuatedDualRingController(
-                self.env, self.cfg, dynamic_countdown_s=self.dynamic_countdown_s
+                self.env,
+                self.cfg,
+                dynamic_countdown_s=self.dynamic_countdown_s,
+                sensor_noise_cfg=self.sensor_noise_cfg,
             )
-        self.tracker = _CycleTelemetryTracker(self.env, self.cfg, exp_name=self.exp_name)
+        self.tracker = _CycleTelemetryTracker(
+            self.env, self.cfg, exp_name=self.exp_name, sensor_feed=self.sensor
+        )
         self.tracker.seed_initial_vehicles()
+        self.fallback_active = False
+        self.fallback_activations = 0
+        self.fallback_ticks = 0
 
         self.last_cycle_s = float(np.mean(self.sd_cfg.get("cycle_bounds_s", [50.0, 106.0])))
         self.last_rel_12_s = 0.0
@@ -768,48 +793,104 @@ class StageDCorridorEnv(gym.Env):
         }
         return obs, info
 
-    def step(self, action: np.ndarray):
-        assert self.env is not None and self.controller is not None and self.tracker is not None
+    def is_in_ai_outage(self, sim_t: Optional[int] = None) -> bool:
+        """Return True if simulation time falls inside a configured AI outage window."""
+        if not self.ai_outage_windows:
+            return False
+        t_val = int(round(self.env.sim_step)) if sim_t is None and self.env is not None else int(sim_t or 0)
+        return any(a <= t_val < b for a, b in self.ai_outage_windows)
+
+    def _activate_plain_actuated_fallback(self) -> None:
+        """Switch the underlying corridor controller immediately to plain Actuated Dual-Ring."""
+        assert self.controller is not None
+        self.controller.apply_plain_actuated_defaults()
         if isinstance(self.controller, CoordinatedActuatedController):
-            assert self.current_base_plan is not None
-            decoded = decode_stage_d_v2_action(
-                action,
-                self.cfg,
-                self.spec,
-                self.current_base_plan,
-                min_green_limit=self.env.min_green,
-                max_green_limit=self.env.max_green,
-                exp_name=self.exp_name,
+            self.controller.auto_update = False
+        if not self.fallback_active:
+            self.fallback_activations += 1
+        self.fallback_active = True
+
+    def step(self, action: Optional[np.ndarray]):
+        assert self.env is not None and self.controller is not None and self.tracker is not None
+        fallback_used = False
+        if action is None:
+            fallback_used = True
+            self._activate_plain_actuated_fallback()
+            cycle_len = max(
+                float(self.env.min_green),
+                float(self.sd_cfg.get("warmup_actuated_s", 60) if self.last_cycle_s <= 1.0 else self.last_cycle_s),
             )
-            self.controller.current_cycle_s = int(round(decoded["cycle_s"]))
+            decoded = {
+                "cycle_s": float(cycle_len),
+                "mov_max_greens_by_j": {
+                    ts_id: list(self.controller.mov_max_greens[ts_id]) for ts_id in self.env.ts_ids
+                },
+                "max_gap_by_j": {ts_id: float(self.controller.gap_by_ts[ts_id]) for ts_id in self.env.ts_ids},
+                "ring_order_by_j": {
+                    ts_id: dict(self.controller.ring_order_by_ts[ts_id]) for ts_id in self.env.ts_ids
+                },
+                "offsets_by_j": {ts_id: 0.0 for ts_id in self.env.ts_ids},
+                "rel_12_s": 0.0,
+                "rel_23_s": 0.0,
+                "coord_strength": 0.0,
+                "fallback": True,
+            }
         else:
-            decoded = decode_stage_d_action(
-                action,
-                self.cfg,
-                self.spec,
-                min_green_limit=self.env.min_green,
-                max_green_limit=self.env.max_green,
-                exp_name=self.exp_name,
+            self.fallback_active = False
+            if isinstance(self.controller, CoordinatedActuatedController):
+                assert self.current_base_plan is not None
+                decoded = decode_stage_d_v2_action(
+                    action,
+                    self.cfg,
+                    self.spec,
+                    self.current_base_plan,
+                    min_green_limit=self.env.min_green,
+                    max_green_limit=self.env.max_green,
+                    exp_name=self.exp_name,
+                )
+                self.controller.current_cycle_s = int(round(decoded["cycle_s"]))
+            else:
+                decoded = decode_stage_d_action(
+                    action,
+                    self.cfg,
+                    self.spec,
+                    min_green_limit=self.env.min_green,
+                    max_green_limit=self.env.max_green,
+                    exp_name=self.exp_name,
+                )
+            self.controller.apply_tuner_params(
+                mov_max_greens_by_j=decoded["mov_max_greens_by_j"],
+                max_gap_by_j=decoded["max_gap_by_j"],
+                ring_order_by_j=decoded["ring_order_by_j"],
+                offsets_by_j=decoded["offsets_by_j"],
+                cycle_s=decoded["cycle_s"],
+                coord_strength=decoded["coord_strength"],
             )
-        self.controller.apply_tuner_params(
-            mov_max_greens_by_j=decoded["mov_max_greens_by_j"],
-            max_gap_by_j=decoded["max_gap_by_j"],
-            ring_order_by_j=decoded["ring_order_by_j"],
-            offsets_by_j=decoded["offsets_by_j"],
-            cycle_s=decoded["cycle_s"],
-            coord_strength=decoded["coord_strength"],
-        )
 
         self.tracker.reset_window()
         n_ticks = max(1, int(round(decoded["cycle_s"])))
         truncated = False
         for _ in range(n_ticks):
+            t_now = int(round(self.env.sim_step))
+            in_outage = self.is_in_ai_outage(t_now)
+            if in_outage:
+                fallback_used = True
+                self._activate_plain_actuated_fallback()
+                self.fallback_ticks += 1
+            elif self.ai_outage_windows and self.fallback_active:
+                self.fallback_active = False
+                break
+            elif action is None:
+                self.fallback_ticks += 1
             actions = self.controller.select_actions()
             _, _, done, _ = self.env.step(actions)
             self.tracker.record_tick()
             if done.get("__all__", False):
                 truncated = True
                 break
+
+        if action is not None and not self.is_in_ai_outage():
+            self.fallback_active = False
 
         if isinstance(self.controller, CoordinatedActuatedController):
             self.current_base_plan = self.controller.compute_and_reset_round(int(round(self.env.sim_step)))
@@ -829,6 +910,9 @@ class StageDCorridorEnv(gym.Env):
         rw = self.tracker.compute_reward_breakdown()
         info = {
             "decoded": decoded,
+            "fallback_used": fallback_used,
+            "fallback_activations": int(self.fallback_activations),
+            "fallback_ticks": int(self.fallback_ticks),
             "reward_wait": rw["wait_term"],
             "reward_fairness": rw["fairness_term"],
             "reward_collapse": rw["collapse_term"],
@@ -1008,6 +1092,10 @@ def run_stage_d_episode(
     dynamic_countdown_s: int = 0,
     dynamic_countdown_effect: bool = False,
     exp_name: str = "stage_d",
+    sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
+    ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
+    predict_fn: Optional[Callable[[np.ndarray], np.ndarray]] = None,
+    fallback_on_error: bool = True,
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -1029,13 +1117,31 @@ def run_stage_d_episode(
         dynamic_countdown_s=dynamic_countdown_s,
         dynamic_countdown_effect=dynamic_countdown_effect,
         exp_name=exp_name,
+        sensor_noise_cfg=sensor_noise_cfg,
+        ai_outage_windows=ai_outage_windows,
     )
     cycle_logs: list[dict[str, Any]] = []
+    ai_predict_errors = 0
     try:
         obs, _ = env.reset(seed=seed)
         done = False
         while not done:
-            action, _ = model.predict(obs, deterministic=deterministic)
+            action: Optional[np.ndarray]
+            if env.is_in_ai_outage():
+                action = None
+            else:
+                try:
+                    if predict_fn is not None:
+                        action = predict_fn(obs)
+                    else:
+                        action, _ = model.predict(obs, deterministic=deterministic)
+                    if action is None or not np.all(np.isfinite(action)):
+                        raise ValueError("Non-finite Stage D AI action")
+                except Exception:
+                    if not fallback_on_error:
+                        raise
+                    ai_predict_errors += 1
+                    action = None
             obs, reward, terminated, truncated, info = env.step(action)
             done = bool(terminated or truncated)
             cycle_logs.append(
@@ -1043,6 +1149,7 @@ def run_stage_d_episode(
                     "sim_step": int(info["sim_step"]),
                     "reward": float(reward),
                     "decoded": info["decoded"],
+                    "fallback_used": bool(info.get("fallback_used", False)),
                 }
             )
         assert env.env is not None and env.controller is not None
@@ -1055,6 +1162,9 @@ def run_stage_d_episode(
             "tuned_max_outs": int(env.controller.tuned_max_outs),
             "coord_force_offs": int(env.controller.coord_force_offs),
             "coord_cross_defers": int(env.controller.coord_cross_defers),
+            "ai_predict_errors": int(ai_predict_errors),
+            "fallback_activations": int(env.fallback_activations),
+            "fallback_seconds": int(env.fallback_ticks),
             "cycle_logs": cycle_logs,
             **env.controller.get_dynamic_countdown_stats(),
             **env.env.get_spillback_stats(),

@@ -555,6 +555,9 @@ class DualRingRunRecorder:
         self.sumo = None
         self.env = None
         self.warmup_sb: dict | None = None
+        self._tick_lane_vehs: dict[str, list[str]] = {}
+        self._tick_halting: dict[str, int] = {}
+        self._tick_stopped_vehs: set[str] = set()
         self.bottleneck_cfg = bottleneck_cfg
         self.bn_active = False
         self.bn_edge = str(bottleneck_cfg.get("bottleneck_edge", "")) if bottleneck_cfg else ""
@@ -647,6 +650,9 @@ class DualRingRunRecorder:
                             self.served_by_j_mov[j_id][m_idx] += len(crossed_m)
 
                 halting_by_lane = {l: int(sumo.lane.getLastStepHaltingNumber(l)) for l in self.in_lanes}
+                self._tick_lane_vehs = lane_vehs_cache
+                self._tick_halting = halting_by_lane
+                self._tick_stopped_vehs.clear()
                 self.queue_samples.append(sum(halting_by_lane.values()))
                 self.pending_samples.append(len(sumo.simulation.getPendingVehicles()))
 
@@ -670,6 +676,7 @@ class DualRingRunRecorder:
                             for veh_id in lane_vehs_cache[lane]:
                                 if sumo.vehicle.getSpeed(veh_id) < 0.1:
                                     j_waits[veh_id] = j_waits.get(veh_id, 0) + 1
+                                    self._tick_stopped_vehs.add(veh_id)
             else:
                 for j_id in self.j_ids:
                     st = states[j_id]
@@ -931,6 +938,9 @@ def evaluate_run(
     act_ext_s: float | None = None,
     act_gap_s: float | None = None,
     config_path: str | Path | None = None,
+    tripinfo_save_path: str | Path | None = None,
+    sensor_noise_cfg=None,
+    recorder_override=None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -961,26 +971,31 @@ def evaluate_run(
     else:
         dec_step = 1
 
-    recorder = DualRingRunRecorder(
-        cfg=cfg,
-        controller_name=controller_name,
-        scenario=scenario,
-        seed=seed,
-        warmup_s=warmup_s,
-        total_s=total_s,
-        min_green_s=min_green_s,
-        max_green_s=max_green_s,
-        decision_step_s=dec_step,
-        phase_map=phase_map,
-        allow_initial_mid_cycle=(controller_name in ("coordinated_fixed_time", "scats")),
-        bottleneck_cfg=bottleneck_cfg,
-        collect_junction_stats=collect_junction_stats,
+    recorder = (
+        recorder_override
+        if recorder_override is not None
+        else DualRingRunRecorder(
+            cfg=cfg,
+            controller_name=controller_name,
+            scenario=scenario,
+            seed=seed,
+            warmup_s=warmup_s,
+            total_s=total_s,
+            min_green_s=min_green_s,
+            max_green_s=max_green_s,
+            decision_step_s=dec_step,
+            phase_map=phase_map,
+            allow_initial_mid_cycle=(controller_name in ("coordinated_fixed_time", "scats")),
+            bottleneck_cfg=bottleneck_cfg,
+            collect_junction_stats=collect_junction_stats,
+        )
     )
 
     runner_mod = CONTROLLER_MODULES[controller_name]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_dir = Path(tmp)
-        tripinfo_path = tmp_dir / "tripinfo.xml"
+        tripinfo_path = Path(tripinfo_save_path) if tripinfo_save_path is not None else (tmp_dir / "tripinfo.xml")
+        tripinfo_path.parent.mkdir(parents=True, exist_ok=True)
         run_route_file = route_file
         if startup_delay_s is not None:
             run_route_file = prepare_route_with_startup_delay(
@@ -1005,6 +1020,8 @@ def evaluate_run(
         if controller_name == "actuated_dual_ring" and (act_ext_s is not None or act_gap_s is not None):
             ep_kwargs["green_extension_override"] = act_ext_s
             ep_kwargs["max_gap_override"] = act_gap_s
+        if sensor_noise_cfg is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
+            ep_kwargs["sensor_noise_cfg"] = sensor_noise_cfg
         ep_info = runner_mod.run_episode(**ep_kwargs)
         cycle_override = None
         if controller_name in ("fixed_time", "coordinated_fixed_time"):

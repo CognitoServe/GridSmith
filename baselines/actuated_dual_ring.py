@@ -3,6 +3,7 @@
 from typing import Optional
 
 from envs.safe_env import NullObservationFunction, SafeSumoEnvironment, SafeTrafficSignal, load_config
+from envs.sensor_noise import SensorFeed, SensorNoiseConfig
 
 
 class ActuatedDualRingController:
@@ -15,9 +16,11 @@ class ActuatedDualRingController:
         green_extension_override: Optional[float] = None,
         max_gap_override: Optional[float] = None,
         dynamic_countdown_s: int = 0,
+        sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
     ) -> None:
         self.env = env
         self.spec = env.dual_ring_spec
+        self.sensor = SensorFeed(sensor_noise_cfg)
         act_cfg = cfg["baselines"]["actuated_dual_ring"]
         self.detector_zone_m = float(act_cfg.get("detector_zone_m", 35.0))
         self.stopbar_hold_m = float(act_cfg.get("stopbar_hold_m", 12.0))
@@ -129,6 +132,18 @@ class ActuatedDualRingController:
         if coord_strength is not None:
             self.coord_strength = max(0.0, min(1.0, float(coord_strength)))
 
+    def apply_plain_actuated_defaults(self) -> None:
+        """Immediately revert per-junction limits, gaps, order, and offsets to stock Actuated Dual-Ring."""
+        n_mov = len(self.spec.movement_names)
+        for ts_id, ts in self.env.traffic_signals.items():
+            max_g = int(ts.kernel.max_green) if ts.kernel is not None else int(self.env.max_green)
+            self.mov_max_greens[ts_id] = [max_g] * n_mov
+            self.gap_by_ts[ts_id] = float(self.max_gap_s)
+            self.ring_order_by_ts[ts_id] = dict(self.spec.ring_movements)
+            self.offsets_by_ts[ts_id] = 0.0
+        self.coord_strength = 0.0
+        self.coord_cycle_s = 0.0
+
     def _update_movement_detectors(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
         """Update vehicle extension / gap timers for one GREEN movement; return True if gapped out."""
         kernel = ts.kernel
@@ -147,9 +162,9 @@ class ActuatedDualRingController:
         sumo = self.env.sumo
 
         for lane in kernel.mov_in_lanes[mov_idx]:
-            halting += int(sumo.lane.getLastStepHaltingNumber(lane))
+            halting += self.sensor.lane_halting_count(sumo, lane)
             lane_len = kernel.lane_lengths[lane]
-            for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
+            for veh_id in self.sensor.lane_vehicle_ids(sumo, lane):
                 dist_to_stop = lane_len - float(sumo.vehicle.getLanePosition(veh_id))
                 if dist_to_stop <= self.detector_zone_m:
                     in_det_zone.add(veh_id)
@@ -191,8 +206,8 @@ class ActuatedDualRingController:
         max_w = 0.0
         for m in self.spec.barrier_movements[barrier_name]:
             for lane in kernel.mov_in_lanes[m]:
-                for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
-                    w = float(sumo.vehicle.getWaitingTime(veh_id))
+                for veh_id in self.sensor.lane_vehicle_ids(sumo, lane):
+                    w = self.sensor.vehicle_wait_s(sumo, veh_id)
                     if w > max_w:
                         max_w = w
         return max_w
@@ -207,7 +222,7 @@ class ActuatedDualRingController:
         for m in self.spec.barrier_movements["MAIN"]:
             for lane in kernel.mov_in_lanes[m]:
                 lane_len = kernel.lane_lengths[lane]
-                for veh_id in sumo.lane.getLastStepVehicleIDs(lane):
+                for veh_id in self.sensor.lane_vehicle_ids(sumo, lane):
                     dist = lane_len - float(sumo.vehicle.getLanePosition(veh_id))
                     if dist <= self.coord_approach_m:
                         return True
@@ -433,7 +448,12 @@ class ActuatedDualRingController:
         """Check whether a movement has demand and is not blocked by downstream spillback."""
         kernel = ts.kernel
         assert kernel is not None
-        raw_call = (not self.skip_empty) or kernel.movement_has_call(mov_idx)
+        if not self.skip_empty:
+            raw_call = True
+        elif self.sensor.enabled:
+            raw_call = self.sensor.movement_has_call(self.env.sumo, kernel, mov_idx, kernel.call_zone_m)
+        else:
+            raw_call = kernel.movement_has_call(mov_idx)
         if not raw_call:
             return False
         if kernel.is_spillback_blocked(mov_idx):
@@ -581,6 +601,7 @@ def run_episode(
     max_gap_override: Optional[float] = None,
     dynamic_countdown_s: int = 0,
     dynamic_countdown_effect: Optional[bool] = None,
+    sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -636,6 +657,7 @@ def run_episode(
             green_extension_override=green_extension_override,
             max_gap_override=max_gap_override,
             dynamic_countdown_s=dynamic_countdown_s,
+            sensor_noise_cfg=sensor_noise_cfg,
         )
         done = {"__all__": False}
         while not done["__all__"]:

@@ -1,0 +1,174 @@
+# Final Results — Chandigarh 3-Junction AI Traffic Signals (Stage D v2)
+
+## 1. Frozen Controller Choice (Selected on Validation Seeds Only)
+
+- **Frozen model:** `results/final/frozen_stage_d_v2_seed2000_51200.zip` (copied from `results/stage_d_v2/seed_2000/best_stage_d_v2_ppo.zip`, training `seed 2000`, checkpoint `stage_d_51200_steps`, **no countdown**).
+- Why `seed 2000` was chosen strictly on validation `[501, 602, 703, 804, 905]`:
+
+| Training Seed | Chosen Checkpoint | Val Overall Wait (s) | Morning (s) | Evening (s) | Off-Peak (s) | Worst Val Max Wait (s) | Val Teleports / Collapses / Viol |
+|---:|---|---:|---:|---:|---:|---:|---|
+| 1000 | `stage_d_51200_steps` | 28.92 | 34.34 | 36.09 | 16.34 | 226.0 | 0 / 0 / 0 |
+| 2000 **(FROZEN)** | `stage_d_51200_steps` | 28.80 | 34.70 | 35.22 | 16.50 | 195.0 | 0 / 0 / 0 |
+| 3000 | `stage_d_38400_steps` | 28.83 | 34.70 | 35.25 | 16.53 | 220.0 | 0 / 0 / 0 |
+
+- **Recorded Negative Decisions:**
+  - Rule-based `coordinated_actuated` lost to plain `actuated_dual_ring` — AI-tuned coordination (`Stage D v2`) is what makes coordination beat actuated.
+  - Dynamic `8 s` closing countdown wasted tail green after gap-outs across adaptive controllers and is dropped for adaptive control.
+
+## 2. Final Hold-Out Test Results (15 Seeds × 3 Scenarios = 45 Runs per Controller)
+
+- **Old test seeds (5):** `[42, 101, 202, 303, 404]`
+- **Brand-new unseen test seeds (10):** `[111, 222, 333, 444, 555, 666, 777, 888, 987, 999]`
+- Fixed-Time and Coordinated FT plans use exact scenario demand matrices (marked `*` — oracle static plans, not adaptive).
+- Per rule in `AGENTS.md`, any controller with `teleports > 0` or `collapsed > 0` cannot be called a winner, and teleports are reported separately below.
+
+### 2.1 Overall & Scenario Summary (All 15 Hold-Out Seeds)
+
+| Controller | Scenario | Avg Wait (s) | Avg Travel (s) | Max Wait (s) | Throughput (veh/h) | Entry Pending End | Res Q Mean | Switches/h | Safety Viol | Teleports (sum) | Collapsed (of 15) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `stage_d_v2` | morning | 34.23 ± 1.81 | 146.32 ± 2.77 | 181.5 (max 197.0) | 2725.7 | 0.1 | 0.00 | 744.5 | 0 | 0 | 0/15 |
+| `stage_d_v2` | evening | 33.91 ± 1.90 | 145.71 ± 3.03 | 179.7 (max 212.0) | 2725.0 | 0.0 | 0.00 | 751.3 | 0 | 0 | 0/15 |
+| `stage_d_v2` | offpeak | 16.02 ± 1.14 | 120.08 ± 1.92 | 97.6 (max 123.0) | 1134.3 | 0.0 | 0.00 | 769.9 | 0 | 0 | 0/15 |
+| **`stage_d_v2`** | **ALL 3 SCENARIOS (45 runs)** | **28.05 ± 8.76** | **137.37 ± 12.63** | **152.9 (max 212.0)** | **2195.0** | **0.0** | **0.00** | **755.2** | **0** | **0** | **0/45** |
+| `actuated_dual_ring` | morning | 36.45 ± 1.45 | 148.61 ± 2.35 | 201.5 (max 252.0) | 2720.4 | 0.1 | 0.00 | 723.1 | 0 | 0 | 0/15 |
+| `actuated_dual_ring` | evening | 36.36 ± 2.02 | 148.46 ± 2.97 | 191.9 (max 231.0) | 2720.1 | 0.0 | 0.00 | 720.8 | 0 | 0 | 0/15 |
+| `actuated_dual_ring` | offpeak | 15.42 ± 1.16 | 119.51 ± 2.28 | 96.7 (max 132.0) | 1133.7 | 0.0 | 0.00 | 770.3 | 0 | 0 | 0/15 |
+| **`actuated_dual_ring`** | **ALL 3 SCENARIOS (45 runs)** | **29.41 ± 10.13** | **138.86 ± 14.06** | **163.4 (max 252.0)** | **2191.4** | **0.0** | **0.00** | **738.1** | **0** | **0** | **0/45** |
+| `coordinated_actuated` | morning | 39.53 ± 1.98 | 152.63 ± 2.69 | 227.3 (max 282.0) | 2723.1 | 0.1 | 0.02 | 741.7 | 0 | 0 | 0/15 |
+| `coordinated_actuated` | evening | 39.89 ± 1.12 | 152.76 ± 1.41 | 228.5 (max 344.0) | 2721.2 | 0.0 | 0.02 | 737.5 | 0 | 0 | 0/15 |
+| `coordinated_actuated` | offpeak | 20.91 ± 2.12 | 126.68 ± 3.11 | 124.0 (max 168.0) | 1130.9 | 0.0 | 0.00 | 783.6 | 0 | 0 | 0/15 |
+| **`coordinated_actuated`** | **ALL 3 SCENARIOS (45 runs)** | **33.44 ± 9.13** | **144.02 ± 12.64** | **193.3 (max 344.0)** | **2191.7** | **0.0** | **0.01** | **754.3** | **0** | **0** | **0/45** |
+| `max_pressure` | morning | 58.85 ± 4.93 | 182.56 ± 7.07 | 240.4 (max 350.0) | 2697.0 | 0.1 | 0.49 | 648.7 | 0 | 0 | 0/15 |
+| `max_pressure` | evening | 58.84 ± 4.10 | 182.32 ± 6.69 | 220.5 (max 257.0) | 2698.1 | 0.0 | 0.45 | 647.7 | 0 | 0 | 0/15 |
+| `max_pressure` | offpeak | 20.90 ± 0.76 | 127.11 ± 1.90 | 125.7 (max 152.0) | 1134.1 | 0.0 | 0.00 | 626.0 | 0 | 0 | 0/15 |
+| **`max_pressure`** | **ALL 3 SCENARIOS (45 runs)** | **46.20 ± 18.45** | **164.00 ± 26.97** | **195.5 (max 350.0)** | **2176.4** | **0.0** | **0.31** | **640.8** | **0** | **0** | **0/45** |
+| `coordinated_fixed_time*` | morning | 45.73 ± 2.78 | 157.02 ± 3.22 | 309.3 (max 587.0) | 2717.1 | 0.1 | 0.03 | 570.0 | 0 | 0 | 0/15 |
+| `coordinated_fixed_time*` | evening | 45.63 ± 2.74 | 156.80 ± 3.53 | 318.3 (max 499.0) | 2713.7 | 0.0 | 0.03 | 570.0 | 0 | 0 | 0/15 |
+| `coordinated_fixed_time*` | offpeak | 84.22 ± 17.21 | 198.51 ± 21.06 | 344.6 (max 482.0) | 1111.9 | 0.0 | 0.16 | 771.0 | 0 | 0 | 0/15 |
+| **`coordinated_fixed_time*`** | **ALL 3 SCENARIOS (45 runs)** | **58.53 ± 20.90** | **170.78 ± 23.27** | **324.1 (max 587.0)** | **2180.9** | **0.0** | **0.07** | **637.0** | **0** | **0** | **0/45** |
+| `coordinated_fixed_time_cd*` | morning | 41.56 ± 1.93 | 151.81 ± 2.45 | 241.5 (max 296.0) | 2719.2 | 0.1 | 0.01 | 570.0 | 0 | 0 | 0/15 |
+| `coordinated_fixed_time_cd*` | evening | 41.29 ± 1.89 | 151.38 ± 2.63 | 241.9 (max 325.0) | 2716.7 | 0.0 | 0.01 | 570.0 | 0 | 0 | 0/15 |
+| `coordinated_fixed_time_cd*` | offpeak | 42.15 ± 1.29 | 149.60 ± 2.71 | 154.7 (max 173.0) | 1131.6 | 0.0 | 0.00 | 771.0 | 0 | 0 | 0/15 |
+| **`coordinated_fixed_time_cd*`** | **ALL 3 SCENARIOS (45 runs)** | **41.66 ± 1.73** | **150.93 ± 2.72** | **212.7 (max 325.0)** | **2189.2** | **0.0** | **0.01** | **637.0** | **0** | **0** | **0/45** |
+
+### 2.2 Seed-Paired Comparison vs `actuated_dual_ring` (Negative Δ = Faster / Lower Wait)
+
+| Controller | Split | Scenario | Mean Wait (s) | Actuated DR (s) | Paired Δ Wait (s) | % Change | Seed Wins | Paired Δ Max Wait (s) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `coordinated_actuated` | `all_15` | evening | 39.89 | 36.36 | +3.53 ± 2.19 | +9.70% | 1/15 | +36.53 |
+| `coordinated_actuated` | `all_15` | morning | 39.53 | 36.45 | +3.08 ± 1.89 | +8.45% | 1/15 | +25.87 |
+| `coordinated_actuated` | `all_15` | offpeak | 20.91 | 15.42 | +5.49 ± 1.33 | +35.63% | 0/15 | +27.27 |
+| `coordinated_fixed_time` | `all_15` | evening | 45.63 | 36.36 | +9.27 ± 2.40 | +25.48% | 0/15 | +126.40 |
+| `coordinated_fixed_time` | `all_15` | morning | 45.73 | 36.45 | +9.28 ± 3.15 | +25.45% | 0/15 | +107.87 |
+| `coordinated_fixed_time` | `all_15` | offpeak | 84.22 | 15.42 | +68.80 ± 16.85 | +446.27% | 0/15 | +247.87 |
+| `coordinated_fixed_time_cd` | `all_15` | evening | 41.29 | 36.36 | +4.93 ± 2.32 | +13.55% | 0/15 | +50.00 |
+| `coordinated_fixed_time_cd` | `all_15` | morning | 41.56 | 36.45 | +5.11 ± 2.35 | +14.01% | 0/15 | +40.07 |
+| `coordinated_fixed_time_cd` | `all_15` | offpeak | 42.15 | 15.42 | +26.73 ± 1.47 | +173.37% | 0/15 | +57.93 |
+| `max_pressure` | `all_15` | evening | 58.84 | 36.36 | +22.48 ± 3.59 | +61.83% | 0/15 | +28.53 |
+| `max_pressure` | `all_15` | morning | 58.85 | 36.45 | +22.39 ± 4.72 | +61.44% | 0/15 | +38.93 |
+| `max_pressure` | `all_15` | offpeak | 20.90 | 15.42 | +5.48 ± 0.88 | +35.54% | 0/15 | +28.93 |
+| `stage_d_v2` | `all_15` | evening | 33.91 | 36.36 | -2.45 ± 1.79 | -6.75% | 14/15 | -12.20 |
+| `stage_d_v2` | `all_15` | morning | 34.23 | 36.45 | -2.22 ± 1.47 | -6.09% | 14/15 | -20.00 |
+| `stage_d_v2` | `all_15` | offpeak | 16.02 | 15.42 | +0.61 ± 0.88 | +3.93% | 4/15 | +0.87 |
+| `coordinated_actuated` | `old_5` | evening | 39.92 | 36.65 | +3.28 ± 3.05 | +8.94% | 1/5 | +10.20 |
+| `coordinated_actuated` | `old_5` | morning | 39.69 | 36.87 | +2.81 ± 2.02 | +7.63% | 0/5 | +16.20 |
+| `coordinated_actuated` | `old_5` | offpeak | 21.36 | 16.14 | +5.21 ± 1.90 | +32.30% | 0/5 | +21.40 |
+| `coordinated_fixed_time` | `old_5` | evening | 45.89 | 36.65 | +9.24 ± 2.77 | +25.21% | 0/5 | +134.20 |
+| `coordinated_fixed_time` | `old_5` | morning | 43.58 | 36.87 | +6.71 ± 2.19 | +18.19% | 0/5 | +53.80 |
+| `coordinated_fixed_time` | `old_5` | offpeak | 81.32 | 16.14 | +65.18 ± 16.94 | +403.79% | 0/5 | +224.40 |
+| `coordinated_fixed_time_cd` | `old_5` | evening | 40.71 | 36.65 | +4.06 ± 2.60 | +11.08% | 0/5 | +38.00 |
+| `coordinated_fixed_time_cd` | `old_5` | morning | 40.60 | 36.87 | +3.72 ± 2.08 | +10.10% | 0/5 | +44.60 |
+| `coordinated_fixed_time_cd` | `old_5` | offpeak | 41.97 | 16.14 | +25.83 ± 1.43 | +159.99% | 0/5 | +55.40 |
+| `max_pressure` | `old_5` | evening | 60.18 | 36.65 | +23.53 ± 3.53 | +64.20% | 0/5 | -4.80 |
+| `max_pressure` | `old_5` | morning | 60.42 | 36.87 | +23.54 ± 4.14 | +63.84% | 0/5 | +38.80 |
+| `max_pressure` | `old_5` | offpeak | 20.81 | 16.14 | +4.66 ± 0.55 | +28.89% | 0/5 | +13.80 |
+| `stage_d_v2` | `old_5` | evening | 34.44 | 36.65 | -2.21 ± 2.19 | -6.02% | 4/5 | -14.00 |
+| `stage_d_v2` | `old_5` | morning | 34.85 | 36.87 | -2.02 ± 1.00 | -5.48% | 5/5 | -15.20 |
+| `stage_d_v2` | `old_5` | offpeak | 16.45 | 16.14 | +0.31 ± 1.11 | +1.90% | 2/5 | -9.00 |
+| `coordinated_actuated` | `new_10` | evening | 39.87 | 36.22 | +3.65 ± 1.81 | +10.08% | 0/10 | +49.70 |
+| `coordinated_actuated` | `new_10` | morning | 39.46 | 36.24 | +3.22 ± 1.91 | +8.87% | 1/10 | +30.70 |
+| `coordinated_actuated` | `new_10` | offpeak | 20.69 | 15.06 | +5.63 ± 1.03 | +37.42% | 0/10 | +30.20 |
+| `coordinated_fixed_time` | `new_10` | evening | 45.50 | 36.22 | +9.28 ± 2.36 | +25.62% | 0/10 | +122.50 |
+| `coordinated_fixed_time` | `new_10` | morning | 46.80 | 36.24 | +10.56 ± 2.80 | +29.14% | 0/10 | +134.90 |
+| `coordinated_fixed_time` | `new_10` | offpeak | 85.67 | 15.06 | +70.61 ± 17.41 | +469.04% | 0/10 | +259.60 |
+| `coordinated_fixed_time_cd` | `new_10` | evening | 41.58 | 36.22 | +5.36 ± 2.18 | +14.79% | 0/10 | +56.00 |
+| `coordinated_fixed_time_cd` | `new_10` | morning | 42.04 | 36.24 | +5.80 ± 2.25 | +16.00% | 0/10 | +37.80 |
+| `coordinated_fixed_time_cd` | `new_10` | offpeak | 42.23 | 15.06 | +27.18 ± 1.34 | +180.54% | 0/10 | +59.20 |
+| `max_pressure` | `new_10` | evening | 58.18 | 36.22 | +21.96 ± 3.69 | +60.63% | 0/10 | +45.20 |
+| `max_pressure` | `new_10` | morning | 58.06 | 36.24 | +21.82 ± 5.09 | +60.21% | 0/10 | +39.00 |
+| `max_pressure` | `new_10` | offpeak | 20.94 | 15.06 | +5.89 ± 0.72 | +39.11% | 0/10 | +36.50 |
+| `stage_d_v2` | `new_10` | evening | 33.64 | 36.22 | -2.58 ± 1.67 | -7.11% | 10/10 | -11.30 |
+| `stage_d_v2` | `new_10` | morning | 33.92 | 36.24 | -2.32 ± 1.70 | -6.40% | 9/10 | -22.40 |
+| `stage_d_v2` | `new_10` | offpeak | 15.81 | 15.06 | +0.76 ± 0.76 | +5.01% | 2/10 | +5.80 |
+
+- **Overall across all 45 hold-out trials (`stage_d_v2` vs `actuated_dual_ring`):** `28.05 s` vs `29.41 s` (**-1.36 s**, **-4.61%**, wins **32/45** individual runs; old-5 wins **11/15**, new-10 wins **21/30**).
+
+## 3. Hack Checks (`stage_d_v2` vs `actuated_dual_ring` across 15 Hold-Out Seeds)
+
+### 3.1 Internal Inter-Junction Link Queues, Junction-Box Blocking & End-of-Run Vehicles
+
+| Controller | Scenario | Internal Edge Mean Halt (veh) | Worst Internal Edge Max Halt | Worst Internal Fullness (%) | Internal >80% Ticks (sum) | JBox Halted Ticks (mean) | Worst Consec Halt in JBox (s) | End Vehicles Still in Net | Unfinished Tripinfo | Undeparted Tripinfo |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `stage_d_v2` | morning | 2.405 | 33 | 21.91% | 0 | 0.0 | 0 | 108.8 (max 123) | 108.8 | 8 |
+| `stage_d_v2` | evening | 2.390 | 37 | 21.91% | 0 | 0.0 | 0 | 111.9 (max 124) | 111.9 | 13 |
+| `stage_d_v2` | offpeak | 0.422 | 9 | 6.33% | 0 | 0.0 | 0 | 40.2 (max 64) | 40.2 | 2 |
+| `actuated_dual_ring` | morning | 2.822 | 44 | 23.86% | 0 | 0.0 | 0 | 112.9 (max 146) | 112.9 | 8 |
+| `actuated_dual_ring` | evening | 2.763 | 39 | 25.81% | 0 | 0.0 | 0 | 116.2 (max 129) | 116.2 | 13 |
+| `actuated_dual_ring` | offpeak | 0.466 | 13 | 8.28% | 0 | 0.0 | 0 | 40.7 (max 64) | 40.7 | 2 |
+
+### 3.2 Per-Movement 95th-Percentile & Max Wait (All 15 Hold-Out Seeds Combined, 45 Runs/Controller)
+
+Both intersection queueing delays (per movement approach lanes) and full SUMO trip `waitingTime` for every vehicle executing that turn are reported below:
+
+| Movement | Role | Stage D v2 Approach p95 / Max (s) | Actuated DR Approach p95 / Max (s) | Stage D v2 Whole-Trip p95 / Max (s) | Actuated DR Whole-Trip p95 / Max (s) |
+|---|---|---:|---:|---:|---:|
+| `EB_SL` | Straight + Left | 43.7 / 112.0 | 47.1 / 113.0 | 84.6 / 212.0 | 92.5 / 231.0 |
+| `WB_SL` | Straight + Left | 44.0 / 109.0 | 47.8 / 119.0 | 86.0 / 197.0 | 92.3 / 252.0 |
+| `EB_R` | Right turn | 52.4 / 117.0 | 59.1 / 128.0 | 79.6 / 208.0 | 86.5 / 231.0 |
+| `WB_R` | Right turn | 54.6 / 115.0 | 57.7 / 134.0 | 80.6 / 196.0 | 84.0 / 206.0 |
+| `NB_SL` | Straight + Left | 57.9 / 150.0 | 55.0 / 116.0 | 65.4 / 197.0 | 62.6 / 208.0 |
+| `SB_SL` | Straight + Left | 58.8 / 148.0 | 55.1 / 121.0 | 65.3 / 195.0 | 62.5 / 190.0 |
+| `NB_R` | Right turn | 72.5 / 176.0 | 59.5 / 112.0 | 93.9 / 194.0 | 90.7 / 186.0 |
+| `SB_R` | Right turn | 73.0 / 146.0 | 57.9 / 119.0 | 98.6 / 196.0 | 87.4 / 225.0 |
+
+- **Movement trade-off observation:** `Stage D v2` lowers main-road (`EB_SL`/`WB_SL`) and main right-turn (`EB_R`/`WB_R`) p95 and max waits, and improves worst overall corridor max wait (`212.0 s` vs `252.0 s` for `actuated_dual_ring`), while modestly increasing cross-street right-turn (`NB_R`/`SB_R`) p95 wait (`72.5 / 73.0 s` vs `59.5 / 57.9 s`, max `176.0 / 146.0 s` vs `112.0 / 119.0 s`) to preserve green-wave coordination.
+
+### 3.3 Independent Raw SUMO `tripinfo.xml` Verification
+
+- Verified **270** raw `.xml` tripinfo files via standalone script `agents/verify_tripinfo.py` (no simulation imports).
+- Maximum discrepancy across all 270 files (`exact_match = True`): avg wait `0.0050 s`, avg travel `0.0050 s`, max wait `0.0000 s`, throughput `0.00 veh/h`.
+
+## 4. Real-World Robustness (No Retraining, All 15 Hold-Out Seeds = 45 Runs/Condition)
+
+- **Sensor noise:** lane/flow counts `±20%`, wait times `±30%`, and `10%` of vehicles completely invisible to detectors.
+- **10-minute mid-run AI outage (`t = 1500..2100 s`):** immediate fallback to plain `actuated_dual_ring` every tick during the 600 s outage, then AI recovery at `t = 2100 s`.
+
+| Condition / Controller | Scenario | Avg Wait (s) | Paired Δ vs Clean Actuated (s) | Wins vs Clean Actuated | Max Wait (s) | Teleports / Viol / Collapsed |
+|---|---|---:|---:|---:|---:|---|
+| `actuated_dual_ring_noisy` | morning | 36.48 ± 1.30 | +0.02 ± 1.12 (+0.06%) | 7/15 | 339.8 (max 415.0) | 35 / 0 / 0/15 |
+| `actuated_dual_ring_noisy` | evening | 36.95 ± 2.15 | +0.59 ± 1.47 (+1.63%) | 7/15 | 400.4 (max 602.0) | 41 / 0 / 0/15 |
+| `actuated_dual_ring_noisy` | offpeak | 18.96 ± 1.23 | +3.54 ± 0.87 (+22.99%) | 0/15 | 401.7 (max 569.0) | 51 / 0 / 0/15 |
+| `stage_d_v2_noisy` | morning | 34.28 ± 1.52 | -2.17 ± 0.99 (-5.95%) | 15/15 | 359.3 (max 525.0) | 26 / 0 / 0/15 |
+| `stage_d_v2_noisy` | evening | 34.57 ± 1.31 | -1.79 ± 1.85 (-4.94%) | 13/15 | 381.3 (max 634.0) | 32 / 0 / 0/15 |
+| `stage_d_v2_noisy` | offpeak | 19.32 ± 1.16 | +3.90 ± 1.21 (+25.30%) | 0/15 | 363.3 (max 437.0) | 50 / 0 / 0/15 |
+| `stage_d_v2_outage_10m` | morning | 34.84 ± 2.26 | -1.62 ± 2.05 (-4.43%) | 11/15 | 176.0 (max 199.0) | 0 / 0 / 0/15 |
+| `stage_d_v2_outage_10m` | evening | 34.66 ± 2.12 | -1.70 ± 1.28 (-4.67%) | 14/15 | 186.0 (max 228.0) | 0 / 0 / 0/15 |
+| `stage_d_v2_outage_10m` | offpeak | 15.81 ± 1.13 | +0.40 ± 0.93 (+2.57%) | 6/15 | 95.7 (max 117.0) | 0 / 0 / 0/15 |
+
+- **Imperfect-sensor head-to-head (`stage_d_v2_noisy` vs `actuated_dual_ring_noisy`):** `29.39 s` vs `30.80 s` overall across 45 noisy runs (**-1.41 s**; Morning **14/15** `34.28` vs `36.48 s`, Evening **13/15** `34.57` vs `36.95 s`, Offpeak **6/15** `19.32` vs `18.96 s`; and vs clean `actuated_dual_ring` `29.41 s`, `stage_d_v2_noisy` matches overall wait: **-0.02 s**).
+- **Honest sensor-invisibility finding (`teleports > 0` on BOTH noisy controllers):** With `10%` of vehicles persistently invisible to sensors, lone invisible cars waiting on an otherwise empty minor/right-turn approach never trip stop-bar call detection and trigger SUMO's `300 s` waiting teleport limit across **both** `stage_d_v2_noisy` (`108` teleports across 45 runs) and `actuated_dual_ring_noisy` (`127` teleports). Per `AGENTS.md`, neither noisy run can be declared a clean `0`-teleport winner under unmitigated 10% total invisibility (which would require minimum recall or redundant radar/loop detection in real deployments), though `stage_d_v2_noisy` still had **19 fewer teleports** (`-15.0%`) and lower peak wait than `actuated_dual_ring_noisy`.
+- **10-min AI outage (`stage_d_v2_outage_10m` vs clean `actuated_dual_ring`):** `28.44 s` vs `29.41 s` (**-0.97 s** overall, beats clean actuated), every run fell back immediately (`600 s` / run) with `0` teleports, `0` crashes, and `0` safety violations.
+
+## 5. Chart & Artifacts
+
+- Chart: `results/final/final_comparison.png`
+- Raw per-run hold-out CSV: `results/final/final_holdout_runs.csv`
+- Independent XML verification CSV: `results/final/tripinfo_verification.csv`
+- Hack check CSVs: `results/final/hack_internal_links_runs.csv`, `results/final/hack_movement_waits_runs.csv`, `results/final/hack_trip_role_waits_runs.csv`
+- Robustness CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`
+
+## 6. Honest Limitations
+
+- Traffic demand and 3-junction straight corridor geometry are synthetic (`synthetic_3j`), so percentages show that AI-tuned cycle coordination beats static/rule-based baselines under controlled physics rather than exact real-world Chandigarh measurements.
+- SUMO assumes idealized lane discipline rather than mixed heterogeneous Indian traffic (two-wheelers/autos filtering between lanes).
+- While sensor noise (`±20%` counts, `±30%` waits, `10%` missed vehicles) and a `10-min` AI outage were tested directly without retraining, real roadside cameras can also suffer localized occlusion stalls, weather dropouts, or communication jitter beyond independent stochastic noise.
