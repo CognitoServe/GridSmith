@@ -252,95 +252,218 @@ class TestFinalRobustnessAndVerification(unittest.TestCase):
             out[m_idx] = best
         return out
 
-    def test_safety_recall_120s_serves_100pct_invisible_cars_for_actuated_and_stage_d(self) -> None:
+    def test_default_accounting_and_blind_probe_serve_100pct_invisible_cars(self) -> None:
         route_file = str(ROOT / "demand" / "demo.rou.xml")
         all_blind = SensorNoiseConfig(0.20, 0.30, invisible_veh_prob=1.0, seed=77)
-        self.assertEqual(int(self.cfg["signal_timings"]["safety_recall_interval_s"]), 120)
+        self.assertEqual(str(self.cfg["signal_timings"]["recall"]["mode"]), "accounting")
+        frozen_model = PPO.load(str(ROOT / self.cfg["final_eval"]["frozen_model"]), device="cpu")
 
         with tempfile.TemporaryDirectory() as tmp:
-            rec_act = DualRingRunRecorder(
+            # 1) Default Option A ("accounting"): 0 teleports & 0 violations on 100%-invisible demo for both.
+            for idx_m, mode_kwargs in enumerate(({}, {"recall_mode_override": "blind_probe"})):
+                rec_act = DualRingRunRecorder(
+                    cfg=self.cfg,
+                    controller_name="actuated_dual_ring",
+                    scenario="demo",
+                    seed=7,
+                    warmup_s=60,
+                    total_s=450,
+                    min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                    phase_map=self.phase_map,
+                    collect_junction_stats=False,
+                )
+                ep_act = actuated_dual_ring.run_episode(
+                    route_file=route_file,
+                    seed=7,
+                    total_seconds=450,
+                    step_callback=rec_act.on_step,
+                    tripinfo_file=str(Path(tmp) / f"act_{idx_m}.xml"),
+                    on_start=rec_act.attach,
+                    sensor_noise_cfg=all_blind,
+                    **mode_kwargs,
+                )
+                self.assertGreater(ep_act["recall_triggers"], 0)
+                self.assertEqual(rec_act.teleports, 0)
+                self.assertEqual(
+                    check_trace_safety(
+                        rec_act.trace,
+                        self.foes,
+                        self.cfg["signal_timings"],
+                        max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                        spec=self.spec,
+                    ),
+                    0,
+                )
+
+                rec_sd = DualRingRunRecorder(
+                    cfg=self.cfg,
+                    controller_name="stage_d_v2",
+                    scenario="demo",
+                    seed=7,
+                    warmup_s=60,
+                    total_s=450,
+                    min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                    phase_map=self.phase_map,
+                    collect_junction_stats=False,
+                )
+                ep_sd = run_stage_d_episode(
+                    route_file=route_file,
+                    seed=7,
+                    total_seconds=450,
+                    model=frozen_model,
+                    step_callback=rec_sd.on_step,
+                    tripinfo_file=str(Path(tmp) / f"sd_{idx_m}.xml"),
+                    on_start=rec_sd.attach,
+                    deterministic=True,
+                    exp_name="stage_d_v2",
+                    sensor_noise_cfg=all_blind,
+                    **mode_kwargs,
+                )
+                self.assertGreater(ep_sd["recall_triggers"], 0)
+                self.assertEqual(rec_sd.teleports, 0)
+                self.assertEqual(
+                    check_trace_safety(
+                        rec_sd.trace,
+                        self.foes,
+                        self.cfg["signal_timings"],
+                        max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                        spec=self.spec,
+                    ),
+                    0,
+                )
+                if mode_kwargs.get("recall_mode_override") == "blind_probe":
+                    for j_id, states in rec_act.trace.items():
+                        gaps = self._max_steady_red_gaps(states, warmup_s=180)
+                        self.assertTrue(all(0 < g <= 170 for g in gaps), f"{j_id}: {gaps}")
+                    for j_id, states in rec_sd.trace.items():
+                        gaps = self._max_steady_red_gaps(states, warmup_s=180)
+                        self.assertTrue(all(0 < g <= 170 for g in gaps), f"{j_id}: {gaps}")
+
+    def test_recall_options_a_b_c_behave_cleanly_with_zero_violations(self) -> None:
+        route_file = str(ROOT / "demand" / "demo.rou.xml")
+        all_blind = SensorNoiseConfig(0.20, 0.30, invisible_veh_prob=1.0, seed=55)
+        noisy_10 = SensorNoiseConfig(0.20, 0.30, invisible_veh_prob=0.10, seed=55)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # Option A: accounting tracks noisy counts cleanly with 0 safety violations.
+            rec_a = DualRingRunRecorder(
                 cfg=self.cfg,
                 controller_name="actuated_dual_ring",
                 scenario="demo",
                 seed=7,
                 warmup_s=60,
-                total_s=450,
+                total_s=260,
                 min_green_s=int(self.cfg["signal_timings"]["min_green"]),
                 max_green_s=int(self.cfg["signal_timings"]["max_green"]),
                 phase_map=self.phase_map,
                 collect_junction_stats=False,
             )
-            ep_act = actuated_dual_ring.run_episode(
+            actuated_dual_ring.run_episode(
                 route_file=route_file,
                 seed=7,
-                total_seconds=450,
-                step_callback=rec_act.on_step,
-                tripinfo_file=str(Path(tmp) / "act.xml"),
-                on_start=rec_act.attach,
-                sensor_noise_cfg=all_blind,
+                total_seconds=260,
+                step_callback=rec_a.on_step,
+                tripinfo_file=str(Path(tmp) / "opt_a.xml"),
+                on_start=rec_a.attach,
+                sensor_noise_cfg=noisy_10,
+                recall_mode_override="accounting",
             )
-            self.assertGreater(ep_act["recall_triggers"], 0)
-            self.assertEqual(rec_act.teleports, 0)
             self.assertEqual(
                 check_trace_safety(
-                    rec_act.trace,
-                    self.foes,
-                    self.cfg["signal_timings"],
-                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
-                    spec=self.spec,
+                    rec_a.trace, self.foes, self.cfg["signal_timings"], max_green_s=60, spec=self.spec
                 ),
                 0,
             )
-            for j_id, states in rec_act.trace.items():
-                gaps = self._max_steady_red_gaps(states, warmup_s=180)
-                self.assertTrue(
-                    all(0 < g <= 170 for g in gaps),
-                    f"Actuated steady red gaps at {j_id} exceeded recall bound: {gaps}",
-                )
 
-            frozen_model = PPO.load(str(ROOT / self.cfg["final_eval"]["frozen_model"]), device="cpu")
-            rec_sd = DualRingRunRecorder(
+            # Option B: detector-health recall stays quiet when ALL lanes are empty (no busy neighbours),
+            # but marks a silent lane suspect and recalls when neighbouring lanes have traffic!
+            rec_b_blind = DualRingRunRecorder(
                 cfg=self.cfg,
-                controller_name="stage_d_v2",
+                controller_name="actuated_dual_ring",
                 scenario="demo",
                 seed=7,
                 warmup_s=60,
-                total_s=450,
+                total_s=240,
                 min_green_s=int(self.cfg["signal_timings"]["min_green"]),
                 max_green_s=int(self.cfg["signal_timings"]["max_green"]),
                 phase_map=self.phase_map,
                 collect_junction_stats=False,
             )
-            ep_sd = run_stage_d_episode(
+            ep_b_blind = actuated_dual_ring.run_episode(
                 route_file=route_file,
                 seed=7,
-                total_seconds=450,
-                model=frozen_model,
-                step_callback=rec_sd.on_step,
-                tripinfo_file=str(Path(tmp) / "sd.xml"),
-                on_start=rec_sd.attach,
-                deterministic=True,
-                exp_name="stage_d_v2",
+                total_seconds=240,
+                step_callback=rec_b_blind.on_step,
+                tripinfo_file=str(Path(tmp) / "opt_b_blind.xml"),
+                on_start=rec_b_blind.attach,
                 sensor_noise_cfg=all_blind,
+                recall_mode_override="detector_health",
             )
-            self.assertGreater(ep_sd["recall_triggers"], 0)
-            self.assertEqual(rec_sd.teleports, 0)
+            self.assertEqual(ep_b_blind["recall_triggers"], 0)
+
+            rec_b_val = DualRingRunRecorder(
+                cfg=self.cfg,
+                controller_name="actuated_dual_ring",
+                scenario="demo",
+                seed=7,
+                warmup_s=60,
+                total_s=360,
+                min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                phase_map=self.phase_map,
+                collect_junction_stats=False,
+            )
+            ep_b_val = actuated_dual_ring.run_episode(
+                route_file=str(ROOT / "demand" / "val" / "morning_seed501.rou.xml"),
+                seed=501,
+                total_seconds=360,
+                step_callback=rec_b_val.on_step,
+                tripinfo_file=str(Path(tmp) / "opt_b_val.xml"),
+                on_start=rec_b_val.attach,
+                sensor_noise_cfg=noisy_10,
+                recall_mode_override="detector_health",
+            )
             self.assertEqual(
                 check_trace_safety(
-                    rec_sd.trace,
-                    self.foes,
-                    self.cfg["signal_timings"],
-                    max_green_s=int(self.cfg["signal_timings"]["max_green"]),
-                    spec=self.spec,
+                    rec_b_val.trace, self.foes, self.cfg["signal_timings"], max_green_s=60, spec=self.spec
                 ),
                 0,
             )
-            for j_id, states in rec_sd.trace.items():
-                gaps = self._max_steady_red_gaps(states, warmup_s=180)
-                self.assertTrue(
-                    all(0 < g <= 170 for g in gaps),
-                    f"Stage D v2 steady red gaps at {j_id} exceeded recall bound: {gaps}",
-                )
+            self.assertEqual(rec_b_val.teleports, 0)
+
+            # Option C: 180 s blind probe obeys safety rules (min_green = 8 s, 0 violations).
+            rec_c = DualRingRunRecorder(
+                cfg=self.cfg,
+                controller_name="actuated_dual_ring",
+                scenario="demo",
+                seed=7,
+                warmup_s=60,
+                total_s=420,
+                min_green_s=int(self.cfg["signal_timings"]["min_green"]),
+                max_green_s=int(self.cfg["signal_timings"]["max_green"]),
+                phase_map=self.phase_map,
+                collect_junction_stats=False,
+            )
+            ep_c = actuated_dual_ring.run_episode(
+                route_file=route_file,
+                seed=7,
+                total_seconds=420,
+                step_callback=rec_c.on_step,
+                tripinfo_file=str(Path(tmp) / "opt_c.xml"),
+                on_start=rec_c.attach,
+                sensor_noise_cfg=all_blind,
+                recall_mode_override="blind_probe",
+                safety_recall_override=180.0,
+            )
+            self.assertGreater(ep_c["recall_triggers"], 0)
+            self.assertEqual(
+                check_trace_safety(
+                    rec_c.trace, self.foes, self.cfg["signal_timings"], max_green_s=60, spec=self.spec
+                ),
+                0,
+            )
 
 
 if __name__ == "__main__":

@@ -22,7 +22,17 @@ max_green = 60                # Maximum green time per movement in seconds (hard
 time_to_teleport = 300        # Enable SUMO stuck-vehicle teleport detection (300 s)
 spillback_enabled = true      # Hard rule for all controllers: do not feed >80% full downstream road
 spillback_threshold = 0.80    # Maximum allowed downstream lane fullness fraction (0.80 = 80%)
-safety_recall_interval_s = 120 # Hard recall rule for actuated & Stage D v2: serve >= min_green every 120 s even without detection
+safety_recall_interval_s = 120 # Blind recall interval (s) when blind/probe mode is active
+
+[signal_timings.recall]
+mode = "accounting"           # Selected default (Option A): "accounting" (0 tel, 0.00% clean cost); alternatives: "detector_health", "blind_probe", "none"
+interval_s = 120              # Default blind interval (s) when mode = "blind_probe"
+accounting_timeout_s = 60     # Option A: max seconds entered-but-unaccounted vehicles wait before recall
+accounting_zone_m = 100.0     # Option A: upstream approach detection zone distance from stop line (m)
+accounting_upstream_independent = true # Option A: upstream/downstream loop counts see traffic even when stopbar presence drops 10%
+health_silent_thresh_s = 180  # Option B: continuous zero-detection duration (s) before marking lane suspect
+health_nbr_min_vehs = 15      # Option B: distinct vehicles seen on neighbouring lanes during silence
+probe_intervals_s = [180, 240] # Option C: blind recall intervals (s) with shortest legal probe (min_green = 8 s)
 
 [phases]
 names = [

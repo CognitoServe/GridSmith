@@ -944,6 +944,7 @@ def evaluate_run(
     sensor_noise_cfg=None,
     recorder_override=None,
     safety_recall_override: float | None = None,
+    recall_mode_override: str | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -1027,6 +1028,8 @@ def evaluate_run(
             ep_kwargs["sensor_noise_cfg"] = sensor_noise_cfg
         if safety_recall_override is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
             ep_kwargs["safety_recall_override"] = safety_recall_override
+        if recall_mode_override is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
+            ep_kwargs["recall_mode_override"] = recall_mode_override
         ep_info = runner_mod.run_episode(**ep_kwargs)
         cycle_override = None
         if controller_name in ("fixed_time", "coordinated_fixed_time"):

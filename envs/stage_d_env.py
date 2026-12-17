@@ -591,6 +591,7 @@ class StageDCorridorEnv(gym.Env):
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
         ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
         safety_recall_override: Optional[float] = None,
+        recall_mode_override: Optional[str] = None,
     ) -> None:
         super().__init__()
         self.exp_name = str(exp_name)
@@ -640,6 +641,7 @@ class StageDCorridorEnv(gym.Env):
         self.fallback_activations = 0
         self.fallback_ticks = 0
         self.safety_recall_override = safety_recall_override
+        self.recall_mode_override = recall_mode_override
 
         obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
@@ -740,6 +742,7 @@ class StageDCorridorEnv(gym.Env):
                 auto_update=True,
                 sensor_noise_cfg=self.sensor_noise_cfg,
                 safety_recall_override=self.safety_recall_override,
+                recall_mode_override=self.recall_mode_override,
             )
         else:
             self.controller = ActuatedDualRingController(
@@ -748,6 +751,7 @@ class StageDCorridorEnv(gym.Env):
                 dynamic_countdown_s=self.dynamic_countdown_s,
                 sensor_noise_cfg=self.sensor_noise_cfg,
                 safety_recall_override=self.safety_recall_override,
+                recall_mode_override=self.recall_mode_override,
             )
         self.tracker = _CycleTelemetryTracker(
             self.env, self.cfg, exp_name=self.exp_name, sensor_feed=self.sensor
@@ -1101,6 +1105,7 @@ def run_stage_d_episode(
     predict_fn: Optional[Callable[[np.ndarray], np.ndarray]] = None,
     fallback_on_error: bool = True,
     safety_recall_override: Optional[float] = None,
+    recall_mode_override: Optional[str] = None,
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -1125,6 +1130,7 @@ def run_stage_d_episode(
         sensor_noise_cfg=sensor_noise_cfg,
         ai_outage_windows=ai_outage_windows,
         safety_recall_override=safety_recall_override,
+        recall_mode_override=recall_mode_override,
     )
     cycle_logs: list[dict[str, Any]] = []
     ai_predict_errors = 0

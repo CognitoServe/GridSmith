@@ -22,6 +22,16 @@ spillback_enabled = true
 spillback_threshold = 0.8
 safety_recall_interval_s = 120
 
+[signal_timings.recall]
+mode = "accounting"
+interval_s = 120
+accounting_timeout_s = 60
+accounting_zone_m = 100.0
+accounting_upstream_independent = true
+health_silent_thresh_s = 180
+health_nbr_min_vehs = 15
+probe_intervals_s = [180, 240]
+
 [phases]
 names = ["P1_EW_SL", "P2_EW_R", "P3_EB_ALL", "P4_WB_ALL", "P5_NS_SL", "P6_NS_R", "P7_NB_ALL", "P8_SB_ALL"]
 descriptions = ["Main road: EB straight+left + WB straight+left", "Main road: EB right + WB right", "Main road: EB straight+left + EB right (all of eastbound)", "Main road: WB straight+left + WB right (all of westbound)", "Cross road: NB straight+left + SB straight+left", "Cross road: NB right + SB right", "Cross road: NB straight+left + NB right (all of northbound)", "Cross road: SB straight+left + SB right (all of southbound)"]

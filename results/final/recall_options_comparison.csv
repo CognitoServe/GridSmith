@@ -1,0 +1,11 @@
+option_id,option_label,base_ctrl,noisy_wait_mean_s,noisy_max_wait_mean_s,noisy_max_wait_worst_s,noisy_teleports_sum,noisy_collapsed_sum,noisy_violations_sum,noisy_recalls_per_h,clean_wait_mean_s,no_recall_wait_mean_s,clean_cost_s,clean_cost_pct,clean_cost_std_s,clean_morning_cost_pct,clean_evening_cost_pct,clean_offpeak_cost_pct,clean_recalls_per_h,clean_teleports_sum,clean_collapsed_sum,clean_violations_sum
+blind_120,Blind 120s (Prev),actuated_dual_ring,35.95,213.0,286.0,0,0,0,144.64,35.33,29.41,5.915,20.11,2.45,13.38,15.29,47.39,130.47,0,0,0
+blind_120,Blind 120s (Prev),stage_d_v2,35.09,202.0,255.0,0,0,0,146.62,33.91,28.05,5.857,20.88,1.93,15.17,15.33,44.81,130.04,0,0,0
+opt_a_accounting,A: Accounting (>60s),actuated_dual_ring,29.78,174.8,273.0,0,0,0,21.91,29.41,29.41,0.0,0.0,0.0,0.0,-0.0,0.0,0.0,0,0,0
+opt_a_accounting,A: Accounting (>60s),stage_d_v2,29.18,172.8,245.0,0,0,0,22.87,28.05,28.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,0
+opt_b_health,B: Detector-Health (180s),actuated_dual_ring,32.54,279.0,397.0,3,0,0,60.82,31.85,29.41,2.441,8.3,1.6,6.11,5.18,20.84,53.13,0,0,0
+opt_b_health,B: Detector-Health (180s),stage_d_v2,31.66,267.4,397.0,7,0,0,60.29,30.42,28.05,2.369,8.44,1.5,5.35,6.45,19.29,53.07,0,0,0
+opt_c_180,"C: Blind Probe (180s, 8s minG)",actuated_dual_ring,33.26,233.7,317.0,0,0,0,77.36,32.61,29.41,3.198,10.88,1.67,7.95,7.75,25.15,68.56,0,0,0
+opt_c_180,"C: Blind Probe (180s, 8s minG)",stage_d_v2,32.76,240.3,399.0,0,0,0,78.07,31.03,28.05,2.98,10.62,1.76,7.23,8.16,23.08,67.76,0,0,0
+opt_c_240,"C: Blind Probe (240s, 8s minG)",actuated_dual_ring,31.94,280.6,365.0,0,0,0,45.07,30.95,29.41,1.538,5.23,1.64,3.2,3.39,14.37,39.18,0,0,0
+opt_c_240,"C: Blind Probe (240s, 8s minG)",stage_d_v2,31.34,290.3,514.0,0,0,0,44.51,29.89,28.05,1.834,6.54,1.63,5.84,4.06,13.28,39.11,0,0,0

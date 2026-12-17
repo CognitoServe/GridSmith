@@ -196,14 +196,39 @@ Both `actuated_dual_ring` and frozen `stage_d_v2` (no retraining) were updated w
 - Verified all **180** recall raw SUMO `.xml` files via `verify_tripinfo.py` (`exact_match = True`, `max|d_wait| = 0.0049 s`).
 - **Head-to-head under 10% invisible cars + noise WITH 120 s recall (`stage_d_v2_noisy_recall` vs `actuated_dual_ring_noisy_recall`):** `35.09 s` vs `35.95 s` (**-0.86 s**, **32/45** wins overall; Evening **14/15** (-1.92 s), Morning **9/15** (-0.45 s), Offpeak **9/15** (-0.22 s); `0` teleports for both).
 
+### 4.3 Smarter Recall Options Comparison (Options A vs B vs C & Default Selection)
+
+Blind 120 s recall eliminated teleports but cost `+20.11%` / `+20.88%` extra wait in normal hold-out traffic (`~130` empty-road recalls/h). We implemented and evaluated three smarter alternatives on the exact same 15 hold-out seeds × 3 scenarios (`720` additional runs, frozen `Stage D v2` with no retraining, vs `Blind 120 s`):
+- **Option A (`accounting`, selected default in `config/settings.toml`):** Tracks upstream/downstream approach entry & exit counts (`100 m` zone, independent screenline loop pulses with `±20%` count noise) and recalls a movement only when stopbar sensors see `0` vehicles while unaccounted vehicles remain `> 60 s` (still obeying hard `80%` spillback protection).
+- **Option B (`detector_health`):** Marks a lane suspect after `180 s` of continuous zero detections while `>= 15` distinct vehicles traverse sibling junction lanes, enabling recall only for suspect lanes. Failed to guarantee `0` teleports because stray visible vehicles on the long `~485 m` link periodically reset the lane's silence timer while an invisible car waited at the stopbar, and normal idle lanes still triggered `~53/h` false recalls.
+- **Option C (`blind_probe` `180 s` / `240 s`):** Periodic blind recall terminating immediately if no motion occurs once hard Safety Rule 4 (`min_green = 8 s`, unchanged) is met; cuts teleports to `0` but still costs `+5.23%` to `+10.88%` normal wait (`39–69` recalls/h, missing the `< 3%` target; `240 s` also allows worst-case wait up to `514 s`).
+
+| Option | Controller | 10% Blind Wait (s) | Noisy MaxWait Mean / Worst (s) | Noisy Tel (of 45) | Noisy Recalls/h | Normal Wait (s) | Clean Cost vs No Recall | Clean M / E / O Cost | Clean Recalls/h |
+|---|---|---:|---:|---:|---:|---:|---:|---|---:|
+| Blind 120s (Prev) | `actuated_dual_ring` | 35.95 | 213.0 / 286.0 | 0 | 144.6 | 35.33 | +5.92 s (+20.11%) | `+13.38% / +15.29% / +47.39%` | 130.47 |
+| Blind 120s (Prev) | `stage_d_v2` | 35.09 | 202.0 / 255.0 | 0 | 146.6 | 33.91 | +5.86 s (+20.88%) | `+15.17% / +15.33% / +44.81%` | 130.04 |
+| **A: Accounting (>60s)** | `actuated_dual_ring` | 29.78 | 174.8 / 273.0 | **0** | 21.9 | 29.41 | **+0.00 s (+0.00%)** | `+0.00% / -0.00% / +0.00%` | 0.00 |
+| **A: Accounting (>60s)** | `stage_d_v2` | 29.18 | 172.8 / 245.0 | **0** | 22.9 | 28.05 | **+0.00 s (+0.00%)** | `+0.00% / +0.00% / +0.00%` | 0.00 |
+| B: Detector-Health (180s) | `actuated_dual_ring` | 32.54 | 279.0 / 397.0 | 3 | 60.8 | 31.85 | +2.44 s (+8.30%) | `+6.11% / +5.18% / +20.84%` | 53.13 |
+| B: Detector-Health (180s) | `stage_d_v2` | 31.66 | 267.4 / 397.0 | 7 | 60.3 | 30.42 | +2.37 s (+8.44%) | `+5.35% / +6.45% / +19.29%` | 53.07 |
+| C: Blind Probe (180s, 8s minG) | `actuated_dual_ring` | 33.26 | 233.7 / 317.0 | 0 | 77.4 | 32.61 | +3.20 s (+10.88%) | `+7.95% / +7.75% / +25.15%` | 68.56 |
+| C: Blind Probe (180s, 8s minG) | `stage_d_v2` | 32.76 | 240.3 / 399.0 | 0 | 78.1 | 31.03 | +2.98 s (+10.62%) | `+7.23% / +8.16% / +23.08%` | 67.76 |
+| C: Blind Probe (240s, 8s minG) | `actuated_dual_ring` | 31.94 | 280.6 / 365.0 | 0 | 45.1 | 30.95 | +1.54 s (+5.23%) | `+3.20% / +3.39% / +14.37%` | 39.18 |
+| C: Blind Probe (240s, 8s minG) | `stage_d_v2` | 31.34 | 290.3 / 514.0 | 0 | 44.5 | 29.89 | +1.83 s (+6.54%) | `+5.84% / +4.06% / +13.28%` | 39.11 |
+
+- **Selected Default (`mode = "accounting"`, Option A):** Only Option A achieves both **`0` teleports** under 10% stopbar invisibility and **`0.00%` normal-traffic overhead** (`0.00/h` false recalls, well below the `< 3%` target). Head-to-head under 10%-invisible noisy sensors, frozen `Stage D v2` beats `actuated_dual_ring` **`25/45`** runs overall (`29.18` vs `29.78 s`: Morning **10/15** (`34.88` vs `36.01 s`, `-1.13 s`), Evening **12/15** (`34.95` vs `36.34 s`, `-1.39 s`), Offpeak **3/15** (`17.71` vs `16.99 s`, `+0.72 s`)).
+- *Hardware assumption note:* Option A relies on independent upstream/downstream approach loop/screenline pulses (still subject to `±20%` count error) to catch vehicles dropped by the primary stop-bar presence sensor; if all upstream counts shared the same `10%` vehicle dropout (`accounting_upstream_independent = false`), invisible cars are never counted entering.
+- Verified all **720** recall-option raw SUMO `.xml` files via `verify_tripinfo.py` (`exact_match = True`, `max|d_wait| = 0.0050 s`).
+
 ## 5. Chart & Artifacts
 
 - Main final chart: `results/final/final_comparison.png`
-- Safety recall impact chart: `results/final/recall_impact.png`
+- Safety recall 120 s chart: `results/final/recall_impact.png`
+- Recall options A/B/C comparison chart: `results/final/recall_options_comparison.png`
 - Raw per-run hold-out CSV: `results/final/final_holdout_runs.csv`
-- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`
+- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`, `results/final/recall_options_tripinfo_verification.csv`
 - Hack check CSVs: `results/final/hack_internal_links_runs.csv`, `results/final/hack_movement_waits_runs.csv`, `results/final/hack_trip_role_waits_runs.csv`
-- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_summary.csv`, `results/final/recall_paired.csv`
+- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_options_runs.csv`, `results/final/recall_options_comparison.csv`, `results/final/recall_options_paired.csv`
 
 ## 6. Honest Limitations
 

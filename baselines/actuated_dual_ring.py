@@ -18,18 +18,32 @@ class ActuatedDualRingController:
         dynamic_countdown_s: int = 0,
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
         safety_recall_override: Optional[float] = None,
+        recall_mode_override: Optional[str] = None,
     ) -> None:
         self.env = env
         self.spec = env.dual_ring_spec
         self.sensor = SensorFeed(sensor_noise_cfg)
         act_cfg = cfg["baselines"]["actuated_dual_ring"]
         st_cfg = cfg.get("signal_timings", {})
+        rec_cfg = st_cfg.get("recall", {})
+        self.recall_mode: str = str(
+            recall_mode_override
+            if recall_mode_override is not None
+            else rec_cfg.get("mode", "blind_probe")
+        ).strip().lower()
         if safety_recall_override is not None:
             self.safety_recall_interval_s = float(safety_recall_override)
+            if self.safety_recall_interval_s <= 0.0 and recall_mode_override is None:
+                self.recall_mode = "none"
         else:
             self.safety_recall_interval_s = float(
-                act_cfg.get("safety_recall_interval_s", st_cfg.get("safety_recall_interval_s", 0.0))
+                rec_cfg.get("interval_s", act_cfg.get("safety_recall_interval_s", st_cfg.get("safety_recall_interval_s", 0.0)))
             )
+        self.accounting_timeout_s = float(rec_cfg.get("accounting_timeout_s", 60.0))
+        self.accounting_zone_m = float(rec_cfg.get("accounting_zone_m", 100.0))
+        self.accounting_upstream_independent = bool(rec_cfg.get("accounting_upstream_independent", True))
+        self.health_silent_thresh_s = float(rec_cfg.get("health_silent_thresh_s", 150.0))
+        self.health_nbr_min_vehs = int(rec_cfg.get("health_nbr_min_vehs", 8))
         self.detector_zone_m = float(act_cfg.get("detector_zone_m", 35.0))
         self.stopbar_hold_m = float(act_cfg.get("stopbar_hold_m", 12.0))
         self.green_extension_s = (
@@ -95,8 +109,39 @@ class ActuatedDualRingController:
         self.recall_triggers = 0
         self.recall_force_offs = 0
         self._recall_tick_started = False
+        self._recall_step_tick = 0
         self.time_since_green: dict[str, list[int]] = {ts: [0] * n_mov for ts in env.ts_ids}
         self._last_start_was_recall: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
+        self._active_is_recall: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
+        self._probe_saw_motion: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
+        self._prev_states_recall: dict[str, list[str]] = {ts: ["RED"] * n_mov for ts in env.ts_ids}
+
+        # Option A: Vehicle accounting state per junction movement.
+        self._acct_prev_vehs: dict[str, list[set[str]]] = {
+            ts: [set() for _ in range(n_mov)] for ts in env.ts_ids
+        }
+        self._acct_balance: dict[str, list[float]] = {ts: [0.0] * n_mov for ts in env.ts_ids}
+        self._acct_due_since: dict[str, list[Optional[int]]] = {ts: [None] * n_mov for ts in env.ts_ids}
+        self._acct_last_served_at: dict[str, list[int]] = {ts: [-1000] * n_mov for ts in env.ts_ids}
+        self._acct_last_exit_tick: dict[str, list[int]] = {ts: [-1000] * n_mov for ts in env.ts_ids}
+
+        # Option B: Per-lane silence and neighbouring-lane activity tracking.
+        self._lane_to_j_mov: dict[str, tuple[str, int]] = {}
+        self._j_in_lanes: dict[str, tuple[str, ...]] = {}
+        self._lane_silent_s: dict[str, int] = {}
+        self._lane_suspect: dict[str, bool] = {}
+        self._lane_nbr_vehs: dict[str, set[str]] = {}
+        for ts_id, ts in env.traffic_signals.items():
+            assert ts.kernel is not None
+            j_lanes: list[str] = []
+            for m_idx, lanes in enumerate(ts.kernel.mov_in_lanes):
+                for l_id in lanes:
+                    self._lane_to_j_mov[l_id] = (ts_id, m_idx)
+                    j_lanes.append(l_id)
+                    self._lane_silent_s[l_id] = 0
+                    self._lane_suspect[l_id] = False
+                    self._lane_nbr_vehs[l_id] = set()
+            self._j_in_lanes[ts_id] = tuple(dict.fromkeys(j_lanes))
         self.dyn_cd_locks_gap_or_force = 0
         self.dyn_cd_locks_limit = 0
         self.dyn_cd_extra_green_s = 0
@@ -197,6 +242,7 @@ class ActuatedDualRingController:
 
         if halting > 0 or queue_discharging:
             self.last_active[ts_id][mov_idx] = elapsed
+            self._probe_saw_motion[ts_id][mov_idx] = True
             if halting > 0:
                 self.hold_until[ts_id][mov_idx] = max(
                     self.hold_until[ts_id][mov_idx],
@@ -204,6 +250,15 @@ class ActuatedDualRingController:
                 )
         elif in_det_zone:
             self.last_active[ts_id][mov_idx] = elapsed
+            self._probe_saw_motion[ts_id][mov_idx] = True
+
+        if (
+            self._active_is_recall[ts_id][mov_idx]
+            and elapsed >= 5.0
+            and not self._probe_saw_motion[ts_id][mov_idx]
+            and elapsed >= kernel.min_green
+        ):
+            return True
 
         return (
             elapsed >= kernel.min_green
@@ -350,7 +405,10 @@ class ActuatedDualRingController:
 
     def _on_movement_start(self, ts: SafeTrafficSignal, mov_idx: int) -> None:
         """Hook invoked when a RED movement is committed to start GREEN."""
-        if self._last_start_was_recall.get(ts.id, [False] * 8)[mov_idx]:
+        was_rec = bool(self._last_start_was_recall.get(ts.id, [False] * 8)[mov_idx])
+        self._active_is_recall[ts.id][mov_idx] = was_rec
+        self._probe_saw_motion[ts.id][mov_idx] = False
+        if was_rec:
             self.recall_triggers += 1
             self._last_start_was_recall[ts.id][mov_idx] = False
         if self.dynamic_countdown_s > 0:
@@ -472,13 +530,133 @@ class ActuatedDualRingController:
             return self.sensor.movement_has_call(self.env.sumo, kernel, mov_idx, kernel.call_zone_m)
         return kernel.movement_has_call(mov_idx)
 
+    def _update_recall_state(self, ts: SafeTrafficSignal, tick_i: int) -> None:
+        """Update per-movement clocks plus Option A (accounting) or Option B (detector-health) state."""
+        kernel = ts.kernel
+        assert kernel is not None
+        ts_id = ts.id
+        tsg = self.time_since_green[ts_id]
+        if self._recall_tick_started:
+            for m in range(kernel.n_mov):
+                if kernel.states[m] == "GREEN":
+                    tsg[m] = 0
+                else:
+                    tsg[m] += 1
+
+        if self.recall_mode == "accounting":
+            sumo = self.env.sumo
+            prev_list = self._acct_prev_vehs[ts_id]
+            prev_all: set[str] = set()
+            for s in prev_list:
+                prev_all.update(s)
+
+            # Upstream/downstream entry/exit counters track approaching vehicles within
+            # accounting_zone_m. When accounting_upstream_independent=True, entry/exit screenline
+            # loops detect vehicles independent of stop-bar invisibility (still applying count noise).
+            curr_by_m: list[set[str]] = []
+            curr_all: set[str] = set()
+            for m in range(kernel.n_mov):
+                c_set: set[str] = set()
+                for lane in kernel.mov_in_lanes[m]:
+                    lane_len = kernel.lane_lengths[lane]
+                    vids = (
+                        sumo.lane.getLastStepVehicleIDs(lane)
+                        if (self.accounting_upstream_independent or not self.sensor.enabled)
+                        else self.sensor.lane_vehicle_ids(sumo, lane)
+                    )
+                    for vid in vids:
+                        if (lane_len - float(sumo.vehicle.getLanePosition(vid))) <= self.accounting_zone_m:
+                            c_set.add(vid)
+                curr_by_m.append(c_set)
+                curr_all.update(c_set)
+
+            for m in range(kernel.n_mov):
+                prev_m = prev_list[m]
+                curr_m = curr_by_m[m]
+                st_m = kernel.states[m]
+                prev_st = self._prev_states_recall[ts_id][m]
+
+                if not self._recall_tick_started:
+                    # Seed initial warmup occupants without false entry noise.
+                    self._acct_prev_vehs[ts_id][m] = set(curr_m)
+                    self._prev_states_recall[ts_id][m] = st_m
+                    continue
+
+                # Only newly arriving vehicles from upstream of the zone (or lane-changing in) add +1;
+                # any vehicle leaving to another movement on the same approach OR crossing exit -1.
+                new_direct = len(curr_m - prev_all)
+                moved_in = len((curr_m - prev_m) & prev_all)
+                moved_out = len((prev_m - curr_m) & curr_all)
+                crossed_out = len(prev_m - curr_all) if st_m in ("GREEN", "YELLOW") else 0
+                if crossed_out > 0:
+                    self._acct_last_exit_tick[ts_id][m] = tick_i
+
+                raw_in = new_direct + moved_in
+                raw_out = moved_out + crossed_out
+                ent_cnt = float(self.sensor.scale_count(raw_in, as_int=True)) if raw_in else 0.0
+                ext_cnt = float(self.sensor.scale_count(raw_out, as_int=True)) if raw_out else 0.0
+                bal = max(0.0, self._acct_balance[ts_id][m] + ent_cnt - ext_cnt)
+
+                if st_m == "GREEN":
+                    self._acct_balance[ts_id][m] = bal
+                    self._acct_due_since[ts_id][m] = None
+                else:
+                    self._acct_balance[ts_id][m] = bal
+                    if bal >= 0.5:
+                        if self._acct_due_since[ts_id][m] is None:
+                            self._acct_due_since[ts_id][m] = tick_i
+                    else:
+                        self._acct_due_since[ts_id][m] = None
+
+                self._acct_prev_vehs[ts_id][m] = set(curr_m)
+                self._prev_states_recall[ts_id][m] = st_m
+
+        elif self.recall_mode == "detector_health" and self._recall_tick_started:
+            sumo = self.env.sumo
+            j_lanes = self._j_in_lanes[ts_id]
+            vis_by_lane = {l_id: self.sensor.lane_vehicle_ids(sumo, l_id) for l_id in j_lanes}
+            for l_id in j_lanes:
+                vids = vis_by_lane[l_id]
+                if vids:
+                    self._lane_silent_s[l_id] = 0
+                    self._lane_suspect[l_id] = False
+                    self._lane_nbr_vehs[l_id].clear()
+                else:
+                    self._lane_silent_s[l_id] += 1
+                    nbr_set = self._lane_nbr_vehs[l_id]
+                    for other_l in j_lanes:
+                        if other_l != l_id:
+                            nbr_set.update(vis_by_lane[other_l])
+                    if (
+                        self._lane_silent_s[l_id] >= self.health_silent_thresh_s
+                        and len(nbr_set) >= self.health_nbr_min_vehs
+                    ):
+                        self._lane_suspect[l_id] = True
+
     def _is_recall_due(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
-        """Return True when movement mov_idx reaches its periodic safety recall interval."""
-        if self.safety_recall_interval_s <= 0.0:
+        """Return True when movement mov_idx reaches its configured safety recall condition."""
+        if self.recall_mode == "none":
             return False
         kernel = ts.kernel
         assert kernel is not None
         if kernel.is_spillback_blocked(mov_idx):
+            return False
+
+        if self.recall_mode == "accounting":
+            if self._raw_call(ts, mov_idx):
+                return False
+            since = self._acct_due_since[ts.id][mov_idx]
+            if since is None:
+                return False
+            return (self._recall_step_tick - since) >= self.accounting_timeout_s
+
+        if self.recall_mode == "detector_health":
+            if float(self.time_since_green[ts.id][mov_idx]) < self.health_silent_thresh_s:
+                return False
+            return any(self._lane_suspect.get(l_id, False) for l_id in kernel.mov_in_lanes[mov_idx])
+
+        # Default "blind" / "blind_probe" mode (120 / 180 / 240 s).
+        if self.safety_recall_interval_s <= 0.0:
             return False
         return float(self.time_since_green[ts.id][mov_idx]) >= self.safety_recall_interval_s
 
@@ -549,18 +727,13 @@ class ActuatedDualRingController:
     def select_actions(self) -> dict[str, frozenset[int]]:
         """Update Ring 1 / Ring 2 decisions for each junction and return requested movements."""
         self.coord_ref_time += 1.0
+        tick_i = self._recall_step_tick
         actions: dict[str, frozenset[int]] = {}
         for ts_id, ts in self.env.traffic_signals.items():
             kernel = ts.kernel
             assert kernel is not None
 
-            tsg = self.time_since_green[ts_id]
-            if self._recall_tick_started:
-                for m in range(kernel.n_mov):
-                    if kernel.states[m] == "GREEN":
-                        tsg[m] = 0
-                    else:
-                        tsg[m] += 1
+            self._update_recall_state(ts, tick_i)
 
             r_choice = self.ring_choice[ts_id]
             retire = [self._should_retire_green(ts, m) for m in range(kernel.n_mov)]
@@ -637,6 +810,7 @@ class ActuatedDualRingController:
             actions[ts_id] = req
 
         self._recall_tick_started = True
+        self._recall_step_tick += 1
         return actions
 
 
@@ -661,6 +835,7 @@ def run_episode(
     dynamic_countdown_effect: Optional[bool] = None,
     sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
     safety_recall_override: Optional[float] = None,
+    recall_mode_override: Optional[str] = None,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -718,6 +893,7 @@ def run_episode(
             dynamic_countdown_s=dynamic_countdown_s,
             sensor_noise_cfg=sensor_noise_cfg,
             safety_recall_override=safety_recall_override,
+            recall_mode_override=recall_mode_override,
         )
         done = {"__all__": False}
         while not done["__all__"]:

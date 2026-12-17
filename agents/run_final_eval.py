@@ -438,6 +438,7 @@ def _episode_worker(task: dict[str, Any]) -> dict[str, Any]:
             sensor_noise_cfg=sensor_noise_cfg,
             ai_outage_windows=ai_outage_windows,
             safety_recall_override=recall_override,
+            recall_mode_override=task.get("recall_mode_override", None),
         )
         cyc_logs = ep_info.pop("cycle_logs", [])
         cyc_stats = _summarize_stage_d_cycles(cyc_logs, spec)
@@ -504,6 +505,7 @@ def _episode_worker(task: dict[str, Any]) -> dict[str, Any]:
             sensor_noise_cfg=sensor_noise_cfg,
             recorder_override=rec,
             safety_recall_override=recall_override,
+            recall_mode_override=task.get("recall_mode_override", None),
         )
         row.pop("_movement_rows", None)
         row["controller"] = ctrl_label
@@ -1375,17 +1377,74 @@ def write_final_report_md(cfg: dict, out_dir: Path) -> Path:
                 f"`{sd_nr_m:.2f} s` vs `{act_nr_m:.2f} s` (**{sd_nr_m - act_nr_m:+.2f} s**, **{tot_w}/{tot_n}** wins overall; {parts_nr}; `0` teleports for both)."
             )
 
+    opt_comp_csv = out_dir / "recall_options_comparison.csv"
+    if opt_comp_csv.exists():
+        oc_df = pd.read_csv(opt_comp_csv)
+        opt_runs_df = pd.read_csv(out_dir / "recall_options_runs.csv")
+        opt_ver_csv = out_dir / "recall_options_tripinfo_verification.csv"
+        lines.extend(
+            [
+                "",
+                "### 4.3 Smarter Recall Options Comparison (Options A vs B vs C & Default Selection)",
+                "",
+                "Blind 120 s recall eliminated teleports but cost `+20.11%` / `+20.88%` extra wait in normal hold-out traffic (`~130` empty-road recalls/h). We implemented and evaluated three smarter alternatives on the exact same 15 hold-out seeds × 3 scenarios (`720` additional runs, frozen `Stage D v2` with no retraining, vs `Blind 120 s`):",
+                "- **Option A (`accounting`, selected default in `config/settings.toml`):** Tracks upstream/downstream approach entry & exit counts (`100 m` zone, independent screenline loop pulses with `±20%` count noise) and recalls a movement only when stopbar sensors see `0` vehicles while unaccounted vehicles remain `> 60 s` (still obeying hard `80%` spillback protection).",
+                "- **Option B (`detector_health`):** Marks a lane suspect after `180 s` of continuous zero detections while `>= 15` distinct vehicles traverse sibling junction lanes, enabling recall only for suspect lanes. Failed to guarantee `0` teleports because stray visible vehicles on the long `~485 m` link periodically reset the lane's silence timer while an invisible car waited at the stopbar, and normal idle lanes still triggered `~53/h` false recalls.",
+                "- **Option C (`blind_probe` `180 s` / `240 s`):** Periodic blind recall terminating immediately if no motion occurs once hard Safety Rule 4 (`min_green = 8 s`, unchanged) is met; cuts teleports to `0` but still costs `+5.23%` to `+10.88%` normal wait (`39–69` recalls/h, missing the `< 3%` target; `240 s` also allows worst-case wait up to `514 s`).",
+                "",
+                "| Option | Controller | 10% Blind Wait (s) | Noisy MaxWait Mean / Worst (s) | Noisy Tel (of 45) | Noisy Recalls/h | Normal Wait (s) | Clean Cost vs No Recall | Clean M / E / O Cost | Clean Recalls/h |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---|---:|",
+            ]
+        )
+        for _, r in oc_df.iterrows():
+            bold = "**" if r["option_id"] == "opt_a_accounting" else ""
+            lines.append(
+                f"| {bold}{r['option_label']}{bold} | `{r['base_ctrl']}` | "
+                f"{r['noisy_wait_mean_s']:.2f} | {r['noisy_max_wait_mean_s']:.1f} / {r['noisy_max_wait_worst_s']:.1f} | "
+                f"{bold}{int(r['noisy_teleports_sum'])}{bold} | {r['noisy_recalls_per_h']:.1f} | "
+                f"{r['clean_wait_mean_s']:.2f} | {bold}{r['clean_cost_s']:+.2f} s ({r['clean_cost_pct']:+.2f}%){bold} | "
+                f"`{r['clean_morning_cost_pct']:+.2f}% / {r['clean_evening_cost_pct']:+.2f}% / {r['clean_offpeak_cost_pct']:+.2f}%` | "
+                f"{r['clean_recalls_per_h']:.2f} |"
+            )
+
+        a_sd = opt_runs_df[opt_runs_df["controller"] == "stage_d_v2_opt_a_accounting_noisy"]
+        a_act = opt_runs_df[opt_runs_df["controller"] == "actuated_dual_ring_opt_a_accounting_noisy"]
+        a_h2h_wins = 0
+        a_parts: list[str] = []
+        for sc in sc_order:
+            s_sc = a_sd[a_sd["scenario"] == sc].set_index("seed")
+            a_sc = a_act[a_act["scenario"] == sc].set_index("seed")
+            d_sc = s_sc["avg_waiting_time_s"] - a_sc["avg_waiting_time_s"]
+            w_sc = int((d_sc < 0).sum())
+            a_h2h_wins += w_sc
+            a_parts.append(
+                f"{sc.title()} **{w_sc}/15** (`{s_sc['avg_waiting_time_s'].mean():.2f}` vs `{a_sc['avg_waiting_time_s'].mean():.2f} s`, `{d_sc.mean():+.2f} s`)"
+            )
+        lines.append("")
+        lines.append(
+            f"- **Selected Default (`mode = \"accounting\"`, Option A):** Only Option A achieves both **`0` teleports** under 10% stopbar invisibility and **`0.00%` normal-traffic overhead** (`0.00/h` false recalls, well below the `< 3%` target). Head-to-head under 10%-invisible noisy sensors, frozen `Stage D v2` beats `actuated_dual_ring` **`{a_h2h_wins}/45`** runs overall (`{a_sd['avg_waiting_time_s'].mean():.2f}` vs `{a_act['avg_waiting_time_s'].mean():.2f} s`: " + ", ".join(a_parts) + ")."
+        )
+        lines.append(
+            "- *Hardware assumption note:* Option A relies on independent upstream/downstream approach loop/screenline pulses (still subject to `±20%` count error) to catch vehicles dropped by the primary stop-bar presence sensor; if all upstream counts shared the same `10%` vehicle dropout (`accounting_upstream_independent = false`), invisible cars are never counted entering."
+        )
+        if opt_ver_csv.exists():
+            over_df = pd.read_csv(opt_ver_csv)
+            lines.append(
+                f"- Verified all **{len(over_df)}** recall-option raw SUMO `.xml` files via `verify_tripinfo.py` (`exact_match = {bool(over_df['exact_match'].all())}`, `max|d_wait| = {over_df['diff_avg_wait_s'].max():.4f} s`)."
+            )
+
     lines.extend(
         [
             "",
             "## 5. Chart & Artifacts",
             "",
             "- Main final chart: `results/final/final_comparison.png`",
-            "- Safety recall impact chart: `results/final/recall_impact.png`",
+            "- Safety recall 120 s chart: `results/final/recall_impact.png`",
+            "- Recall options A/B/C comparison chart: `results/final/recall_options_comparison.png`",
             "- Raw per-run hold-out CSV: `results/final/final_holdout_runs.csv`",
-            "- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`",
+            "- Independent XML verification CSVs: `results/final/tripinfo_verification.csv`, `results/final/recall_tripinfo_verification.csv`, `results/final/recall_options_tripinfo_verification.csv`",
             "- Hack check CSVs: `results/final/hack_internal_links_runs.csv`, `results/final/hack_movement_waits_runs.csv`, `results/final/hack_trip_role_waits_runs.csv`",
-            "- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_summary.csv`, `results/final/recall_paired.csv`",
+            "- Robustness & recall CSVs: `results/final/robustness_runs.csv`, `results/final/robustness_paired.csv`, `results/final/recall_runs.csv`, `results/final/recall_options_runs.csv`, `results/final/recall_options_comparison.csv`, `results/final/recall_options_paired.csv`",
             "",
             "## 6. Honest Limitations",
             "",
