@@ -19,6 +19,8 @@ class ActuatedDualRingController:
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
         safety_recall_override: Optional[float] = None,
         recall_mode_override: Optional[str] = None,
+        backstop_interval_s: float = 0.0,
+        backstop_movements: Optional[set[str]] = None,
     ) -> None:
         self.env = env
         self.spec = env.dual_ring_spec
@@ -44,6 +46,8 @@ class ActuatedDualRingController:
         self.accounting_upstream_independent = bool(rec_cfg.get("accounting_upstream_independent", True))
         self.health_silent_thresh_s = float(rec_cfg.get("health_silent_thresh_s", 150.0))
         self.health_nbr_min_vehs = int(rec_cfg.get("health_nbr_min_vehs", 8))
+        self.backstop_interval_s = max(0.0, float(backstop_interval_s))
+        self.backstop_movements: frozenset[str] = frozenset(backstop_movements) if backstop_movements else frozenset()
         self.detector_zone_m = float(act_cfg.get("detector_zone_m", 35.0))
         self.stopbar_hold_m = float(act_cfg.get("stopbar_hold_m", 12.0))
         self.green_extension_s = (
@@ -108,10 +112,13 @@ class ActuatedDualRingController:
         self.coord_cross_defers = 0
         self.recall_triggers = 0
         self.recall_force_offs = 0
+        self.backstop_triggers = 0
+        self.backstop_triggers_by_j_mov: dict[tuple[str, str], int] = {}
         self._recall_tick_started = False
         self._recall_step_tick = 0
         self.time_since_green: dict[str, list[int]] = {ts: [0] * n_mov for ts in env.ts_ids}
         self._last_start_was_recall: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
+        self._last_start_was_backstop: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
         self._active_is_recall: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
         self._probe_saw_motion: dict[str, list[bool]] = {ts: [False] * n_mov for ts in env.ts_ids}
         self._prev_states_recall: dict[str, list[str]] = {ts: ["RED"] * n_mov for ts in env.ts_ids}
@@ -406,9 +413,17 @@ class ActuatedDualRingController:
     def _on_movement_start(self, ts: SafeTrafficSignal, mov_idx: int) -> None:
         """Hook invoked when a RED movement is committed to start GREEN."""
         was_rec = bool(self._last_start_was_recall.get(ts.id, [False] * 8)[mov_idx])
-        self._active_is_recall[ts.id][mov_idx] = was_rec
+        was_bs = bool(self._last_start_was_backstop.get(ts.id, [False] * 8)[mov_idx])
+        self._active_is_recall[ts.id][mov_idx] = was_rec or was_bs
         self._probe_saw_motion[ts.id][mov_idx] = False
-        if was_rec:
+        if was_bs:
+            self.backstop_triggers += 1
+            mov_name = self.spec.movement_names[mov_idx]
+            key = (ts.id, mov_name)
+            self.backstop_triggers_by_j_mov[key] = self.backstop_triggers_by_j_mov.get(key, 0) + 1
+            self._last_start_was_backstop[ts.id][mov_idx] = False
+            self._last_start_was_recall[ts.id][mov_idx] = False
+        elif was_rec:
             self.recall_triggers += 1
             self._last_start_was_recall[ts.id][mov_idx] = False
         if self.dynamic_countdown_s > 0:
@@ -633,8 +648,8 @@ class ActuatedDualRingController:
                     ):
                         self._lane_suspect[l_id] = True
 
-    def _is_recall_due(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
-        """Return True when movement mov_idx reaches its configured safety recall condition."""
+    def _is_layer1_recall_due(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
+        """Return True when movement mov_idx reaches its primary (Layer 1) recall condition."""
         if self.recall_mode == "none":
             return False
         kernel = ts.kernel
@@ -659,6 +674,27 @@ class ActuatedDualRingController:
         if self.safety_recall_interval_s <= 0.0:
             return False
         return float(self.time_since_green[ts.id][mov_idx]) >= self.safety_recall_interval_s
+
+    def _is_backstop_due(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
+        """Return True when an optional targeted Layer-2 probe backstop is due."""
+        if self.backstop_interval_s <= 0.0 or not self.backstop_movements:
+            return False
+        kernel = ts.kernel
+        assert kernel is not None
+        if kernel.is_spillback_blocked(mov_idx):
+            return False
+        mov_name = self.spec.movement_names[mov_idx]
+        if mov_name not in self.backstop_movements:
+            return False
+        if not kernel.mov_in_lanes[mov_idx]:
+            return False
+        if self._raw_call(ts, mov_idx):
+            return False
+        return float(self.time_since_green[ts.id][mov_idx]) > self.backstop_interval_s
+
+    def _is_recall_due(self, ts: SafeTrafficSignal, mov_idx: int) -> bool:
+        """Return True when movement mov_idx reaches Layer 1 recall OR Layer 2 targeted backstop."""
+        return self._is_layer1_recall_due(ts, mov_idx) or self._is_backstop_due(ts, mov_idx)
 
     def _barrier_has_recall_due(self, ts: SafeTrafficSignal, barrier_name: str) -> bool:
         return any(self._is_recall_due(ts, m) for m in self.spec.barrier_movements[barrier_name])
@@ -718,7 +754,11 @@ class ActuatedDualRingController:
                     self.empty_skips += 1
                     continue
                 if all(kernel.states[f] == "RED" for f in kernel.mov_foes[cand]):
-                    self._last_start_was_recall[ts.id][cand] = bool(not self._raw_call(ts, cand) and recall_due)
+                    no_raw = not self._raw_call(ts, cand)
+                    l1_due = self._is_layer1_recall_due(ts, cand)
+                    l2_due = self._is_backstop_due(ts, cand)
+                    self._last_start_was_recall[ts.id][cand] = bool(no_raw and l1_due)
+                    self._last_start_was_backstop[ts.id][cand] = bool(no_raw and l2_due and not l1_due)
                     r_choice[r] = cand
                     served.add(cand)
                     self._on_movement_start(ts, cand)
@@ -836,6 +876,8 @@ def run_episode(
     sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
     safety_recall_override: Optional[float] = None,
     recall_mode_override: Optional[str] = None,
+    backstop_interval_s: float = 0.0,
+    backstop_movements: Optional[set[str]] = None,
 ) -> dict:
     """Run one Actuated Dual-Ring episode at 1s loop resolution and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -894,6 +936,8 @@ def run_episode(
             sensor_noise_cfg=sensor_noise_cfg,
             safety_recall_override=safety_recall_override,
             recall_mode_override=recall_mode_override,
+            backstop_interval_s=backstop_interval_s,
+            backstop_movements=backstop_movements,
         )
         done = {"__all__": False}
         while not done["__all__"]:
@@ -907,6 +951,10 @@ def run_episode(
             "empty_skips": int(controller.empty_skips),
             "recall_triggers": int(controller.recall_triggers),
             "recall_force_offs": int(controller.recall_force_offs),
+            "backstop_triggers": int(controller.backstop_triggers),
+            "backstop_triggers_by_j_mov": {
+                f"{j}:{m}": int(v) for (j, m), v in controller.backstop_triggers_by_j_mov.items()
+            },
             **controller.get_dynamic_countdown_stats(),
             **env.get_spillback_stats(),
         }

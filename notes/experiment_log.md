@@ -1083,3 +1083,19 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
 * **Correlated 10% failure (both stop-bar AND upstream blind to same cars):** Option A fires **`0.00/h`** and **fails completely** (`stage_d_v2`: **`120`** vs `116` no-recall; `actuated`: **`150`** vs `122` no-recall; `98.5%` on right turns, `74.8%` on `NB_R/SB_R`). NOT fixed silently; 3 options proposed in `results/final/FINAL_RESULTS.md` Section 7.4.
 * **Independent XML check:** `555/555` raw SUMO `tripinfo.xml` files verified (`exact_match = True`, `max|d_wait| = 0.0050 s`, `max|d_travel| = 0.0050 s`, `max|d_maxW| = 0.0000 s`).
 * **Frozen bundle & SHA-256:** `results/final_goal1/v3_final_candidate_bundle.zip` (`9fc29ae97e76436c59b6d4caf157886fabdf900e4d4c9229c0ff7dbd120c32cd`); hashes recorded in `results/final_goal1/SHA256SUMS.txt`.
+
+---
+
+## 2026-12-20 — Goal 1b (150 vs 122 Diagnosis, Targeted Backstop, 95% CIs & Peak-Only AI)
+
+* **`150 vs 122` diagnosis:** NOT a recall logic bug (both fired `0` recalls). Proved bit-for-bit on 5 extreme seeds that `SensorFeed`'s shared RNG + early upstream `is_visible()` calls in Option A flipped which random 10% of cars became invisible (teleport correlation on `stage_d_v2` `r = 0.0602`). With hash-based order-independent visibility + isolated accounting RNG, `no_recall` and `opt_a` matched identically on all 5 seeds (`IDENTICAL=True`).
+* **Targeted Layer-2 probe backstop (`720` runs, all raw XMLs verified `max|d_wait| = 0.0050 s`, `min_green = 8 s` kept unchanged):**
+  * `r_only_180`: `0` (Act) / `3` (SD) correlated tel, **`+11.89% / +11.09%`** clean cost (`65.4 / 64.9/h`); all 3 remaining tel on `NB_SL`.
+  * `r_only_240`: `2` (Act) / `1` (SD) correlated tel, **`+7.97% / +7.34%`** clean cost (`38.2 / 38.5/h`); all 3 remaining tel on `NB_SL`/`SB_SL`.
+  * **`minor6_180`**: **`0 / 0` correlated tel** (worst max wait `328 / 289 s`), **`+11.81% / +10.92%`** clean cost (`67.9 / 66.9/h`; `97.0%` of firings on right turns, `3.1%` on `NB_SL`/`SB_SL`).
+  * `minor6_240`: `1 / 1` correlated tel (`J1 SB_R`, `J3 NB_SL`), **`+7.82% / +7.25%`** clean cost (`38.7 / 38.8/h`).
+  * **Conclusion:** Default left unchanged (`mode = "accounting"`, no Layer-2 backstop enabled). Periodic backstops cannot hit `< 3%` normal cost while keeping hard `min_green = 8 s`, because sparse right turns drive `97%` of all firings.
+* **Paired 95% CIs & Peak-Only AI (same 15 fresh seeds):**
+  * Clean ALL (45): **`-1.17 s [-1.68, -0.65]`** (`-4.00% [-5.76, -2.24%]`); Peaks-only (30): `-1.88 s [-2.49, -1.26]` (`-5.22%`).
+  * Noisy Opt A ALL (45): **`-0.80 s [-1.30, -0.30]`** (`-2.67% [-4.34, -1.01%]`); off-peak significantly slower (`+0.60 s [+0.17, +1.03]`).
+  * **Peak-only AI (plain actuated off-peak):** Clean **`-1.25 s [-1.73, -0.77]`** (`-4.29%`, `-0.09 s` vs all-AI); Noisy Opt A **`-1.00 s [-1.44, -0.57]`** (`-3.34%`, `-0.20 s [-0.36, -0.04]` vs all-AI).

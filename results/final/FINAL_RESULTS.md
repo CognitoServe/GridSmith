@@ -315,3 +315,62 @@ Blind 120 s recall eliminated teleports but cost `+20.11%` / `+20.88%` extra wai
   - `v3_final_candidate_manifest.json`: `39244b4218bff5e6c37d3ffbb370233a2772ad205f564e3baf0acfc7cd6a387f`
 - **Chart:** `results/final_goal1/goal1_summary.png`
 
+## 8. Goal 1b — `150 vs 122` Diagnosis, Targeted Probe Backstop, 95% CIs & Peak-Only AI
+
+*Same 15 never-used seeds `[410113..481639]`. Zero changes to safety rules (`min_green = 8 s` kept for probe greens) and zero retraining. Default `config/settings.toml` was NOT changed pending owner review.*
+
+### 8.1 Why Actuated Got `150` Teleports with Option A vs `122` Without Recall (Root-Cause Proof)
+
+- **Verdict:** **NOT a recall logic bug — it is an RNG-stream ordering artifact in `envs/sensor_noise.py`.**
+  - Both runs fired **`0` Option A recalls** (`recall_triggers = 0`, `recall_force_offs = 0`).
+  - Paired difference (Option A minus No Recall): Actuated **`+28`** (`150` vs `122`, `+0.62 ± 1.81`/run, 95% CI `[+0.08, +1.17]`, `t = +2.30`, `28` higher / `12` lower / `5` tied); Stage D v2 **`+4`** (`120` vs `116`, `+0.09 ± 2.70`/run, 95% CI `[-0.72, +0.90]`, `t = +0.22`, teleport correlation **`r = 0.0602`**).
+  - **Exact mechanism:** `SensorFeed.is_visible` and `SensorFeed.scale_count` share a single sequential `np.random.default_rng`. When `accounting_upstream_independent = false`, Option A calls `self.sensor.lane_vehicle_ids(sumo, lane)` across the whole approach lane (before vehicles reach the stop-bar zone) and calls `scale_count()` on entries/exits — advancing that shared RNG in a different order so a **different random 10% subset of cars** becomes invisible.
+  - **Bit-for-bit proof (5 extreme seeds replayed):** Replacing sequential `is_visible` draws with an order-independent per-`(seed, veh_id)` SHA-256 hash and isolating Option A's `scale_count` RNG made `no_recall` and `opt_a` **100% identical** on every metric `(teleports, recalls, empty_skips, gap_outs)`:
+    - `evening seed=415217`: `(2, 0, 5773, 952)` vs `(2, 0, 5773, 952)` (`IDENTICAL=True`)
+    - `morning seed=445867`: `(4, 0, 5644, 954)` vs `(4, 0, 5644, 954)` (`IDENTICAL=True`)
+    - `morning seed=456083`: `(1, 0, 5318, 963)` vs `(1, 0, 5318, 963)` (`IDENTICAL=True`)
+    - `offpeak seed=445867`: `(1, 0, 15274, 1061)` vs `(1, 0, 15274, 1061)` (`IDENTICAL=True`)
+    - `morning seed=415217`: `(1, 0, 5841, 962)` vs `(1, 0, 5841, 962)` (`IDENTICAL=True`)
+  - *Experimental-hygiene note:* While not a signal-controller bug, sharing one RNG stream in `SensorFeed` prevents strict paired equality whenever one controller reads extra lanes. We left `envs/sensor_noise.py` untouched for reproducibility with prior baselines, and recommend switching `is_visible` to hash-based lookup starting in Goal 2.
+
+### 8.2 Targeted Layer-2 Probe Backstop (Combined with Option A, `720` Runs Verified)
+
+*All 4 variants keep Option A as Layer 1 and trigger a short probe green (ending immediately when nothing moves once hard Safety Rule 4 `min_green = 8 s` is met) when a targeted movement has had no green for `> T` seconds. All **720/720** raw SUMO `tripinfo.xml` files verified (`exact_match = True`, `max|d_wait| = 0.0050 s`, `max|d_travel| = 0.0050 s`, `max|d_maxW| = 0.0000 s`; saved in `results/final_goal1b/tripinfo_verification.csv`).*
+
+| Variant | Controller | Correlated Tel (of 45) | Corr Wait (s) | Corr Worst MaxW (s) | Corr Backstop /h | Clean Wait (s) | Clean Cost vs Opt A | Clean M / E / O Cost | Clean Backstop /h | Safety Viol / Col |
+|---|---|---:|---:|---:|---:|---:|---:|---|---:|---|
+| Opt A Only (Goal 1) | `actuated_dual_ring` | 150 | 30.71 | 602.0 | 0.00 | 29.16 | +0.00% | `0.00 / 0.00 / 0.00%` | 0.00 | 0 / 0 |
+| Opt A Only (Goal 1) | `stage_d_v2` | 120 | 29.60 | 579.0 | 0.00 | 27.99 | +0.00% | `0.00 / 0.00 / 0.00%` | 0.00 | 0 / 0 |
+| Right-Only (`180 s`) | `actuated_dual_ring` | **0** | 33.40 | 318.0 | 73.11 | 32.62 | +11.89% (+3.47 s) | `+9.09 / +8.76 / +25.55%` | 65.38 | 0 / 0 |
+| Right-Only (`180 s`) | `stage_d_v2` | 3 | 32.69 | 368.0 | 71.49 | 31.10 | +11.09% (+3.10 s) | `+9.44 / +6.62 / +24.24%` | 64.89 | 0 / 0 |
+| Right-Only (`240 s`) | `actuated_dual_ring` | 2 | 32.36 | 423.0 | 44.13 | 31.48 | +7.97% (+2.33 s) | `+7.09 / +5.20 / +16.45%` | 38.18 | 0 / 0 |
+| Right-Only (`240 s`) | `stage_d_v2` | 1 | 31.55 | 472.0 | 43.44 | 30.05 | +7.34% (+2.05 s) | `+5.36 / +4.67 / +17.33%` | 38.49 | 0 / 0 |
+| **Minor-6 (`180 s`)** | `actuated_dual_ring` | **0** | 33.35 | 328.0 | 74.73 | 32.60 | +11.81% (+3.44 s) | `+9.09 / +8.76 / +25.11%` | 67.91 | 0 / 0 |
+| **Minor-6 (`180 s`)** | `stage_d_v2` | **0** | 33.04 | **289.0** | 75.47 | 31.05 | +10.92% (+3.06 s) | `+9.44 / +6.62 / +23.33%` | 66.93 | 0 / 0 |
+| Minor-6 (`240 s`) | `actuated_dual_ring` | 1 | 32.22 | 399.0 | 44.13 | 31.44 | +7.82% (+2.28 s) | `+7.09 / +5.20 / +15.60%` | 38.73 | 0 / 0 |
+| Minor-6 (`240 s`) | `stage_d_v2` | 1 | 31.61 | 462.0 | 45.22 | 30.02 | +7.25% (+2.03 s) | `+5.36 / +4.67 / +16.84%` | 38.78 | 0 / 0 |
+
+- **Which lanes fire (clean traffic, `minor6_180`, 6,068 total firings across 90 runs):** Right turns account for **97.0%** of all firings (`SB_R`: `36.8%` / `24.6–25.0/h`, `NB_R`: `35.3%` / `23.6–24.0/h`, `EB_R`: `13.0%` / `8.7–8.8/h`, `WB_R`: `11.9%` / `8.0/h`), while `NB_SL` (`1.7%`, `1.1–1.2/h`) and `SB_SL` (`1.4%`, `1.0/h`) account for only **3.1%**. Top junction:movement spots: `J3 SB_R` (`8.40/h`), `J1 SB_R` (`8.29/h`), `J3 NB_R` (`8.19/h`), `J2 SB_R` (`8.13/h`), `J1 NB_R` (`7.90/h`), `J2 NB_R` (`7.68/h`).
+- **Remaining teleports:** All **6** teleports under `r_only_180`/`r_only_240` occurred on **`NB_SL`/`SB_SL`** (`S1_to_J1_0`, `S2_to_J2_0`, `N2_to_J2_0`). Under `minor6_240`, `240 s` + barrier wait pushed `2` cars past SUMO's `300 s` limit (`J1 SB_R`, `J3 NB_SL`). Only **`minor6_180`** achieved **`0/90` correlated teleports**, but **NO variant passed `< 3%` normal-traffic cost** (`+7.25%` to `+11.89%`) because sparse right-turn lanes already caused ~97% of all empty-road probes, and each probe still requires hard `min_green = 8 s` (+ `6 s` clearance = `14 s`).
+- **Chart:** `results/final_goal1b/goal1b_backstop_comparison.png`.
+
+### 8.3 Paired 95% Confidence Intervals & "AI Only in Peak" Effect (`results/final_goal1b/paired_ci_and_peak_only.csv`)
+
+| Comparison | Scenario (n) | Cand (s) | Ref (s) | Paired Δ (s) [95% CI] | % Change [95% CI] | Wins |
+|---|---|---:|---:|---|---|---:|
+| Clean `stage_d_v2` vs `actuated` | morning (15) | 33.93 | 35.60 | `-1.66 [-2.42, -0.90]` | `-4.67% [-6.80, -2.54%]` | 14/15 |
+| Clean `stage_d_v2` vs `actuated` | evening (15) | 34.18 | 36.27 | `-2.09 [-3.14, -1.04]` | `-5.77% [-8.66, -2.87%]` | 12/15 |
+| Clean `stage_d_v2` vs `actuated` | offpeak (15) | 15.87 | 15.61 | `+0.26 [-0.06, +0.58]` | `+1.66% [-0.40, +3.72%]` | 4/15 |
+| **Clean `stage_d_v2` vs `actuated`** | **ALL (45)** | **27.99** | **29.16** | **`-1.17 [-1.68, -0.65]`** | **`-4.00% [-5.76, -2.24%]`** | **30/45** |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | morning (15) | 34.74 | 36.30 | `-1.56 [-2.41, -0.71]` | `-4.29% [-6.64, -1.95%]` | 11/15 |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | evening (15) | 35.23 | 36.68 | `-1.45 [-2.34, -0.57]` | `-3.96% [-6.37, -1.54%]` | 12/15 |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | offpeak (15) | 17.74 | 17.14 | `+0.60 [+0.17, +1.03]` | `+3.49% [+0.99, +5.99%]` | 4/15 |
+| **Noisy (Opt A) `stage_d_v2` vs `actuated`** | **ALL (45)** | **29.24** | **30.04** | **`-0.80 [-1.30, -0.30]`** | **`-2.67% [-4.34, -1.01%]`** | **27/45** |
+| Clean Peak-only AI vs `actuated` | ALL (45) | **27.91** | 29.16 | **`-1.25 [-1.73, -0.77]`** | **`-4.29% [-5.95, -2.64%]`** | 26/45 |
+| Clean Peak-only AI vs All-AI | ALL (45) | 27.91 | 27.99 | `-0.09 [-0.19, +0.02]` | `-0.31% [-0.69, +0.07%]` | 11/45 |
+| Noisy Peak-only AI vs `actuated` | ALL (45) | **29.04** | 30.04 | **`-1.00 [-1.44, -0.57]`** | **`-3.34% [-4.78, -1.90%]`** | 23/45 |
+| Noisy Peak-only AI vs All-AI | ALL (45) | 29.04 | 29.24 | **`-0.20 [-0.36, -0.04]`** | **`-0.68% [-1.22, -0.15%]`** | 11/45 |
+
+- Peaks-only (`M+E`, `n=30`): clean **`-1.88 s [-2.49, -1.26]`** (`-5.22%`, `26/30` wins); noisy Option A **`-1.50 s [-2.08, -0.93]`** (`-4.12%`, `23/30` wins).
+
+

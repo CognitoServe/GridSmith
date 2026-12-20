@@ -24,6 +24,8 @@ class CoordinatedActuatedController(ActuatedDualRingController):
         sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
         safety_recall_override: Optional[float] = None,
         recall_mode_override: Optional[str] = None,
+        backstop_interval_s: float = 0.0,
+        backstop_movements: Optional[set[str]] = None,
     ) -> None:
         super().__init__(
             env,
@@ -34,6 +36,8 @@ class CoordinatedActuatedController(ActuatedDualRingController):
             sensor_noise_cfg=sensor_noise_cfg,
             safety_recall_override=safety_recall_override,
             recall_mode_override=recall_mode_override,
+            backstop_interval_s=backstop_interval_s,
+            backstop_movements=backstop_movements,
         )
         self.cfg = cfg
         self.auto_update = bool(auto_update)
@@ -364,6 +368,8 @@ def run_episode(
     sensor_noise_cfg: Optional[SensorNoiseConfig] = None,
     safety_recall_override: Optional[float] = None,
     recall_mode_override: Optional[str] = None,
+    backstop_interval_s: float = 0.0,
+    backstop_movements: Optional[set[str]] = None,
 ) -> dict:
     """Run one 1s Coordinated-Actuated Dual-Ring episode and return telemetry."""
     if countdown_enabled and dynamic_countdown_s <= 0:
@@ -424,6 +430,8 @@ def run_episode(
             sensor_noise_cfg=sensor_noise_cfg,
             safety_recall_override=safety_recall_override,
             recall_mode_override=recall_mode_override,
+            backstop_interval_s=backstop_interval_s,
+            backstop_movements=backstop_movements,
         )
         done = {"__all__": False}
         while not done["__all__"]:
@@ -443,6 +451,12 @@ def run_episode(
             "ca_final_cycle_s": final_cycle,
             "ca_final_speed_mps": float(controller.measured_speed_mps),
             "ca_rounds": len(rounds),
+            "recall_triggers": int(controller.recall_triggers),
+            "recall_force_offs": int(controller.recall_force_offs),
+            "backstop_triggers": int(controller.backstop_triggers),
+            "backstop_triggers_by_j_mov": {
+                f"{j}:{m}": int(v) for (j, m), v in controller.backstop_triggers_by_j_mov.items()
+            },
             **controller.get_dynamic_countdown_stats(),
             **env.get_spillback_stats(),
         }

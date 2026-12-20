@@ -891,6 +891,8 @@ class DualRingRunRecorder:
             "empty_skips": int(ep_info.get("empty_skips", 0)),
             "recall_triggers": int(ep_info.get("recall_triggers", 0)),
             "recall_force_offs": int(ep_info.get("recall_force_offs", 0)),
+            "backstop_triggers": int(ep_info.get("backstop_triggers", 0)),
+            "recall_force_offs": int(ep_info.get("recall_force_offs", 0)),
             "guard_overrides": guard_overrides,
             "spillback_triggers": sb_triggers,
             "spillback_cutoffs": sb_cutoffs,
@@ -945,6 +947,8 @@ def evaluate_run(
     recorder_override=None,
     safety_recall_override: float | None = None,
     recall_mode_override: str | None = None,
+    backstop_interval_s: float = 0.0,
+    backstop_movements: set[str] | None = None,
 ) -> tuple[dict, list[dict]]:
     """Run one (max_green, controller, scenario, seed) simulation and collect all metrics."""
     if countdown_enabled and controller_name not in PREDICTABLE_COUNTDOWN_CONTROLLERS:
@@ -1030,6 +1034,9 @@ def evaluate_run(
             ep_kwargs["safety_recall_override"] = safety_recall_override
         if recall_mode_override is not None and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
             ep_kwargs["recall_mode_override"] = recall_mode_override
+        if backstop_interval_s > 0.0 and controller_name in ("actuated_dual_ring", "coordinated_actuated"):
+            ep_kwargs["backstop_interval_s"] = float(backstop_interval_s)
+            ep_kwargs["backstop_movements"] = backstop_movements
         ep_info = runner_mod.run_episode(**ep_kwargs)
         cycle_override = None
         if controller_name in ("fixed_time", "coordinated_fixed_time"):

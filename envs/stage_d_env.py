@@ -592,6 +592,8 @@ class StageDCorridorEnv(gym.Env):
         ai_outage_windows: Optional[tuple[tuple[int, int], ...]] = None,
         safety_recall_override: Optional[float] = None,
         recall_mode_override: Optional[str] = None,
+        backstop_interval_s: float = 0.0,
+        backstop_movements: Optional[set[str]] = None,
     ) -> None:
         super().__init__()
         self.exp_name = str(exp_name)
@@ -642,6 +644,8 @@ class StageDCorridorEnv(gym.Env):
         self.fallback_ticks = 0
         self.safety_recall_override = safety_recall_override
         self.recall_mode_override = recall_mode_override
+        self.backstop_interval_s = max(0.0, float(backstop_interval_s))
+        self.backstop_movements = set(backstop_movements) if backstop_movements else None
 
         obs_dim, act_dim = compute_stage_d_dimensions(self.cfg, self.spec, exp_name=self.exp_name)
         clip_val = float(self.sd_cfg.get("obs_clip", 2.5))
@@ -743,6 +747,8 @@ class StageDCorridorEnv(gym.Env):
                 sensor_noise_cfg=self.sensor_noise_cfg,
                 safety_recall_override=self.safety_recall_override,
                 recall_mode_override=self.recall_mode_override,
+                backstop_interval_s=self.backstop_interval_s,
+                backstop_movements=self.backstop_movements,
             )
         else:
             self.controller = ActuatedDualRingController(
@@ -752,6 +758,8 @@ class StageDCorridorEnv(gym.Env):
                 sensor_noise_cfg=self.sensor_noise_cfg,
                 safety_recall_override=self.safety_recall_override,
                 recall_mode_override=self.recall_mode_override,
+                backstop_interval_s=self.backstop_interval_s,
+                backstop_movements=self.backstop_movements,
             )
         self.tracker = _CycleTelemetryTracker(
             self.env, self.cfg, exp_name=self.exp_name, sensor_feed=self.sensor
@@ -1106,6 +1114,8 @@ def run_stage_d_episode(
     fallback_on_error: bool = True,
     safety_recall_override: Optional[float] = None,
     recall_mode_override: Optional[str] = None,
+    backstop_interval_s: float = 0.0,
+    backstop_movements: Optional[set[str]] = None,
 ) -> dict[str, Any]:
     """Run one complete evaluation/watch episode under a Stage D PPO policy."""
     additional_cmd = None
@@ -1131,6 +1141,8 @@ def run_stage_d_episode(
         ai_outage_windows=ai_outage_windows,
         safety_recall_override=safety_recall_override,
         recall_mode_override=recall_mode_override,
+        backstop_interval_s=backstop_interval_s,
+        backstop_movements=backstop_movements,
     )
     cycle_logs: list[dict[str, Any]] = []
     ai_predict_errors = 0
@@ -1173,6 +1185,10 @@ def run_stage_d_episode(
             "empty_skips": int(env.controller.empty_skips),
             "recall_triggers": int(env.controller.recall_triggers),
             "recall_force_offs": int(env.controller.recall_force_offs),
+            "backstop_triggers": int(env.controller.backstop_triggers),
+            "backstop_triggers_by_j_mov": {
+                f"{j}:{m}": int(v) for (j, m), v in env.controller.backstop_triggers_by_j_mov.items()
+            },
             "tuned_max_outs": int(env.controller.tuned_max_outs),
             "coord_force_offs": int(env.controller.coord_force_offs),
             "coord_cross_defers": int(env.controller.coord_cross_defers),

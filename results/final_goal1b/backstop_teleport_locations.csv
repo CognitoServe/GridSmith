@@ -1,0 +1,9 @@
+controller,scenario,seed,sim_step_s,veh_id,junction_id,lane_id,edge_id,movement,variant,base_ctrl,condition
+stage_d_v2_r_only_180_corr_10pct,morning,415217,2448,morning_s415217_1659,J1,S1_to_J1_0,S1_to_J1,NB_SL,r_only_180,stage_d_v2,corr_10pct
+stage_d_v2_r_only_180_corr_10pct,offpeak,435641,1613,offpeak_s435641_0415,J1,S1_to_J1_0,S1_to_J1,NB_SL,r_only_180,stage_d_v2,corr_10pct
+stage_d_v2_r_only_180_corr_10pct,offpeak,435641,1853,offpeak_s435641_0479,J2,S2_to_J2_0,S2_to_J2,NB_SL,r_only_180,stage_d_v2,corr_10pct
+actuated_dual_ring_r_only_240_corr_10pct,offpeak,445867,2700,offpeak_s445867_0752,J2,S2_to_J2_0,S2_to_J2,NB_SL,r_only_240,actuated_dual_ring,corr_10pct
+actuated_dual_ring_r_only_240_corr_10pct,offpeak,450977,3097,offpeak_s450977_0865,J2,N2_to_J2_0,N2_to_J2,SB_SL,r_only_240,actuated_dual_ring,corr_10pct
+stage_d_v2_r_only_240_corr_10pct,offpeak,435641,1613,offpeak_s435641_0415,J1,S1_to_J1_0,S1_to_J1,NB_SL,r_only_240,stage_d_v2,corr_10pct
+actuated_dual_ring_minor6_240_corr_10pct,evening,425429,3436,evening_s425429_2326,J1,N1_to_J1_1,N1_to_J1,SB_R,minor6_240,actuated_dual_ring,corr_10pct
+stage_d_v2_minor6_240_corr_10pct,offpeak,481639,1549,offpeak_s481639_0399,J3,S3_to_J3_0,S3_to_J3,NB_SL,minor6_240,stage_d_v2,corr_10pct
