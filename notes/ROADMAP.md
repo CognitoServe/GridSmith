@@ -1,7 +1,7 @@
 # Roadmap (approved by Rehaan, 2026-12-20)
 1. Lock the final candidate: Stage D v2 + Option A (vehicle accounting recall).
    Re-run final hold-out on NEVER-USED seeds. Test correlated sensor failure.
-   Freeze, hash, tag. STATUS: in progress
+   Freeze, hash, tag. STATUS: frozen as v3-final-candidate (awaiting owner review)
 2. Real Chandigarh map: 6 connected signalised junctions around Sector 33
    (known signals: 32/33, 33/34, 33/45 Shanti Path; other 3 chosen from
    OpenStreetMap). Build the SUMO network from OSM, then check lanes, turn

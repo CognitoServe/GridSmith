@@ -235,3 +235,83 @@ Blind 120 s recall eliminated teleports but cost `+20.11%` / `+20.88%` extra wai
 - Traffic demand and 3-junction straight corridor geometry are synthetic (`synthetic_3j`), so percentages show that AI-tuned cycle coordination beats static/rule-based baselines under controlled physics rather than exact real-world Chandigarh measurements.
 - SUMO assumes idealized lane discipline rather than mixed heterogeneous Indian traffic (two-wheelers/autos filtering between lanes).
 - While sensor noise (`±20%` counts, `±30%` waits, `10%` missed vehicles) and a `10-min` AI outage were tested directly without retraining, real roadside cameras can also suffer localized occlusion stalls, weather dropouts, or communication jitter beyond independent stochastic noise.
+
+## 7. Goal 1 Final-Final Verification (15 Never-Used Seeds, Option A Default, Tag `v3-final-candidate`)
+
+- **Fresh seeds (never used anywhere in repo or logs, zero word-boundary hits):** `[410113, 415217, 420319, 425429, 430531, 435641, 440759, 445867, 450977, 456083, 461191, 466301, 471419, 476527, 481639]`.
+- **Frozen candidate (no retraining, no safety-rule changes):** `Stage D v2` (`seed 2000`, `stage_d_51200_steps`, no countdown) + **Option A** default (`mode = "accounting"`, `accounting_timeout_s = 60`, `accounting_zone_m = 100.0`, `accounting_upstream_independent = true`).
+- **Independent XML verification:** All **555/555** raw SUMO `tripinfo.xml` files verified via `agents/verify_tripinfo.py` (`exact_match = True`, `max|d_wait| = 0.0050 s`, `max|d_travel| = 0.0050 s`, `max|d_maxW| = 0.0000 s`; saved in `results/final_goal1/tripinfo_verification.csv`).
+
+### 7.1 Clean Hold-Out, Sensor Noise (Option A), and 10-min AI Outage (45 Runs/Controller)
+
+| Condition | Controller | Scenario | Avg Wait (s) | Max Wait Mean / Worst (s) | Throughput (veh/h) | Recalls/h | Teleports | Collapsed | Safety Viol |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Clean hold-out | `actuated_dual_ring` | morning | 35.60 ± 1.76 | 192.87 / 228.0 | 2722.13 | 0.00 | 0 | 0/15 | 0 |
+| Clean hold-out | `actuated_dual_ring` | evening | 36.27 ± 1.51 | 190.53 / 245.0 | 2731.60 | 0.00 | 0 | 0/15 | 0 |
+| Clean hold-out | `actuated_dual_ring` | offpeak | 15.61 ± 0.77 | 95.00 / 118.0 | 1137.07 | 0.00 | 0 | 0/15 | 0 |
+| **Clean hold-out** | **`actuated_dual_ring`** | **ALL (45)** | **29.16 ± 9.79** | **159.47 / 245.0** | **2196.93** | **0.00** | **0** | **0/45** | **0** |
+| Clean hold-out | `stage_d_v2` | morning | 33.93 ± 1.18 | 179.13 / 212.0 | 2723.73 | 0.00 | 0 | 0/15 | 0 |
+| Clean hold-out | `stage_d_v2` | evening | 34.18 ± 1.39 | 182.20 / 212.0 | 2732.73 | 0.00 | 0 | 0/15 | 0 |
+| Clean hold-out | `stage_d_v2` | offpeak | 15.87 ± 0.72 | 97.07 / 137.0 | 1137.40 | 0.00 | 0 | 0/15 | 0 |
+| **Clean hold-out** | **`stage_d_v2`** | **ALL (45)** | **27.99 ± 8.74** | **152.80 / 212.0** | **2197.96** | **0.00** | **0** | **0/45** | **0** |
+| Noise (10% stop-bar blind, Opt A) | `actuated_dual_ring_noisy` | ALL (45) | 30.04 ± 9.34 | 173.09 / 247.0 | 2195.93 | 21.31 | **0** | 0/45 | 0 |
+| Noise (10% stop-bar blind, Opt A) | `stage_d_v2_noisy` | ALL (45) | **29.24 ± 8.31** | **168.09 / 259.0** | **2197.24** | 21.47 | **0** | 0/45 | 0 |
+| 10-min AI outage | `stage_d_v2_outage_10m` | ALL (45) | **28.20 ± 8.93** | **156.18 / 253.0** | **2198.73** | 0.00 | **0** | 0/45 | 0 |
+
+### 7.2 Seed-Paired Comparison (`stage_d_v2` vs `actuated_dual_ring` on Fresh Seeds)
+
+| Comparison | Scenario | Cand Wait (s) | Ref Wait (s) | Paired Δ Wait (s) | % Change | Wins | Paired Δ Max Wait (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Clean `stage_d_v2` vs `actuated_dual_ring` | morning | 33.93 | 35.60 | -1.66 ± 1.37 | -4.67% | 14/15 | -13.73 |
+| Clean `stage_d_v2` vs `actuated_dual_ring` | evening | 34.18 | 36.27 | -2.09 ± 1.90 | -5.77% | 12/15 | -8.33 |
+| Clean `stage_d_v2` vs `actuated_dual_ring` | offpeak | 15.87 | 15.61 | +0.26 ± 0.58 | +1.66% | 4/15 | +2.07 |
+| **Clean `stage_d_v2` vs `actuated_dual_ring`** | **ALL (45)** | **27.99** | **29.16** | **-1.17 ± 1.71** | **-4.00%** | **30/45** | **-6.67** |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | morning | 34.74 | 36.30 | -1.56 ± 1.54 | -4.29% | 11/15 | -16.47 |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | evening | 35.23 | 36.68 | -1.45 ± 1.60 | -3.96% | 12/15 | +0.27 |
+| Noisy (Opt A) `stage_d_v2` vs `actuated` | offpeak | 17.74 | 17.14 | +0.60 ± 0.77 | +3.49% | 4/15 | +1.20 |
+| **Noisy (Opt A) `stage_d_v2` vs `actuated`** | **ALL (45)** | **29.24** | **30.04** | **-0.80 ± 1.66** | **-2.67%** | **27/45** | **-5.00** |
+| 10-min outage vs clean `actuated_dual_ring` | ALL (45) | 28.20 | 29.16 | -0.96 ± 1.70 | -3.29% | 30/45 | -3.29 |
+| 10-min outage vs clean `stage_d_v2` | ALL (45) | 28.20 | 27.99 | +0.21 ± 1.26 | +0.73% | 18/45 | +3.38 |
+
+### 7.3 Corridor Stress Suite (Morning Base, 15 Fresh Seeds Each, Option A Default)
+
+| Stress Case | Actuated Wait (s) | Stage D v2 Wait (s) | Paired Δ Wait (s) | % Change | Stage D Wins | Actuated / Stage D Tel | Collapsed | Safety Viol | Recalls/h (Act / SD) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `+20% Demand` | 45.29 | 42.78 | -2.52 ± 2.80 | -5.56% | 12/15 | 0 / 0 | 0/15 / 0/15 | 0 / 0 | 0.00 / 0.00 |
+| `+35% Demand` | 55.20 | 52.94 | -2.26 ± 3.42 | -4.09% | 10/15 | 0 / 0 | 0/15 / 0/15 | 0 / 0 | 0.00 / 0.00 |
+| `15m Main Surge` | 40.60 | 37.91 | -2.69 ± 2.46 | -6.64% | 14/15 | 0 / 0 | 0/15 / 0/15 | 0 / 0 | 0.00 / 0.00 |
+| `15m Lane Block` | 68.17 | 61.43 | -6.73 ± 7.39 | -9.88% | 11/15 | **40 / 32** | 0/15 / 0/15 | 0 / 0 | 2.73 / 2.67 |
+| `25% Right Turns` | 38.94 | 36.57 | -2.36 ± 1.68 | -6.07% | 14/15 | 0 / 0 | 0/15 / 0/15 | 0 / 0 | 0.00 / 0.00 |
+
+- *Honest note on `15m Lane Block` teleports:* Closing `J1_to_J2_1` for 15 minutes caused physical queue spillback teleports on **both** controllers (`S1_to_J1_0` / `NB_SL`: `48`, `J1_to_J2_0`: `11`, `S1_to_J1_1` / `NB_R`: `6`, `J1_to_J2_2`: `5`, `J1_to_J2_1`: `2`; `J1`: `29` vs `25`, `J2`: `11` vs `7`). This is a physical capacity blockage, not a detector bug.
+
+### 7.4 Correlated 10% Sensor Failure Test (Both Stop-Bar AND Upstream Blind to Same 10% of Cars)
+
+| Condition | Controller | Avg Wait (s) | Max Wait Mean / Worst (s) | Throughput (veh/h) | Recalls/h | Teleports (M / E / O = Total) | Collapsed | Safety Viol |
+|---|---|---:|---:|---:|---:|---|---:|---:|
+| Correlated + Option A | `actuated_dual_ring_corr_opt_a` | 30.71 | 376.53 / 602.0 | 2195.84 | **0.00** | 45 / 42 / 63 = **150** | 0/45 | 0 |
+| Correlated + Option A | `stage_d_v2_corr_opt_a` | 29.60 | 366.98 / 579.0 | 2197.64 | **0.00** | 25 / 31 / 64 = **120** | 0/45 | 0 |
+| Correlated + No Recall | `actuated_dual_ring_corr_no_recall` | 30.65 | 377.11 / 628.0 | 2196.38 | **0.00** | 31 / 33 / 58 = **122** | 0/45 | 0 |
+| Correlated + No Recall | `stage_d_v2_corr_no_recall` | 29.80 | 376.51 / 609.0 | 2199.58 | **0.00** | 41 / 29 / 46 = **116** | 0/45 | 0 |
+
+- **Why this happens:** When both the stop-bar presence loop and the upstream counter miss the exact same vehicle, Option A's entry-exit balance stays `0` and it fires **`0.00` recalls/hour** — leaving it no safer than having no recall at all. *(The `150` vs `122` gap on Actuated is stochastic RNG-stream shift from Option A calling `scale_count` on visible cars.)*
+- **Where the teleports occur (`results/final_goal1/teleport_locations.csv`):**
+  - `corr_opt_a` (`270` total): **`266/270` (`98.5%`) on right-turn lanes**, **`202/270` (`74.8%`) on cross-street right turns (`NB_R`/`SB_R`)** — top spots: `J1 SB_R` (`43`), `J1 NB_R` (`36`), `J3 NB_R` (`34`), `J3 SB_R` (`34`), `J2 NB_R` (`29`), `J2 SB_R` (`26`), `J3 EB_R` (`20`), `J1 WB_R` (`16`).
+  - `corr_no_recall` (`238` total): **`233/238` (`97.9%`) on right-turn lanes**, **`186/238` (`78.2%`) on cross-street right turns (`NB_R`/`SB_R`)** — top spots: `J1 SB_R` (`37`), `J1 NB_R` (`34`), `J3 NB_R` (`32`), `J2 NB_R` (`31`), `J2 SB_R` (`30`), `J3 SB_R` (`22`), `J3 EB_R` (`16`).
+- **Status:** Not silently fixed and no safety rules changed. Proposed options for owner decision:
+  1. **Hardware redundancy (diverse upstream sensor):** Keep Option A and use a *different* physical modality upstream (e.g., radar/thermal or inductive loop separate from stop-bar camera) so failures are uncorrelated.
+  2. **Hybrid Option A + long-interval blind safety net on right turns only:** Keep Option A for all movements plus a `240 s` blind probe *only* on sparse right-turn movements (`NB_R/SB_R/EB_R/WB_R`), since `98%+` of correlated teleports occurred there (would need re-testing to measure off-peak cost; likely much cheaper than all-8-movement `240 s` probe).
+  3. **Fixed-time / minimum-recall fallback during suspected camera occlusion/weather:** Only switch to periodic recall when environmental/camera-confidence alerts drop.
+
+### 7.5 Frozen Bundle & SHA-256 (`results/final_goal1/SHA256SUMS.txt`)
+
+- **Bundle zip (local, gitignored per model-artifact policy):** `results/final_goal1/v3_final_candidate_bundle.zip` (`948411` bytes) — contains checkpoint + `config/settings.toml` + canonical `network/synthetic_3j.{net,tll}.xml` + `manifest.json`.
+- **SHA-256 hashes:**
+  - `v3_final_candidate_bundle.zip`: `9fc29ae97e76436c59b6d4caf157886fabdf900e4d4c9229c0ff7dbd120c32cd`
+  - `frozen_stage_d_v2_seed2000_51200.zip`: `d181ea4562199a77289ad2e67eda1da2399fd56f1e6fae748284882bc12114b5`
+  - `config/settings.toml`: `ca13a37df97f3efe2aee328319c9853af8cd468fd9f11f53a714e32638fe1b5d`
+  - `network/synthetic_3j.net.xml`: `bcddcaa570e9dd09aae30710773619dd100020c92e58d4e528145f22464d12b9`
+  - `network/synthetic_3j.tll.xml`: `4f40921c0ba99319b8fed3cb1a987260b1fd75f5cb6bd6259c4493f2f114dd00`
+  - `v3_final_candidate_manifest.json`: `39244b4218bff5e6c37d3ffbb370233a2772ad205f564e3baf0acfc7cd6a387f`
+- **Chart:** `results/final_goal1/goal1_summary.png`
+

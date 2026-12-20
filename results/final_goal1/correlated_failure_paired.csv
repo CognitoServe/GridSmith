@@ -1,0 +1,9 @@
+comparison,controller,baseline_controller,scenario,n,cand_wait,ref_wait,d_wait,d_wait_std,pct,ctrl_wins,base_wins,ties,d_maxw,cand_tel,ref_tel
+corr_opt_a_sd_vs_act,stage_d_v2_corr_opt_a,actuated_dual_ring_corr_opt_a,evening,15,34.55,36.55,-1.99,1.49,-5.46,13,1,1,-37.0,31,42
+corr_opt_a_sd_vs_act,stage_d_v2_corr_opt_a,actuated_dual_ring_corr_opt_a,morning,15,34.69,36.19,-1.5,1.76,-4.15,13,2,0,-20.07,25,45
+corr_opt_a_sd_vs_act,stage_d_v2_corr_opt_a,actuated_dual_ring_corr_opt_a,offpeak,15,19.55,19.41,0.14,1.82,0.73,8,7,0,28.4,64,63
+corr_opt_a_sd_vs_act,stage_d_v2_corr_opt_a,actuated_dual_ring_corr_opt_a,ALL,45,29.6,30.71,-1.12,1.9,-3.64,34,10,1,-9.56,120,150
+corr_norec_sd_vs_act,stage_d_v2_corr_no_recall,actuated_dual_ring_corr_no_recall,evening,15,35.02,36.72,-1.71,1.67,-4.65,13,2,0,28.53,29,33
+corr_norec_sd_vs_act,stage_d_v2_corr_no_recall,actuated_dual_ring_corr_no_recall,morning,15,35.02,36.12,-1.1,1.74,-3.05,11,4,0,-10.33,41,31
+corr_norec_sd_vs_act,stage_d_v2_corr_no_recall,actuated_dual_ring_corr_no_recall,offpeak,15,19.36,19.11,0.25,0.88,1.31,8,7,0,-20.0,46,58
+corr_norec_sd_vs_act,stage_d_v2_corr_no_recall,actuated_dual_ring_corr_no_recall,ALL,45,29.8,30.65,-0.85,1.67,-2.78,32,13,0,-0.6,116,122

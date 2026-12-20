@@ -1065,3 +1065,21 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * **Option B (`detector_health`, `180 s` zero-detection + `>= 15` busy sibling vehicles):** Failed teleport check (**`3` teleports** on `actuated_dual_ring`, **`7` teleports** on `stage_d_v2`) because stray visible vehicles travelling along a `~485 m` approach reset the silence timer while an invisible car waited at the stopbar, and cost **`+8.30% / +8.44%`** in clean traffic (`~53` triggers/h on normal quiet minor lanes).
   * **Option C (`blind_probe` `180 s` / `240 s`, terminating immediately when no motion occurs once hard Safety Rule 4 `min_green = 8 s` is met):** Eliminated teleports (**`0 / 0`**), but missed the `< 3%` normal-cost target on both intervals (`180 s`: **`+10.88% / +10.62%`**, `~68/h`; `240 s`: **`+5.23% / +6.54%`**, `~39/h`, worst noisy wait reaching `514 s` on `Stage D v2`).
 * **Default Switched (`mode = "accounting"` in `config/settings.toml` & `network/layout_slip_right/settings.toml`, documented in `AGENTS.md` Rule 8):** Empty minor arms stay 100% skipped in clean traffic (`0.00/h` overhead) while unseen vehicles caught between upstream/downstream loop counts are rescued after `60 s` with `0` teleports. *Honest note:* Option A requires upstream/downstream loop counts independent of stopbar presence failure (`accounting_upstream_independent = true`); if both sensors drop the exact same 10% of cars, invisible cars cannot be counted entering.
+
+---
+
+## 2026-12-20 — Goal 1 Fresh Seed Set ("final-final seeds")
+
+* **15 brand-new never-used seeds (generated strictly for final-final Goal 1 locking, NEVER used for tuning):**
+  `[410113, 415217, 420319, 425429, 430531, 435641, 440759, 445867, 450977, 456083, 461191, 466301, 471419, 476527, 481639]`
+* **Disjointness proof:** Word-boundary `git grep -E` and full workspace scan across `.log/.txt/.md/.toml/.py/.csv/.json` and all filenames returned **0 hits** for all 15 seeds, their `seed + 10000` sensor-noise seeds (`420113..491639`), and their `seed + 99001` surge seeds (`509114..580640`). They are also strictly disjoint from prior eval/val/test seeds (`42..999`), `rl_vec_env.py` training seeds (`1,000..~94,000`), and `stage_d_env.py` training seeds (`1,000,000..~3,010,000`).
+
+### Goal 1 Final-Final Results (15 Never-Used Seeds, Option A Default, Tag `v3-final-candidate`)
+
+* **Clean hold-out (`45` runs/ctrl, `0` tel/col/viol, `0.00/h` recalls):** `stage_d_v2` **`27.99 s`** vs `actuated_dual_ring` `29.16 s` (**`-1.17 s`**, **`-4.00%`**, wins **`30/45`** — M `14/15` `-1.66 s`, E `12/15` `-2.09 s`, O `4/15` `+0.26 s`).
+* **Independent-upstream sensor noise (`10%` stop-bar blind, Option A):** **`29.24 s`** vs `30.04 s` (**`-0.80 s`**, **`-2.67%`**, wins **`27/45`**, **`0` teleports**, `21.47 / 21.31` recalls/h).
+* **10-min AI outage (`t = 1500..2100 s`):** **`28.20 s`** vs clean actuated `29.16 s` (**`-0.96 s`**, **`30/45`** wins, **`0` teleports**); vs clean `stage_d_v2` `+0.21 s` (`+0.73%`).
+* **Stress suite (morning, 15 fresh seeds):** Stage D v2 wins all 5 (`+20%`: `-5.56%`, `12/15`, `0` tel; `+35%`: `-4.09%`, `10/15`, `0` tel; `15m surge`: `-6.64%`, `14/15`, `0` tel; `25% right`: `-6.07%`, `14/15`, `0` tel; `15m lane block`: `-9.88%`, `11/15`, **`32` vs `40` physical-blockage teleports**, mostly `S1_to_J1_0` / `NB_SL`: `48`).
+* **Correlated 10% failure (both stop-bar AND upstream blind to same cars):** Option A fires **`0.00/h`** and **fails completely** (`stage_d_v2`: **`120`** vs `116` no-recall; `actuated`: **`150`** vs `122` no-recall; `98.5%` on right turns, `74.8%` on `NB_R/SB_R`). NOT fixed silently; 3 options proposed in `results/final/FINAL_RESULTS.md` Section 7.4.
+* **Independent XML check:** `555/555` raw SUMO `tripinfo.xml` files verified (`exact_match = True`, `max|d_wait| = 0.0050 s`, `max|d_travel| = 0.0050 s`, `max|d_maxW| = 0.0000 s`).
+* **Frozen bundle & SHA-256:** `results/final_goal1/v3_final_candidate_bundle.zip` (`9fc29ae97e76436c59b6d4caf157886fabdf900e4d4c9229c0ff7dbd120c32cd`); hashes recorded in `results/final_goal1/SHA256SUMS.txt`.

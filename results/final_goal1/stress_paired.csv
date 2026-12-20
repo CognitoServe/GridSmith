@@ -1,0 +1,6 @@
+comparison,controller,baseline_controller,scenario,n,cand_wait,ref_wait,d_wait,d_wait_std,pct,ctrl_wins,base_wins,ties,d_maxw,cand_tel,ref_tel
+stress_plus_20pct,stage_d_v2_plus_20pct,actuated_dual_ring_plus_20pct,ALL,15,42.78,45.29,-2.52,2.8,-5.56,12,3,0,-4.33,0,0
+stress_plus_35pct,stage_d_v2_plus_35pct,actuated_dual_ring_plus_35pct,ALL,15,52.94,55.2,-2.26,3.42,-4.09,10,5,0,-1.47,0,0
+stress_surge_15min,stage_d_v2_surge_15min,actuated_dual_ring_surge_15min,ALL,15,37.91,40.6,-2.69,2.46,-6.64,14,1,0,-1.2,0,0
+stress_lane_blocked_15min,stage_d_v2_lane_blocked_15min,actuated_dual_ring_lane_blocked_15min,ALL,15,61.43,68.17,-6.73,7.39,-9.88,11,4,0,-1.53,32,40
+stress_right_25pct,stage_d_v2_right_25pct,actuated_dual_ring_right_25pct,ALL,15,36.57,38.94,-2.36,1.68,-6.07,14,1,0,5.07,0,0

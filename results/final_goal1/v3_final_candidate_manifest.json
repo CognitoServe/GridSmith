@@ -1,0 +1,43 @@
+{
+  "tag": "v3-final-candidate",
+  "created_utc": "2026-12-20T11:03:13.527434+00:00",
+  "base_git_commit": "ef3d4e18f757789cce9783921fe2ffd67bba95a1",
+  "model": "Stage D v2 (seed 2000, stage_d_51200_steps, no countdown)",
+  "recall_default": "Option A (mode='accounting', accounting_timeout_s=60, accounting_zone_m=100.0, accounting_upstream_independent=true)",
+  "final_final_seeds": [
+    410113,
+    415217,
+    420319,
+    425429,
+    430531,
+    435641,
+    440759,
+    445867,
+    450977,
+    456083,
+    461191,
+    466301,
+    471419,
+    476527,
+    481639
+  ],
+  "tripinfo_verified_files": 555,
+  "files": {
+    "frozen_stage_d_v2_seed2000_51200.zip": {
+      "sha256": "d181ea4562199a77289ad2e67eda1da2399fd56f1e6fae748284882bc12114b5",
+      "bytes": 1047652
+    },
+    "config/settings.toml": {
+      "sha256": "ca13a37df97f3efe2aee328319c9853af8cd468fd9f11f53a714e32638fe1b5d",
+      "bytes": 26255
+    },
+    "network/synthetic_3j.net.xml": {
+      "sha256": "bcddcaa570e9dd09aae30710773619dd100020c92e58d4e528145f22464d12b9",
+      "bytes": 35714
+    },
+    "network/synthetic_3j.tll.xml": {
+      "sha256": "4f40921c0ba99319b8fed3cb1a987260b1fd75f5cb6bd6259c4493f2f114dd00",
+      "bytes": 4830
+    }
+  }
+}
