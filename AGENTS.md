@@ -15,6 +15,10 @@ Success means: in the same simulated traffic, our AI signals beat fixed-timer si
 * Some of Chandigarh's signalised junctions are roundabouts with lights. Model them as signalised junctions.
 * Out of scope for now: the whole city, Mohali/Panchkula, real camera feeds, mobile apps, rerouting, emergency vehicles. Do NOT add these unless the owner asks.
 
+## Roadmap
+
+See [notes/ROADMAP.md](notes/ROADMAP.md) for the approved multi-step roadmap (Goal 1: lock Stage D v2 + Option A on fresh seeds; Goal 2: 6-junction Chandigarh OSM map; Goal 3: real traffic counts & calibration; Goal 4: retune & test on Chandigarh; Goal 5: Three.js 3D demo) and known risks.
+
 ## 3\. Tech stack
 
 * **SUMO**: traffic simulator
