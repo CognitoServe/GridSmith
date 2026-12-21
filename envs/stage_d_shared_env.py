@@ -649,6 +649,7 @@ def evaluate_shared_ppo_episode(
     blocked_lane_cfg: Optional[dict[str, Any]] = None,
     step_hook: Optional[Callable[[int, Any, dict[str, str], CoordinatedActuatedGridController], None]] = None,
     extra_sumo_args: Optional[list[str]] = None,
+    sensor_feed_override: Optional[SensorFeed] = None,
 ) -> dict[str, Any]:
     """Evaluate parameter-shared Stage D policy on one 3x2 grid episode with robustness hooks."""
     st_cfg = cfg["signal_timings"]
@@ -656,7 +657,7 @@ def evaluate_shared_ppo_episode(
     ti_path = Path(tripinfo_file) if tripinfo_file is not None else (Path(tmp_ctx.name) / "ti.xml")
     ti_path.parent.mkdir(parents=True, exist_ok=True)
 
-    sensor = SensorFeed(sensor_noise_cfg)
+    sensor = sensor_feed_override if sensor_feed_override is not None else SensorFeed(sensor_noise_cfg)
     ctrl = CoordinatedActuatedGridController(
         specs, cfg, auto_update=False,
         sensor_noise_cfg=sensor_noise_cfg,
@@ -664,6 +665,8 @@ def evaluate_shared_ppo_episode(
         backstop_interval_s=backstop_interval_s,
         backstop_movements=backstop_movements,
     )
+    if sensor_feed_override is not None:
+        ctrl.sensor = sensor_feed_override
     tracker = _SharedCycleTracker(specs, sensor)
     auditor = GridSafetyAuditor(
         specs, int(st_cfg["yellow_time"]), int(st_cfg["all_red_time"]),
@@ -884,6 +887,7 @@ def evaluate_shared_ppo_episode(
         "disqualified": disq,
         "recall_triggers": int(ctrl.recall_triggers),
         "backstop_triggers": int(ctrl.backstop_triggers),
+        "backstop_by_jm": dict(ctrl.backstop_by_jm),
         "max_internal_fullness": round(float(max_internal_fullness), 4),
         "internal_over80_samples": int(internal_over80_ticks),
     }

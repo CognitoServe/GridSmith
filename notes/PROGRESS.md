@@ -46,3 +46,50 @@
 
 - **Problems fixed during Part 1:** (1) Initial FT sweep starved cross roads -> added balanced peak-split refinement. (2) One-line pandas merge suffix bug at the very end of `stage2b_eval_gate_a.py` after all 405 sims completed -> fixed in both `stage2b_eval_gate_a.py` and `stage4_final_verify.py` and aggregated from saved CSV.
 - **Wall-clock time (Part 1):** Diagnostics ~1 min, FT sweeps ~17 min, shared PPO training (3 seeds) ~123 min, Stage 2b eval (405 runs) ~22 min (total ~2h43m).
+
+---
+
+## PART 2: Robustness & Safety Layer (Stage 3) — **PAUSED AT GATE B (Awaiting Owner Decision)**
+
+Tested validation-selected `shared_stage_d` (`seed_740000`, no retraining) vs `actuated_dual_ring` using deterministic SHA-256 vehicle visibility (`DeterministicHashSensorFeed`) on Stage 3 val (`s3_val_5 = [810113..818531]`) and test (`s3_test_10 = [820113..839091]`). **Pedestrians are NOT modelled.**
+
+### 1. Why Actuated Got `150` Teleports with Option A vs `122` Without Recall (`synthetic_3j` Goal 1b Proof)
+- **Not a recall logic bug (both fired `0.00/h` recalls).** Proved bit-for-bit in Goal 1b (`notes/experiment_log.md`): `SensorFeed`'s shared RNG + early upstream `is_visible()` calls inside Option A shifted which random 10% of cars became invisible (`teleport` correlation `r = 0.0602`). Using hash-based order-independent visibility + an isolated accounting RNG made `no_recall` and `opt_a` bit-for-bit identical (`IDENTICAL = True` on 5/5 extreme seeds).
+
+### 2. Correlated 10% Failure Safety-Layer Trade-Off (`s3_val_5`, 300 runs, `min_green = 8 s` UNCHANGED)
+
+| Safety Layer | Corr 10% Tel (`Act / AI`) | Clean Delay `bl` (`Act / AI`) | Clean Extra Cost (`Act / AI`) | Backstop Firings/h (`Act / AI`) | Hits `0 tel` AND `< 3%`? |
+|---|---:|---:|---:|---:|---|
+| `optA_only` *(current default)* | `114 / 100` | `62.27 / 47.47 s` | `0.00% / 0.00%` | `0.00 / 0.00` | **NO** (teleports) |
+| `optA_r4_240` | `3 / 2` | `66.45 / 51.18 s` | `+6.71% / +7.82%` | `81.33 / 82.20` | **NO** (both) |
+| `optA_r4_180` | `2 / 2` | `66.21 / 52.37 s` | `+6.32% / +10.33%` | `135.07 / 136.93` | **NO** (both) |
+| `optA_m6_240` | `2 / 0` | `66.03 / 51.58 s` | `+6.04% / +8.66%` | `84.60 / 83.60` | **NO** (Act tel=2, cost>3%) |
+| **`optA_m6_180`** | **`0 / 0`** | **`67.15 / 53.38 s`** | **`+7.83% / +12.45%`** | `141.40 / 143.73` | **NO** (cost `> 3%`) |
+
+- **Lane breakdown (`optA_m6_180`, 4,277 clean firings):** **`95.6%` on right turns** (`NE_R 32.2%`, `SW_R 30.9%`, `SE_R 16.3%`, `NW_R 16.2%`), `4.5%` on cross SL (`NE_SL 2.4%`, `SW_SL 2.1%`).
+- **Why Gate B STOPS here:** As instructed, *"If no layer reaches 0 teleports under correlated failure at less than 3% cost, report the trade-off table and STOP at Gate B for my decision."* Hard `min_green = 8 s` forces every sparse right-turn probe to burn `8 s` green + `6 s` clearance = `14 s`. Even WITH `optA_m6_180`, `shared_ai` (`53.38 s`) still beats `optA_m6_180 actuated` (`67.15 s`, **`-20.5%`**) and clean `actuated` (`62.27 s`, **`-14.3%`**).
+
+### 3. All Other Robustness Tests (`s3_test_10`, 390 runs + 24-hour run — ALL PASSED)
+
+| Test Suite | Actuated `bl_delay` (s) | Shared AI `bl_delay` (s) | AI vs Actuated | Tel (`Act / AI`) | Col (`Act / AI`) | Viol (`Act / AI`) | Collapsed (`Act / AI`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Clean (30 runs/ctrl) | `62.01` | **`47.69`** | **`-23.1%`** | `0 / 0` | `0 / 0` | `0 / 0` | `0 / 0` |
+| Sensor noise (indep. upstream, Option A) | `61.03` | **`50.44`** | **`-17.4%`** | **`0 / 0`** | `0 / 0` | `0 / 0` | `0 / 0` |
+| AI outage (10 min -> actuated fallback) | — | **`50.43`** | `-18.7%` vs clean Act | `0` | `0` | `0` | `0` |
+| Comm loss: 1 junction (`D2`) | — | **`48.22`** | `-22.2%` vs clean Act | `0` | `0` | `0` | `0` |
+| Comm loss: all 6 junctions | — | **`49.24`** | `-20.6%` vs clean Act | `0` | `0` | `0` | `0` |
+| Dead detector (`D2`, 15 min fallback) | `63.26` | **`49.22`** | **`-22.2%`** | `0 / 0` | `0 / 0` | `0 / 0` | `1 / 0` |
+| Stress `+20%` (morning, 10 seeds) | `172.15` | **`83.18`** | **`-51.7%`** | `0 / 0` | `0 / 0` | `0 / 0` | **`10 / 0`** |
+| Stress `+35%` (morning, 10 seeds) | `271.96` | **`118.84`** | **`-56.3%`** | `0 / 0` | `0 / 0` | `0 / 0` | **`10 / 2`** |
+| Stress `15-min surge` | `117.19` | **`71.68`** | **`-38.8%`** | `0 / 0` | `0 / 0` | `0 / 0` | `2 / 0` |
+| Stress `25% right turns` | `99.73` | **`76.19`** | **`-23.6%`** | `0 / 0` | `0 / 0` | `0 / 0` | `2 / 0` |
+| Stress `15-min lane block` (`D2_to_D1_1`) | `90.24` | **`66.86`** | **`-25.9%`** | `17 / 20` *(physical blockage)* | `0 / 0` | `0 / 0` | `1 / 0` |
+| 24-hour run (`43,363` veh) | `43.85` (peak `107.90`) | **`37.91`** (peak **`77.43`**) | **`-13.5%` / `-28.2%` peak** | `0 / 0` | `0 / 0` | `0 / 0` | `0 / 0` |
+| EV baseline (`20` EVs, priority OFF) | EV `270.90 s` / oth `85.69 s` | EV **`234.68 s`** / oth **`63.11 s`** | — | `0 / 0` | `0 / 0` | `0 / 0` | `0 / 0` |
+| EV legal priority ON *(yellow/AR/minG intact)* | EV `254.35 s` / oth `152.39 s` | EV **`219.67 s`** (`-15.0 s`) / oth `69.86 s` (`+6.8 s`) | — | **`3 / 0`** | `0 / 0` | `0 / 0` | **`5 / 0`** |
+
+- **Honest EV note:** Our soft cap-trimming priority hook clipped rival `actuated` movements down to `8 s`, collapsing `actuated` (`5/5`, `3` tel), whereas `shared_ai` absorbed it cleanly (`0/5` collapses, `0` tel, EV travel **`-15.01 s`**, other traffic `+6.75 s`).
+- **Known limitation:** Pedestrians are NOT modelled. Correlated 10% sensor failure requires either redundant sensors (keeping `Option A` alone at `0%` cost) OR accepting `optA_m6_180`'s `+7.8–12.5%` clean-traffic cost to guarantee `0` teleports under `min_green = 8 s`.
+- **Wall-clock time (Part 2):** `41m01s`.
+- **Charts & CSVs:** `results/chandigarh_3x2/stage3/` (`stage3_safety_tradeoff.png`, `stage3_24h_hourly.png`, `stage3_backstop_lane_breakdown.csv`, `stage3_safety_layer_val_summary.csv`, `stage3_robust_test_summary.csv`).
+

@@ -16,6 +16,14 @@ results/final_goal1/tripinfo/
 results/final_goal1/stress_routes/
 results/final_goal1b/tripinfo/
 results/chandigarh_3x2/tripinfo/
+results/chandigarh_3x2/stage2b/tripinfo_*/
+results/chandigarh_3x2/stage2b/stage_d_shared/seed_*/val_tripinfo/
+results/chandigarh_3x2/stage3/tripinfo/
+results/chandigarh_3x2/stage4/tripinfo/
+demand/chandigarh_3x2/s2b_val/
+demand/chandigarh_3x2/s2b_test/
+demand/chandigarh_3x2/stage3/
+demand/chandigarh_3x2/s4_final/
 demand/chandigarh_3x2/val/
 demand/chandigarh_3x2/eval/
 

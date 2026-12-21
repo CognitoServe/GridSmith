@@ -18,9 +18,9 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
    - Demand locked BEFORE any AI (`morning 825/300/165`, `evening 300/825/165`, `offpeak 225/225/66 vph`; `notes/stage2_demand_lock.md`).
    - Added `collisions` disqualification metric + 6-junction 4-neighbour dual-ring env (`envs/grid_3x2_env.py`, `envs/stage_d_grid_env.py`, `envs/stage_d_shared_env.py`).
    - Parameter-shared 6-junction Stage D (`104-D → 16-D`, 3 seeds) **PASSED Gate A** on 15 fresh seeds (`s2b_test_15`, burned): **`49.44 ± 1.39 s`** backlog-inclusive delay vs `actuated_dual_ring` **`62.34 s`** (**`-20.70%`**, 95% CI `[-25.51%, -16.07%]`, **`43/45` wins**, **`0/135` collapses**, `0` tel/col/viol). Beat `fair_coordinated_ft` (`75.13 s`, `7` collapses), `frozen_stage_d_v2_zeroshot` (`57.13 s`, `1` collapse), and `retuned_joint_3seed` (`65.99 ± 8.61 s`, `2.0` collapses/45). See `notes/PROGRESS.md`.
-3. **Stage 3 — Robustness** (`STATUS: in progress`):
-   - Sensor noise, correlated 10% failure, Option A + targeted backstop (`T = 180, 240 s`), AI outage fallback, `+20%` and `+35%` demand, lane block, 24-hour time-varying run. Target: `0` teleports, `< 3%` normal wait cost.
-   - Includes `150 vs 122` diagnosis summary (already proved in Goal 1b: shared-RNG ordering artifact in `SensorFeed`).
+3. **Stage 3 — Robustness** (`STATUS: paused at Gate B — awaiting owner decision`):
+   - **All robustness tests PASSED** (`shared_ai` vs `actuated`, `s3_test_10`, `390` runs + 24h `43,363` veh): clean `-23.1%`, noise `-17.4%` (`0` tel), 10m AI outage `50.43 s`, comm loss (`D2` `48.22 s`, all-6 `49.24 s`), 15m dead detector `49.22 s`, stress `+20%` `-51.7%` (`0/10` vs `10/10` collapsed), `+35%` `-56.3%` (`2/10` vs `10/10`), surge `-38.8%`, `25%` right `-23.6%`, 24h peak-hour wait `77.43 s` vs `107.90 s` (`0` tel/col/viol).
+   - **Gate B stop condition triggered:** Under correlated 10% failure, **no layer achieves `0` teleports at `< 3%` clean wait cost** with `min_green = 8 s` (`optA_only`: `114/100` tel, `0.00%` cost; `optA_m6_180`: `0/0` tel, **`+7.83% / +12.45%`** cost, `95.6%` right-turn firings). Awaiting owner decision to proceed to Stage 4 & 3D demo.
 4. **Stage 4 — Final Freeze & Review** (`STATUS: pending`):
    - Freeze, SHA-256 hash, tag. Hold-out on never-used seeds, paired 95% CIs, hack checks, raw XML verification, tests, commit, push, honest report.
 5. **3D Demo** (`STATUS: separate later prompt`):

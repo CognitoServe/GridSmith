@@ -276,7 +276,6 @@ def _run_one_task(task: dict[str, Any]) -> dict[str, Any]:
     os.environ["LIBSUMO_AS_TRACI"] = "1"
     torch.set_num_threads(1)
     base_cfg = load_grid_config()
-    kind = str(task["kind"])
     model_path = task.get("model_path")
     ctrl_name = str(task["ctrl"])
     sc = str(task["scenario"])
@@ -338,12 +337,14 @@ def _run_one_task(task: dict[str, Any]) -> dict[str, Any]:
     else:
         model = PPO.load(str(model_path), device="cpu")
         hook = _ev_legal_preempt_hook_factory(ev_ids) if (ev_ids and task.get("ev_priority", False)) else None
+        sfeed = DeterministicHashSensorFeed(sn_cfg) if (sn_cfg is not None and task.get("det_hash", False)) else None
         r = evaluate_shared_ppo_episode(
             model, str(rp), seed, cfg, specs, warmup_s=warmup_s, total_s=total_s, tripinfo_file=str(ti),
             sensor_noise_cfg=sn_cfg, recall_mode_override=rec_mode,
             backstop_interval_s=bs_int, backstop_movements=bs_movs,
             outage_window_s=outage_w, comm_drop_junctions=comm_drop,
             dead_detector_window=dead_w, blocked_lane_cfg=blk_cfg, step_hook=hook,
+            sensor_feed_override=sfeed,
         )
 
     # Extra metrics (backlog-inclusive delay + EV travel time if applicable)
@@ -368,6 +369,7 @@ def _run_one_task(task: dict[str, Any]) -> dict[str, Any]:
         "backlog_incl_delay_s": round(xm["backlog_incl_delay_s"], 4),
         "recall_per_h": round(float(r["recall_triggers"]) / meas_h, 2),
         "backstop_per_h": round(float(r["backstop_triggers"]) / meas_h, 2),
+        "backstop_by_jm_json": json.dumps(r.get("backstop_by_jm", {})),
         "ev_travel_mean_s": round(float(np.mean(ev_durs)), 2) if ev_durs else np.nan,
         "ev_wait_mean_s": round(float(np.mean(ev_waits)), 2) if ev_waits else np.nan,
         "other_wait_mean_s": round(float(np.mean(other_waits)), 2) if other_waits else np.nan,

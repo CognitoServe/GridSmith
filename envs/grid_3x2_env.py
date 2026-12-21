@@ -1278,5 +1278,6 @@ def run_grid_episode(
         "disqualified": disqualified,
         "recall_triggers": int(getattr(controller, "recall_triggers", 0)),
         "backstop_triggers": int(getattr(controller, "backstop_triggers", 0)),
+        "backstop_by_jm": dict(getattr(controller, "backstop_by_jm", {})),
         "violations_sample": "; ".join(auditor.violations[:3]),
     }
