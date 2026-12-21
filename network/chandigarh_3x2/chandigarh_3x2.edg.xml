@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='utf-8'?>
+<edges>
+    <edge id="D_NW_to_D1" from="D_NW" to="D1" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D1_to_D_NW" from="D1" to="D_NW" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D1_to_D2" from="D1" to="D2" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D2_to_D1" from="D2" to="D1" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D2_to_D3" from="D2" to="D3" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D3_to_D2" from="D3" to="D2" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D3_to_D_SE" from="D3" to="D_SE" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="D_SE_to_D3" from="D_SE" to="D3" numLanes="3" speed="13.89" width="3.5" priority="3" name="Dakshin_Marg" />
+    <edge id="U_NW_to_U1" from="U_NW" to="U1" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U1_to_U_NW" from="U1" to="U_NW" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U1_to_U2" from="U1" to="U2" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U2_to_U1" from="U2" to="U1" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U2_to_U3" from="U2" to="U3" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U3_to_U2" from="U3" to="U2" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U3_to_U_SE" from="U3" to="U_SE" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="U_SE_to_U3" from="U_SE" to="U3" numLanes="2" speed="13.89" width="3.5" priority="3" name="Udyog_Path" />
+    <edge id="S1_SW_to_D1" from="S1_SW" to="D1" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="D1_to_S1_SW" from="D1" to="S1_SW" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="D1_to_U1" from="D1" to="U1" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="U1_to_D1" from="U1" to="D1" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="U1_to_S1_NE" from="U1" to="S1_NE" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="S1_NE_to_U1" from="S1_NE" to="U1" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sarovar_Path" />
+    <edge id="S2_SW_to_D2" from="S2_SW" to="D2" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="D2_to_S2_SW" from="D2" to="S2_SW" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="D2_to_U2" from="D2" to="U2" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="U2_to_D2" from="U2" to="D2" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="U2_to_S2_NE" from="U2" to="S2_NE" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="S2_NE_to_U2" from="S2_NE" to="U2" numLanes="2" speed="11.11" width="3.5" priority="2" name="Sukhna_Path" />
+    <edge id="S3_SW_to_D3" from="S3_SW" to="D3" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+    <edge id="D3_to_S3_SW" from="D3" to="S3_SW" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+    <edge id="D3_to_U3" from="D3" to="U3" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+    <edge id="U3_to_D3" from="U3" to="D3" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+    <edge id="U3_to_S3_NE" from="U3" to="S3_NE" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+    <edge id="S3_NE_to_U3" from="S3_NE" to="U3" numLanes="2" speed="11.11" width="3.5" priority="2" name="Chandi_Path" />
+</edges>

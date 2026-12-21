@@ -1,5 +1,7 @@
 # Final Results — Chandigarh 3-Junction AI Traffic Signals (Stage D v2)
 
+> **CLAIM LABEL:** *"Chandigarh-style simulation using real road geometry; traffic NOT validated against real counts."*
+
 ## 1. Frozen Controller Choice (Selected on Validation Seeds Only)
 
 - **Frozen model:** `results/final/frozen_stage_d_v2_seed2000_51200.zip` (copied from `results/stage_d_v2/seed_2000/best_stage_d_v2_ppo.zip`, training `seed 2000`, checkpoint `stage_d_51200_steps`, **no countdown**).

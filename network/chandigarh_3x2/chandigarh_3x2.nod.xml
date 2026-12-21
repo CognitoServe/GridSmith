@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<nodes>
+    <node id="D1" x="300.00" y="1565.85" type="traffic_light" tl="D1" />
+    <node id="D2" x="782.81" y="925.30" type="traffic_light" tl="D2" />
+    <node id="D3" x="1287.34" y="300.00" type="traffic_light" tl="D3" />
+    <node id="U1" x="1389.93" y="2352.36" type="traffic_light" tl="U1" />
+    <node id="U2" x="1894.47" y="1723.64" type="traffic_light" tl="U2" />
+    <node id="U3" x="2408.95" y="1107.41" type="traffic_light" tl="U3" />
+    <node id="D_NW" x="179.62" y="1725.56" type="priority" />
+    <node id="D_SE" x="1412.93" y="144.35" type="priority" />
+    <node id="U_NW" x="1264.75" y="2508.34" type="priority" />
+    <node id="U_SE" x="2537.13" y="953.88" type="priority" />
+    <node id="S1_SW" x="137.82" y="1448.82" type="priority" />
+    <node id="S1_NE" x="1552.11" y="2469.39" type="priority" />
+    <node id="S2_SW" x="620.36" y="808.64" type="priority" />
+    <node id="S2_NE" x="2056.92" y="1840.30" type="priority" />
+    <node id="S3_SW" x="1125.02" y="183.15" type="priority" />
+    <node id="S3_NE" x="2571.27" y="1224.26" type="priority" />
+</nodes>

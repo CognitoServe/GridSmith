@@ -1,0 +1,322 @@
+{
+  "origin_latlon": {
+    "lat": 30.718404833333334,
+    "lon": 76.78433116666666
+  },
+  "junctions_ll": {
+    "D1": [
+      30.720546,
+      76.773423
+    ],
+    "D2": [
+      30.714753,
+      76.778468
+    ],
+    "D3": [
+      30.709098,
+      76.78374
+    ],
+    "U1": [
+      30.727659,
+      76.784812
+    ],
+    "U2": [
+      30.721973,
+      76.790084
+    ],
+    "U3": [
+      30.7164,
+      76.79546
+    ]
+  },
+  "junctions_xy_m": {
+    "D1": [
+      300.0,
+      1565.85
+    ],
+    "D2": [
+      782.81,
+      925.3
+    ],
+    "D3": [
+      1287.34,
+      300.0
+    ],
+    "U1": [
+      1389.93,
+      2352.36
+    ],
+    "U2": [
+      1894.47,
+      1723.64
+    ],
+    "U3": [
+      2408.95,
+      1107.41
+    ]
+  },
+  "outer_stub_m": 200.0,
+  "lanes": {
+    "Dakshin_Marg": 3,
+    "Udyog_Path": 2,
+    "Cross_Paths": 2
+  },
+  "speeds_mps": {
+    "arterial": 13.89,
+    "cross": 11.11
+  },
+  "edge_lengths_m": {
+    "D1_to_D2": 779.7,
+    "D1_to_D_NW": 188.8,
+    "D1_to_S1_SW": 185.3,
+    "D1_to_U1": 1318.1,
+    "D2_to_D1": 779.7,
+    "D2_to_D3": 780.3,
+    "D2_to_S2_SW": 185.3,
+    "D2_to_U2": 1342.3,
+    "D3_to_D2": 780.3,
+    "D3_to_D_SE": 188.4,
+    "D3_to_S3_SW": 185.1,
+    "D3_to_U3": 1355.6,
+    "D_NW_to_D1": 188.8,
+    "D_SE_to_D3": 188.4,
+    "S1_NE_to_U1": 188.6,
+    "S1_SW_to_D1": 185.3,
+    "S2_NE_to_U2": 188.5,
+    "S2_SW_to_D2": 185.3,
+    "S3_NE_to_U3": 188.5,
+    "S3_SW_to_D3": 185.1,
+    "U1_to_D1": 1318.1,
+    "U1_to_S1_NE": 188.6,
+    "U1_to_U2": 783.4,
+    "U1_to_U_NW": 188.6,
+    "U2_to_D2": 1342.3,
+    "U2_to_S2_NE": 188.5,
+    "U2_to_U1": 783.4,
+    "U2_to_U3": 779.7,
+    "U3_to_D3": 1355.6,
+    "U3_to_S3_NE": 188.5,
+    "U3_to_U2": 779.7,
+    "U3_to_U_SE": 188.5,
+    "U_NW_to_U1": 188.6,
+    "U_SE_to_U3": 188.5
+  },
+  "tl_summary": {
+    "D1": {
+      "n_links": 18,
+      "groups": {
+        "ART_R": [
+          4,
+          13
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          3,
+          9,
+          10,
+          11,
+          12
+        ],
+        "CROSS_R": [
+          8,
+          17
+        ],
+        "CROSS_SL": [
+          5,
+          6,
+          7,
+          14,
+          15,
+          16
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGGrrrrrGGGGrrrrr",
+        "P2_ART_R": "rrrrGrrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrrGGGrrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrrGrrrrrrrrG"
+      }
+    },
+    "D2": {
+      "n_links": 18,
+      "groups": {
+        "ART_R": [
+          4,
+          13
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          3,
+          9,
+          10,
+          11,
+          12
+        ],
+        "CROSS_R": [
+          8,
+          17
+        ],
+        "CROSS_SL": [
+          5,
+          6,
+          7,
+          14,
+          15,
+          16
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGGrrrrrGGGGrrrrr",
+        "P2_ART_R": "rrrrGrrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrrGGGrrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrrGrrrrrrrrG"
+      }
+    },
+    "D3": {
+      "n_links": 18,
+      "groups": {
+        "ART_R": [
+          4,
+          13
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          3,
+          9,
+          10,
+          11,
+          12
+        ],
+        "CROSS_R": [
+          8,
+          17
+        ],
+        "CROSS_SL": [
+          5,
+          6,
+          7,
+          14,
+          15,
+          16
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGGrrrrrGGGGrrrrr",
+        "P2_ART_R": "rrrrGrrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrrGGGrrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrrGrrrrrrrrG"
+      }
+    },
+    "U1": {
+      "n_links": 16,
+      "groups": {
+        "ART_R": [
+          3,
+          11
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10
+        ],
+        "CROSS_R": [
+          7,
+          15
+        ],
+        "CROSS_SL": [
+          4,
+          5,
+          6,
+          12,
+          13,
+          14
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGrrrrrGGGrrrrr",
+        "P2_ART_R": "rrrGrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrGGGrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrGrrrrrrrG"
+      }
+    },
+    "U2": {
+      "n_links": 16,
+      "groups": {
+        "ART_R": [
+          3,
+          11
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10
+        ],
+        "CROSS_R": [
+          7,
+          15
+        ],
+        "CROSS_SL": [
+          4,
+          5,
+          6,
+          12,
+          13,
+          14
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGrrrrrGGGrrrrr",
+        "P2_ART_R": "rrrGrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrGGGrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrGrrrrrrrG"
+      }
+    },
+    "U3": {
+      "n_links": 16,
+      "groups": {
+        "ART_R": [
+          3,
+          11
+        ],
+        "ART_SL": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10
+        ],
+        "CROSS_R": [
+          7,
+          15
+        ],
+        "CROSS_SL": [
+          4,
+          5,
+          6,
+          12,
+          13,
+          14
+        ]
+      },
+      "phases": {
+        "P1_ART_SL": "GGGrrrrrGGGrrrrr",
+        "P2_ART_R": "rrrGrrrrrrrGrrrr",
+        "P3_CROSS_SL": "rrrrGGGrrrrrGGGr",
+        "P4_CROSS_R": "rrrrrrrGrrrrrrrG"
+      }
+    }
+  }
+}
