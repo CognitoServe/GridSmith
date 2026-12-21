@@ -14,8 +14,10 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
    - Mixed traffic (lane-based, no sublane): `car 55%`, `two_wheeler 30%`, `auto 5%`, `bus 5%`, `truck 5%`.
    - Demand direction assumption logged in `notes/manual_edits.md` (`morning` heavy NW, `evening` heavy SE, `offpeak` balanced, `70/15/15`).
    - Uniform sanity test: **`0` teleports, `0` warnings, `0` impossible routes, `0` backlog**; `sumo-gui` screenshots saved in `notes/`.
-2. **Stage 2 — Baselines & AI** (`STATUS: pending Stage 1 approval`):
-   - Fixed-time (Webster per scenario), actuated dual-ring (retuned), coordinated-actuated, frozen Stage D v2 unchanged, then retuned Stage D v2 on the 3×2 grid (cycle level, neighbour info, multiple training seeds). Brand-new seeds proven unused via grep.
+2. **Stage 2 — Baselines & AI** (`STATUS: done — awaiting owner review`):
+   - Demand locked BEFORE any AI (`morning 825/300/165`, `evening 300/825/165`, `offpeak 225/225/66 vph`; `notes/stage2_demand_lock.md`).
+   - Added `collisions` disqualification metric + 6-junction 4-neighbour dual-ring env (`envs/grid_3x2_env.py`, `envs/stage_d_grid_env.py`) + 4 rotated left-hand geometry safety tests.
+   - `210/210` eval runs on 10 fresh seeds: **`0` teleports, `0` collisions, `0` safety violations**. `frozen_stage_d_v2_zeroshot`: **`58.99 s`** (`-7.06%`, `22/30` wins, `4/30` collapses); val-best `retuned_stage_d_s630000`: **`60.35 s`** (`-4.91%`, `21/30` wins, `2/30` collapses); `actuated_dual_ring`: `63.47 s` (`2/30` collapses); `coordinated_actuated`: `86.67 s` (`10/30`); `fixed_time_webster`: `119.78 s` (`20/30`). Retuned 3-seed mean: `65.49 ± 4.46 s` (joint 85-D policy undertrained / high variance). See `notes/stage2_chandigarh_3x2.md`.
 3. **Stage 3 — Robustness** (`STATUS: pending`):
    - Sensor noise, correlated 10% failure, Option A + targeted backstop (`T = 180, 240 s`), AI outage fallback, `+20%` and `+35%` demand, lane block, 24-hour time-varying run. Target: `0` teleports, `< 3%` normal wait cost.
    - Includes `150 vs 122` diagnosis summary (already proved in Goal 1b: shared-RNG ordering artifact in `SensorFeed`).

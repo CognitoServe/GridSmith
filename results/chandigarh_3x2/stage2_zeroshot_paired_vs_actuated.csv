@@ -1,0 +1,13 @@
+controller,scenario,n,cand_wait_s,act_wait_s,diff_s,pct,wins,cand_tel,cand_col
+coordinated_actuated,evening,10,111.25,79.4,31.85,40.12,1/10,0,0
+coordinated_actuated,morning,10,120.47,84.45,36.02,42.65,0/10,0,0
+coordinated_actuated,offpeak,10,28.28,26.56,1.72,6.47,1/10,0,0
+coordinated_actuated,ALL,30,86.67,63.47,23.2,36.55,2/30,0,0
+fixed_time_webster,evening,10,147.73,79.4,68.34,86.07,0/10,0,0
+fixed_time_webster,morning,10,149.0,84.45,64.55,76.44,0/10,0,0
+fixed_time_webster,offpeak,10,62.61,26.56,36.04,135.71,0/10,0,0
+fixed_time_webster,ALL,30,119.78,63.47,56.31,88.72,0/30,0,0
+frozen_stage_d_v2_zeroshot,evening,10,72.32,79.4,-7.08,-8.92,9/10,0,0
+frozen_stage_d_v2_zeroshot,morning,10,79.0,84.45,-5.44,-6.45,6/10,0,0
+frozen_stage_d_v2_zeroshot,offpeak,10,25.65,26.56,-0.91,-3.44,7/10,0,0
+frozen_stage_d_v2_zeroshot,ALL,30,58.99,63.47,-4.48,-7.06,22/30,0,0

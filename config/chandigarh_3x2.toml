@@ -69,19 +69,19 @@ arterial_se_vph = 350         # Entering D_NW and U_NW (heading SE)
 cross_arm_vph = 200           # Entering each of the 6 cross-path outer stubs (S1/S2/S3 SW & NE)
 
 [demand.scenarios.morning]
-direction_assumption = "ASSUMPTION: heavy NW on Dakshin Marg & Udyog Path (NOT validated against real counts)"
-arterial_nw_vph = 1100
-arterial_se_vph = 400
-cross_arm_vph = 220
+direction_assumption = "ASSUMPTION: heavy NW on Dakshin Marg & Udyog Path (NOT validated against real counts). LOCKED before AI runs (scale=0.75, vc_d_sl=0.79, vc_d_r=0.82)."
+arterial_nw_vph = 825
+arterial_se_vph = 300
+cross_arm_vph = 165
 
 [demand.scenarios.evening]
-direction_assumption = "ASSUMPTION: heavy SE on Dakshin Marg & Udyog Path (NOT validated against real counts)"
-arterial_nw_vph = 400
-arterial_se_vph = 1100
-cross_arm_vph = 220
+direction_assumption = "ASSUMPTION: heavy SE on Dakshin Marg & Udyog Path (NOT validated against real counts). LOCKED before AI runs (mirror of morning)."
+arterial_nw_vph = 300
+arterial_se_vph = 825
+cross_arm_vph = 165
 
 [demand.scenarios.offpeak]
-direction_assumption = "ASSUMPTION: light balanced flow (NOT validated against real counts)"
-arterial_nw_vph = 300
-arterial_se_vph = 300
-cross_arm_vph = 110
+direction_assumption = "ASSUMPTION: light balanced flow at 40% of total peak demand (1296 vs 3240 vph). LOCKED before AI runs."
+arterial_nw_vph = 225
+arterial_se_vph = 225
+cross_arm_vph = 66

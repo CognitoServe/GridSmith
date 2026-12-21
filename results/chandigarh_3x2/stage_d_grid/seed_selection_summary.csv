@@ -1,0 +1,4 @@
+status,best_ckpt,best_path,val_wait_s,val_m_wait_s,val_e_wait_s,val_o_wait_s,val_maxw_worst_s,train_seed,train_minutes
+QUALIFIED,stage_d_grid_12800_steps,D:\Traffic_Management\results\chandigarh_3x2\stage_d_grid\seed_620000\best_stage_d_grid.zip,62.955,79.78,83.14,25.946,650.0,620000,34.63
+QUALIFIED,stage_d_grid_25600_steps,D:\Traffic_Management\results\chandigarh_3x2\stage_d_grid\seed_630000\best_stage_d_grid.zip,57.717,75.351,72.139,25.66,442.0,630000,35.08
+QUALIFIED,stage_d_grid_25600_steps,D:\Traffic_Management\results\chandigarh_3x2\stage_d_grid\seed_640000\best_stage_d_grid.zip,61.004,87.387,69.788,25.838,805.0,640000,33.82

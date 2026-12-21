@@ -15,6 +15,9 @@ results/final/tripinfo/
 results/final_goal1/tripinfo/
 results/final_goal1/stress_routes/
 results/final_goal1b/tripinfo/
+results/chandigarh_3x2/tripinfo/
+demand/chandigarh_3x2/val/
+demand/chandigarh_3x2/eval/
 
 # OS files
 Thumbs.db
