@@ -1,0 +1,5 @@
+ckpt,val_wait_s,val_bl_delay_s,val_m_bl_s,val_e_bl_s,val_o_bl_s,val_maxw_worst_s,val_tel,val_col,val_viol,val_collapsed,qualified
+stage_d_shared_153600_steps,48.59,48.056,60.059,58.17,25.94,399.0,0,0,0,0,True
+stage_d_shared_115200_steps,50.342,49.761,61.588,61.557,26.138,459.0,0,0,0,0,True
+stage_d_shared_76800_steps,51.562,50.881,66.389,60.206,26.049,477.0,0,0,0,0,True
+stage_d_shared_38400_steps,57.963,57.344,83.207,62.77,26.055,468.0,0,0,0,0,True

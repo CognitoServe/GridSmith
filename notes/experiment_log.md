@@ -1099,3 +1099,18 @@ Because normal validation demand never exceeds `44%` downstream fullness, `[spil
   * Clean ALL (45): **`-1.17 s [-1.68, -0.65]`** (`-4.00% [-5.76, -2.24%]`); Peaks-only (30): `-1.88 s [-2.49, -1.26]` (`-5.22%`).
   * Noisy Opt A ALL (45): **`-0.80 s [-1.30, -0.30]`** (`-2.67% [-4.34, -1.01%]`); off-peak significantly slower (`+0.60 s [+0.17, +1.03]`).
   * **Peak-only AI (plain actuated off-peak):** Clean **`-1.25 s [-1.73, -0.77]`** (`-4.29%`, `-0.09 s` vs all-AI); Noisy Opt A **`-1.00 s [-1.44, -0.57]`** (`-3.34%`, `-0.20 s [-0.36, -0.04]` vs all-AI).
+
+---
+
+## 2026-12-21 — Full Run Seed Hygiene (Chandigarh 3×2 Grid: Stages 2b, 3, 4)
+
+Verified via `git grep -E` and full workspace filename scan (`0` hits in repo, logs, CSVs, and demand dirs):
+- **Stage 2b val (5 seeds, used ONLY for FT sweep & checkpoint selection):** `[710113, 712217, 714319, 716429, 718531]`
+- **Stage 2b shared-policy train starts (3 seeds):** `[720000, 730000, 740000]`
+- **Stage 2b test (15 seeds, used ONCE then burned for Gate A):** `[750113, 752217, 754319, 756429, 758531, 760643, 762757, 764863, 766979, 769091, 771203, 773317, 775429, 777541, 779657]`
+- **Stage 3 robustness val (5 seeds, used ONLY for safety-layer tuning):** `[810113, 812217, 814319, 816429, 818531]`
+- **Stage 3 robustness test (10 seeds, used for Stage 3 report / Gate B):** `[820113, 822217, 824319, 826429, 828531, 830643, 832757, 834863, 836979, 839091]`
+- **Stage 4 final hold-out (15 seeds, untouched until Stage 4, used ONCE then burned):** `[910113, 912217, 914319, 916429, 918531, 920643, 922757, 924863, 926979, 929091, 931203, 933317, 935429, 937541, 939657]`
+- **Burned Stage 2 eval seeds (never reused for tuning/claims):** `[660119..679109]`
+- **Untouched canonical `synthetic_3j` test/hold-out seeds:** `[42..404]`, `[111..999]`, `[410113..481639]`.
+

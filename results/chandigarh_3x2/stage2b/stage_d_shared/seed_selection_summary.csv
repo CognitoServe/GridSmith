@@ -1,0 +1,4 @@
+train_seed,status,best_ckpt,best_path,val_wait_s,val_bl_delay_s,val_m_bl_s,val_e_bl_s,val_o_bl_s,val_maxw_worst_s,train_minutes,separate_heads
+720000,QUALIFIED,stage_d_shared_153600_steps,results\chandigarh_3x2\stage2b\stage_d_shared\seed_720000\best_stage_d_shared.zip,51.314,50.705,62.691,62.711,26.712,637.0,45.82,False
+730000,QUALIFIED,stage_d_shared_153600_steps,results\chandigarh_3x2\stage2b\stage_d_shared\seed_730000\best_stage_d_shared.zip,50.929,50.321,61.28,63.561,26.121,401.0,34.85,False
+740000,QUALIFIED,stage_d_shared_153600_steps,results\chandigarh_3x2\stage2b\stage_d_shared\seed_740000\best_stage_d_shared.zip,48.59,48.056,60.059,58.17,25.94,399.0,42.22,False
