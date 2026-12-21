@@ -18,13 +18,14 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
    - Demand locked BEFORE any AI (`morning 825/300/165`, `evening 300/825/165`, `offpeak 225/225/66 vph`; `notes/stage2_demand_lock.md`).
    - Added `collisions` disqualification metric + 6-junction 4-neighbour dual-ring env (`envs/grid_3x2_env.py`, `envs/stage_d_grid_env.py`, `envs/stage_d_shared_env.py`).
    - Parameter-shared 6-junction Stage D (`104-D → 16-D`, 3 seeds) **PASSED Gate A** on 15 fresh seeds (`s2b_test_15`, burned): **`49.44 ± 1.39 s`** backlog-inclusive delay vs `actuated_dual_ring` **`62.34 s`** (**`-20.70%`**, 95% CI `[-25.51%, -16.07%]`, **`43/45` wins**, **`0/135` collapses**, `0` tel/col/viol). Beat `fair_coordinated_ft` (`75.13 s`, `7` collapses), `frozen_stage_d_v2_zeroshot` (`57.13 s`, `1` collapse), and `retuned_joint_3seed` (`65.99 ± 8.61 s`, `2.0` collapses/45). See `notes/PROGRESS.md`.
-3. **Stage 3 — Robustness** (`STATUS: paused at Gate B — awaiting owner decision`):
-   - **All robustness tests PASSED** (`shared_ai` vs `actuated`, `s3_test_10`, `390` runs + 24h `43,363` veh): clean `-23.1%`, noise `-17.4%` (`0` tel), 10m AI outage `50.43 s`, comm loss (`D2` `48.22 s`, all-6 `49.24 s`), 15m dead detector `49.22 s`, stress `+20%` `-51.7%` (`0/10` vs `10/10` collapsed), `+35%` `-56.3%` (`2/10` vs `10/10`), surge `-38.8%`, `25%` right `-23.6%`, 24h peak-hour wait `77.43 s` vs `107.90 s` (`0` tel/col/viol).
-   - **Gate B stop condition triggered:** Under correlated 10% failure, **no layer achieves `0` teleports at `< 3%` clean wait cost** with `min_green = 8 s` (`optA_only`: `114/100` tel, `0.00%` cost; `optA_m6_180`: `0/0` tel, **`+7.83% / +12.45%`** cost, `95.6%` right-turn firings). Awaiting owner decision to proceed to Stage 4 & 3D demo.
-4. **Stage 4 — Final Freeze & Review** (`STATUS: pending`):
-   - Freeze, SHA-256 hash, tag. Hold-out on never-used seeds, paired 95% CIs, hack checks, raw XML verification, tests, commit, push, honest report.
-5. **3D Demo** (`STATUS: separate later prompt`):
-   - Three.js replay side-by-side with live counters.
+3. **Stage 3 — Robustness** (`STATUS: done — Option 1 approved (optA_only default, optA_m6_180 max-safety mode)`):
+   - **All non-correlated tests PASSED** (`shared_ai` vs `actuated`, `s3_test_10`, `390` runs + 24h `43,363` veh): clean `-23.1%`, noise `-17.4%` (`0` tel), 10m AI outage `50.43 s`, comm loss (`D2` `48.22 s`, all-6 `49.24 s`), 15m dead detector `49.22 s`, 24h peak-hour wait `77.43 s` vs `107.90 s` (`0` tel/col/viol).
+   - **Correlated 10% failure (`min_green = 8 s` unchanged):** `optA_only` stays default (`0.00%` clean cost; `114/100` tel under correlated failure — requires redundant sensors). `optA_m6_180` documented as **max-safety mode** (`0/0` tel, `+7.83% / +12.45%` clean cost, `95.6%` right-turn firings).
+4. **Stage 4 — Final Freeze & Review** (`STATUS: done — tag v4-chandigarh-final`):
+   - **15 never-used seeds (`645/645` raw XMLs verified, `max|Δwait| = 0.00005 s`, `0` col/viol):** `shared_stage_d_3seed` **`49.56 ± 1.63 s`** vs `actuated_dual_ring` `62.49 s` (**`-20.70%`**, `42/45`, **`0/135` col**, **Gate C PASS**), vs `fair_coordinated_ft` `76.28 s` (**`-35.03%`**, `45/45`).
+   - **Honest catch:** Non-AI black-box-optimised **`bb_opt_coord_actuated`** hit **`46.72 s`** (`-25.24%` vs actuated, beating AI by `2.84 s` / `6.08%` clean and on all 5 stress tests). See `results/chandigarh_3x2/FINAL_RESULTS.md`.
+5. **3D Demo** (`STATUS: built & verified locally`):
+   - Local zero-CDN Three.js side-by-side replay (`demo/index.html`, `demo/start_demo.ps1`, seed `937541`).
 
 ## Known Risks & Simplifications
 - Roundabouts are flattened into signalised 4-arm junctions without circulatory weaving or free-left slip lanes.

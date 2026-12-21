@@ -1,0 +1,7 @@
+{
+  "n_checked": 645,
+  "n_exact_match": 645,
+  "max_abs_d_wait_s": 5e-05,
+  "max_abs_d_travel_s": 5e-05,
+  "max_abs_d_maxw_s": 0.0
+}

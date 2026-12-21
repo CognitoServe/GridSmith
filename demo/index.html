@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chandigarh-Style 3×2 Grid — Actuated vs Shared AI (3D Replay)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #f1f5f9; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #1e293b; border-bottom: 1px solid #334155; flex-shrink: 0; }
+  .header h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #334155; color: #e2e8f0; }
+  .badge-warn { background: #78350f; color: #fde68a; border: 1px solid #d97706; }
+  .views { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #334155; min-height: 0; position: relative; }
+  .pane { position: relative; background: #0b1120; overflow: hidden; min-height: 0; }
+  .pane canvas { display: block; width: 100% !important; height: 100% !important; }
+  .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px; }
+  .pane-title { background: rgba(15, 23, 42, 0.86); border: 1px solid #475569; border-radius: 8px; padding: 6px 10px; backdrop-filter: blur(4px); }
+  .pane-title .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
+  .pane-title .name { font-size: 14px; font-weight: 700; }
+  .name.act { color: #60a5fa; }
+  .name.ai { color: #4ade80; }
+  .stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; background: rgba(15, 23, 42, 0.86); border: 1px solid #475569; border-radius: 8px; padding: 6px 10px; backdrop-filter: blur(4px); }
+  .stat { text-align: center; min-width: 66px; }
+  .stat .v { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 10px; color: #94a3b8; text-transform: uppercase; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; background: #1e293b; border-top: 1px solid #334155; flex-shrink: 0; }
+  button { background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #475569; }
+  button.active { background: #2563eb; border-color: #60a5fa; }
+  button.jump { background: #0f766e; border-color: #2dd4bf; }
+  button.jump:hover { background: #115e59; }
+  .scrub-wrap { flex: 1; min-width: 180px; display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { flex: 1; accent-color: #38bdf8; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; min-width: 96px; text-align: right; }
+  .legend { display: flex; gap: 10px; font-size: 11px; color: #cbd5e1; align-items: center; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .footer { padding: 5px 14px; background: #090d16; border-top: 1px solid #1e293b; font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .footer strong { color: #fde68a; }
+  .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .card { max-width: 620px; background: #1e293b; border: 1px solid #475569; border-radius: 14px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); text-align: center; }
+  .card h2 { font-size: 22px; margin-bottom: 10px; }
+  .card p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+  .claim-box { background: #451a03; border: 1px solid #d97706; color: #fde68a; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin: 14px 0; }
+  .card button { font-size: 15px; padding: 10px 26px; background: #16a34a; border-color: #4ade80; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="opening" class="overlay">
+  <div class="card">
+    <h2>Chandigarh-Style 3×2 Grid: Side-by-Side 3D Replay</h2>
+    <p>Left: <strong>Actuated Dual-Ring</strong> (best standard baseline) · Right: <strong>Shared 6J Stage D AI</strong><br/>Same random seed, same mixed traffic (cars, two-wheelers, autos, buses, trucks).</p>
+    <div class="claim-box" id="open-claim">Chandigarh-style simulation using real road geometry; traffic NOT validated against real counts.<br/><strong>Simulation, not real traffic.</strong></div>
+    <p id="open-seed" style="font-size:12px; color:#94a3b8;">Loading replay data…</p>
+    <button id="start-btn" disabled>Loading…</button>
+  </div>
+</div>
+
+<div class="header">
+  <h1>Dakshin Marg (3L) × Udyog Path (2L) — Actuated vs Shared AI</h1>
+  <div class="legend">
+    <span><i class="dot" style="background:#4285f4"></i>Car</span>
+    <span><i class="dot" style="background:#34a853"></i>2W</span>
+    <span><i class="dot" style="background:#fbbc05"></i>Auto</span>
+    <span><i class="dot" style="background:#ea4335"></i>Bus</span>
+    <span><i class="dot" style="background:#9aa0a6"></i>Truck</span>
+    <span class="badge badge-warn">simulation, not real traffic</span>
+  </div>
+</div>
+
+<div class="views">
+  <div class="pane" id="pane-left">
+    <div class="hud">
+      <div class="pane-title"><div class="lbl">Baseline</div><div class="name act">Actuated Dual-Ring</div></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="l-aw">0.0s</div><div class="k">Avg Wait</div></div>
+        <div class="stat"><div class="v" id="l-cw">0</div><div class="k">Waiting</div></div>
+        <div class="stat"><div class="v" id="l-th">0</div><div class="k">Through</div></div>
+        <div class="stat"><div class="v" id="l-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="pane" id="pane-right">
+    <div class="hud">
+      <div class="pane-title"><div class="lbl">Controller</div><div class="name ai">Shared 6J Stage D AI</div></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="r-aw">0.0s</div><div class="k">Avg Wait</div></div>
+        <div class="stat"><div class="v" id="r-cw">0</div><div class="k">Waiting</div></div>
+        <div class="stat"><div class="v" id="r-th">0</div><div class="k">Through</div></div>
+        <div class="stat"><div class="v" id="r-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="btn-play">Pause</button>
+  <button id="btn-restart">Restart</button>
+  <button class="spd" data-spd="1">1×</button>
+  <button class="spd active" data-spd="2">2×</button>
+  <button class="spd" data-spd="5">5×</button>
+  <button class="spd" data-spd="10">10×</button>
+  <div class="scrub-wrap">
+    <input id="scrubber" type="range" min="0" max="100" value="0" />
+    <span class="clock" id="clock">00:00 / 25:00</span>
+  </div>
+  <button class="cam active" data-cam="tilt">Tilted</button>
+  <button class="cam" data-cam="top">Top-Down</button>
+  <button class="cam" data-cam="u3">Udyog U3</button>
+  <button class="cam" data-cam="u1">Udyog U1</button>
+  <button class="jump" data-jump="offpeak_start">Off-Peak</button>
+  <button class="jump" data-jump="peak_start">Peak Start</button>
+  <button class="jump" data-jump="jam_peak">Peak Jam</button>
+  <button class="jump" data-jump="recovery">Recovery</button>
+</div>
+
+<div class="footer">
+  <span><strong>CLAIM LABEL:</strong> Chandigarh-style simulation using real road geometry; traffic NOT validated against real counts. · <strong>simulation, not real traffic</strong></span>
+  <span id="foot-seed">Seed: — · Pedestrians NOT modelled</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+
+const VEH_SPECS = [
+  { name: 'car', w: 2.1, h: 1.7, l: 4.8, color: 0x4285f4 },
+  { name: 'two_wheeler', w: 1.1, h: 1.4, l: 2.3, color: 0x34a853 },
+  { name: 'auto', w: 1.6, h: 1.9, l: 3.1, color: 0xfbbc05 },
+  { name: 'bus', w: 2.8, h: 3.4, l: 11.0, color: 0xea4335 },
+  { name: 'truck', w: 2.7, h: 3.2, l: 9.0, color: 0x9aa0a6 },
+];
+
+const geom = await (await fetch('./data/network_geom.json')).json();
+const replay = await (await fetch('./data/replay.json')).json();
+
+document.getElementById('open-seed').textContent = replay.seed_reason;
+document.getElementById('foot-seed').textContent = `Seed: ${replay.seed} · Pedestrians NOT modelled`;
+const startBtn = document.getElementById('start-btn');
+startBtn.disabled = false;
+startBtn.textContent = 'Start 3D Replay';
+document.getElementById('scrubber').max = replay.actuated_frames.length - 1;
+
+function createSceneView(container) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1524);
+  scene.fog = new THREE.Fog(0x0b1524, 2400, 5200);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(46, container.clientWidth / container.clientHeight, 5, 10000);
+  camera.position.set(-100, 1750, 1750);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0);
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.update();
+
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(800, 1600, 900);
+  scene.add(dir);
+
+  // Ground plane
+  const gMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(6000, 6000),
+    new THREE.MeshStandardMaterial({ color: 0x162b22, roughness: 0.95 })
+  );
+  gMesh.rotation.x = -Math.PI / 2;
+  gMesh.position.y = -0.6;
+  scene.add(gMesh);
+
+  // Render exact SUMO road lanes
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b4554, roughness: 0.85 });
+  const dashMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
+  for (const ln of geom.lanes) {
+    for (let i = 0; i < ln.pts.length - 1; i++) {
+      const [x1, y1] = ln.pts[i], [x2, y2] = ln.pts[i + 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.2) continue;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(ln.width + 0.4, 0.4, len + 0.4), roadMat);
+      m.position.set((x1 + x2) / 2, 0, -(y1 + y2) / 2);
+      m.rotation.y = Math.atan2(dx, -dy);
+      scene.add(m);
+      const lg = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x1, 0.35, -y1),
+        new THREE.Vector3(x2, 0.35, -y2),
+      ]);
+      scene.add(new THREE.Line(lg, dashMat));
+    }
+  }
+
+  // Junction pads + traffic-light heads + queue height bars
+  const tlMeshes = {};
+  const qBars = {};
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x1f2630, roughness: 0.8 });
+  for (const jid of ['D1','D2','D3','U1','U2','U3']) {
+    const j = geom.junctions[jid];
+    if (j.shape && j.shape.length >= 3) {
+      const shp = new THREE.Shape();
+      shp.moveTo(j.shape[0][0], j.shape[0][1]);
+      for (let i = 1; i < j.shape.length; i++) shp.lineTo(j.shape[i][0], j.shape[i][1]);
+      shp.closePath();
+      const pm = new THREE.Mesh(new THREE.ShapeGeometry(shp), padMat);
+      pm.rotation.x = -Math.PI / 2;
+      pm.position.y = 0.25;
+      scene.add(pm);
+    }
+    // Live queue bar right beside junction
+    const qb = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 1, 14),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e })
+    );
+    qb.position.set(j.x + 28, 0.5, -j.y - 28);
+    scene.add(qb);
+    qBars[jid] = qb;
+
+    // Junction signal head orbs (stop lines)
+    const heads = [];
+    for (const [li, hx, hy] of (geom.tl_heads[jid] || [])) {
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(3.4, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      orb.position.set(hx, 8.5, -hy);
+      scene.add(orb);
+      heads.push({ li, mesh: orb });
+    }
+    tlMeshes[jid] = heads;
+  }
+
+  // Instanced vehicle meshes (fast 60 fps for 500+ vehicles!)
+  const MAX_PER_TYPE = 600;
+  const inst = VEH_SPECS.map(sp => {
+    const im = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(sp.w * 1.35, sp.h * 1.35, sp.l * 1.35),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }),
+      MAX_PER_TYPE
+    );
+    im.count = 0;
+    im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im);
+    return im;
+  });
+
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+
+  function updateFrame(fr) {
+    if (!fr) return;
+    const counts = [0, 0, 0, 0, 0];
+    for (const v of fr.v) {
+      const [x, y, angDeg, tc, w] = v;
+      const idx = counts[tc];
+      if (idx >= MAX_PER_TYPE) continue;
+      counts[tc]++;
+      const sp = VEH_SPECS[tc];
+      dummy.position.set(x, sp.h / 2 + 0.4, -y);
+      dummy.rotation.set(0, -angDeg * Math.PI / 180, 0);
+      dummy.updateMatrix();
+      inst[tc].setMatrixAt(idx, dummy.matrix);
+      cTmp.setHex(sp.color);
+      if (w > 90) cTmp.setHex(0xff1744); // highlight heavily waiting vehicles in bright red
+      inst[tc].setColorAt(idx, cTmp);
+    }
+    for (let t = 0; t < 5; t++) {
+      inst[t].count = counts[t];
+      inst[t].instanceMatrix.needsUpdate = true;
+      if (inst[t].instanceColor) inst[t].instanceColor.needsUpdate = true;
+    }
+    // Update TL heads
+    for (const [jid, st] of Object.entries(fr.tl)) {
+      for (const h of (tlMeshes[jid] || [])) {
+        const ch = st[h.li] || 'r';
+        h.mesh.material.color.setHex(ch === 'G' || ch === 'g' ? 0x22c55e : (ch === 'y' ? 0xfacc15 : 0xef4444));
+      }
+      const q = fr.jq[jid] || 0;
+      const qb = qBars[jid];
+      if (qb) {
+        const ht = Math.max(1.5, q * 1.6);
+        qb.scale.y = ht;
+        qb.position.y = ht / 2;
+        qb.material.color.setHex(q > 25 ? 0xef4444 : (q > 12 ? 0xf59e0b : 0x22c55e));
+      }
+    }
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w > 0 && h > 0) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+  }
+
+  return { scene, camera, controls, renderer, updateFrame, resize };
+}
+
+const left = createSceneView(document.getElementById('pane-left'));
+const right = createSceneView(document.getElementById('pane-right'));
+
+// Keep cameras mirrored neatly
+let syncing = false;
+function syncCam(src, dst) {
+  if (syncing) return;
+  syncing = true;
+  dst.camera.position.copy(src.camera.position);
+  dst.controls.target.copy(src.controls.target);
+  dst.controls.update();
+  syncing = false;
+}
+left.controls.addEventListener('change', () => syncCam(left, right));
+right.controls.addEventListener('change', () => syncCam(right, left));
+
+function setPreset(name) {
+  const jU3 = geom.junctions['U3'], jU1 = geom.junctions['U1'];
+  if (name === 'top') {
+    left.camera.position.set(0, 2900, 10); left.controls.target.set(0, 0, 0);
+  } else if (name === 'tilt') {
+    left.camera.position.set(-100, 1750, 1750); left.controls.target.set(0, 0, 0);
+  } else if (name === 'u3') {
+    left.camera.position.set(jU3.x + 150, 140, -jU3.y + 170); left.controls.target.set(jU3.x, 0, -jU3.y);
+  } else if (name === 'u1') {
+    left.camera.position.set(jU1.x - 150, 140, -jU1.y + 170); left.controls.target.set(jU1.x, 0, -jU1.y);
+  }
+  left.controls.update();
+  syncCam(left, right);
+}
+window.setDemoPreset = setPreset;
+
+let frameIdx = 0;
+let playing = false;
+let speed = 2;
+let accum = 0;
+let lastTs = 0;
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function renderIdx(i) {
+  frameIdx = Math.max(0, Math.min(replay.actuated_frames.length - 1, i));
+  const fl = replay.actuated_frames[frameIdx];
+  const fr = replay.ai_frames[frameIdx];
+  left.updateFrame(fl);
+  right.updateFrame(fr);
+  document.getElementById('l-aw').textContent = `${fl.aw.toFixed(1)}s`;
+  document.getElementById('l-cw').textContent = fl.cw;
+  document.getElementById('l-th').textContent = fl.thru;
+  document.getElementById('l-st').textContent = fl.stuck;
+  document.getElementById('r-aw').textContent = `${fr.aw.toFixed(1)}s`;
+  document.getElementById('r-cw').textContent = fr.cw;
+  document.getElementById('r-th').textContent = fr.thru;
+  document.getElementById('r-st').textContent = fr.stuck;
+  document.getElementById('scrubber').value = frameIdx;
+  document.getElementById('clock').textContent = `${fmtTime(fl.t)} / ${fmtTime(replay.total_s)}`;
+}
+window.jumpDemoFrame = renderIdx;
+
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
+  lastTs = ts;
+  if (playing) {
+    accum += dt * speed;
+    if (accum >= 1.0) {
+      const step = Math.floor(accum);
+      accum -= step;
+      if (frameIdx + step < replay.actuated_frames.length) renderIdx(frameIdx + step);
+      else { playing = false; document.getElementById('btn-play').textContent = 'Play'; }
+    }
+  }
+  left.renderer.render(left.scene, left.camera);
+  right.renderer.render(right.scene, right.camera);
+}
+
+renderIdx(0);
+setPreset('tilt');
+animate(0);
+
+startBtn.onclick = () => {
+  document.getElementById('opening').style.display = 'none';
+  playing = true;
+  document.getElementById('btn-play').textContent = 'Pause';
+};
+document.getElementById('btn-play').onclick = () => {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
+};
+document.getElementById('btn-restart').onclick = () => { renderIdx(0); playing = true; document.getElementById('btn-play').textContent = 'Pause'; };
+document.getElementById('scrubber').oninput = (e) => renderIdx(Number(e.target.value));
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => {
+  speed = Number(b.dataset.spd);
+  document.querySelectorAll('.spd').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+});
+document.querySelectorAll('.cam').forEach(b => b.onclick = () => {
+  setPreset(b.dataset.cam);
+  document.querySelectorAll('.cam').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+});
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => {
+  renderIdx(replay.key_moments[b.dataset.jump] || 0);
+});
+window.addEventListener('resize', () => { left.resize(); right.resize(); });
+window.__DEMO_READY__ = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+scenario,gen,best_bl_3s,best_col
+morning,0,60.08,0
+morning,1,57.95,0
+morning,2,57.94,0
+morning,3,58.65,0
+evening,0,58.53,0
+evening,1,56.8,0
+evening,2,57.14,0
+evening,3,55.56,0
+offpeak,0,24.39,0
+offpeak,1,24.6,0
+offpeak,2,24.25,0
+offpeak,3,24.17,0

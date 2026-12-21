@@ -19,7 +19,10 @@ results/chandigarh_3x2/tripinfo/
 results/chandigarh_3x2/stage2b/tripinfo_*/
 results/chandigarh_3x2/stage2b/stage_d_shared/seed_*/val_tripinfo/
 results/chandigarh_3x2/stage3/tripinfo/
+results/chandigarh_3x2/stage3b/cliff_*.xml
 results/chandigarh_3x2/stage4/tripinfo/
+demo/data/story_*.rou.xml
+demo/_pkg/
 demand/chandigarh_3x2/s2b_val/
 demand/chandigarh_3x2/s2b_test/
 demand/chandigarh_3x2/stage3/

@@ -1,0 +1,4 @@
+scenario,act_bl_s,shared_bl_s,diff_bl_s,pct_bl,act_wait_s,shared_wait_s,diff_wait_s,pct_wait
+morning,78.47,61.24,-17.23,-21.96,78.86,62.07,-16.79,-21.29
+evening,81.08,60.87,-20.21,-24.93,81.03,61.77,-19.26,-23.77
+offpeak,27.48,26.2,-1.27,-4.64,27.38,26.15,-1.23,-4.5

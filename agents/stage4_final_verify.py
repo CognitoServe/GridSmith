@@ -49,9 +49,11 @@ if str(ROOT) not in sys.path:
 from agents.stage2b_diagnose import compute_xml_metrics, parse_route_departs_and_origins
 from agents.stage2b_eval_gate_a import bootstrap_ci_95
 from agents.stage3_robustness import _generate_surge_route, _make_cfg
+from agents.stage3b_diagnostics_and_bbopt import _apply_bb_params
 from demand.generate_chandigarh_3x2 import generate_scenario_file
 from envs.grid_3x2_env import (
     ActuatedGridController,
+    CoordinatedActuatedGridController,
     FixedTimeGridController,
     load_grid_config,
     parse_grid_network_specs,
@@ -71,6 +73,7 @@ OUT_DIR = ROOT / "results" / "chandigarh_3x2" / "stage4"
 TI_DIR = OUT_DIR / "tripinfo"
 SHARED_DIR = ROOT / "results" / "chandigarh_3x2" / "stage2b" / "stage_d_shared"
 FT_PLANS_PATH = ROOT / "results" / "chandigarh_3x2" / "stage2b" / "fair_ft_best_plans.json"
+BB_OPT_PATH = ROOT / "results" / "chandigarh_3x2" / "stage3b" / "bb_opt_best_params.json"
 
 
 def _worker(task: dict[str, Any]) -> dict[str, Any]:
@@ -92,6 +95,10 @@ def _worker(task: dict[str, Any]) -> dict[str, Any]:
         r = run_grid_episode(str(rp), seed, ctrl, cfg, specs, warmup_s=300, total_s=3900, tripinfo_file=str(ti), blocked_lane_cfg=blk)
     elif kind == "actuated":
         ctrl = ActuatedGridController(specs, cfg, green_extension_s=1.5, max_gap_s=2.5)
+        r = run_grid_episode(str(rp), seed, ctrl, cfg, specs, warmup_s=300, total_s=3900, tripinfo_file=str(ti), blocked_lane_cfg=blk)
+    elif kind == "bb_opt":
+        ctrl = CoordinatedActuatedGridController(specs, cfg, auto_update=False)
+        _apply_bb_params(ctrl, task["bb_params"], sc)
         r = run_grid_episode(str(rp), seed, ctrl, cfg, specs, warmup_s=300, total_s=3900, tripinfo_file=str(ti), blocked_lane_cfg=blk)
     elif kind == "shared_ppo":
         model = PPO.load(str(task["model_path"]), device="cpu")
@@ -226,6 +233,7 @@ def main() -> None:
     TI_DIR.mkdir(parents=True, exist_ok=True)
     cfg = load_grid_config()
     best_ft = json.loads(FT_PLANS_PATH.read_text(encoding="utf-8"))
+    bb_params = json.loads(BB_OPT_PATH.read_text(encoding="utf-8")) if BB_OPT_PATH.exists() else None
 
     # Generate clean & stress route files for the 15 NEVER-USED final seeds
     for sc in SCENARIOS:
@@ -245,10 +253,14 @@ def main() -> None:
     entries = [
         {"controller": "fair_coordinated_ft", "group": "fair_coordinated_ft", "kind": "fair_ft", "model_path": None},
         {"controller": "actuated_dual_ring", "group": "actuated_dual_ring", "kind": "actuated", "model_path": None},
+    ]
+    if bb_params is not None:
+        entries.append({"controller": "bb_opt_coord_actuated", "group": "bb_opt_coord_actuated", "kind": "bb_opt", "model_path": None})
+    entries.extend([
         {"controller": "shared_stage_d_s720000", "group": "shared_stage_d_3seed", "kind": "shared_ppo", "model_path": str(SHARED_DIR / "seed_720000" / "best_stage_d_shared.zip")},
         {"controller": "shared_stage_d_s730000", "group": "shared_stage_d_3seed", "kind": "shared_ppo", "model_path": str(SHARED_DIR / "seed_730000" / "best_stage_d_shared.zip")},
         {"controller": "shared_stage_d_s740000", "group": "shared_stage_d_3seed", "kind": "shared_ppo", "model_path": str(SHARED_DIR / "seed_740000" / "best_stage_d_shared.zip")},
-    ]
+    ])
 
     tasks = []
     # Clean hold-out (15 seeds x 3 scenarios)
@@ -258,11 +270,12 @@ def main() -> None:
                 tasks.append({
                     "suite": "clean", "controller": e["controller"], "group": e["group"], "kind": e["kind"],
                     "model_path": e["model_path"], "plan": best_ft[sc] if e["kind"] == "fair_ft" else None,
+                    "bb_params": bb_params if e["kind"] == "bb_opt" else None,
                     "scenario": sc, "seed": s, "blocked_lane_cfg": None,
                     "route_path": str(DEM_DIR / f"{sc}_seed{s}.rou.xml"),
                     "tripinfo_path": str(TI_DIR / f"clean_{e['controller']}_{sc}_s{s}.xml"),
                 })
-    # Stress suite (morning, 15 seeds — actuated vs all 3 shared seeds)
+    # Stress suite (morning, 15 seeds — actuated, bb_opt, and all 3 shared seeds)
     for e in entries[1:]:
         for s in S4_FINAL_SEEDS:
             for sname, rp_s, blk in [
@@ -274,7 +287,9 @@ def main() -> None:
             ]:
                 tasks.append({
                     "suite": sname, "controller": e["controller"], "group": e["group"], "kind": e["kind"],
-                    "model_path": e["model_path"], "plan": None, "scenario": "morning", "seed": s, "blocked_lane_cfg": blk,
+                    "model_path": e["model_path"], "plan": None,
+                    "bb_params": bb_params if e["kind"] == "bb_opt" else None,
+                    "scenario": "morning", "seed": s, "blocked_lane_cfg": blk,
                     "route_path": str(rp_s),
                     "tripinfo_path": str(TI_DIR / f"{sname}_{e['controller']}_s{s}.xml"),
                 })
@@ -294,6 +309,9 @@ def main() -> None:
     dfc = df[df["suite"] == "clean"]
     act = dfc[dfc["controller"] == "actuated_dual_ring"][["scenario", "seed", "avg_waiting_time_s", "backlog_incl_delay_s", "collapsed"]]
     ft = dfc[dfc["controller"] == "fair_coordinated_ft"][["scenario", "seed", "avg_waiting_time_s", "backlog_incl_delay_s"]]
+    has_bb = "bb_opt_coord_actuated" in set(dfc["controller"])
+    bb = dfc[dfc["controller"] == "bb_opt_coord_actuated"][["scenario", "seed", "avg_waiting_time_s", "backlog_incl_delay_s"]] if has_bb else None
+    bb_bl = float(bb["backlog_incl_delay_s"].mean()) if bb is not None else float("nan")
     act_bl = float(act["backlog_incl_delay_s"].mean())
     ft_bl = float(ft["backlog_incl_delay_s"].mean())
     act_col_45 = float(act["collapsed"].sum())
@@ -311,6 +329,13 @@ def main() -> None:
         df_bl = mg_f["bl"].to_numpy() - mg_f["backlog_incl_delay_s"].to_numpy()
         am, alo, ahi = bootstrap_ci_95(da_bl)
         fm, flo, fhi = bootstrap_ci_95(df_bl)
+        if bb is not None:
+            mg_b = per_ss.merge(bb, on=["scenario", "seed"], suffixes=("", "_bb"))
+            db_bl = mg_b["bl"].to_numpy() - mg_b["backlog_incl_delay_s"].to_numpy()
+            bm, blo, bhi = bootstrap_ci_95(db_bl)
+            bb_s, bb_ci, bb_pct, bb_wins = round(bm, 3), f"[{blo:.2f}, {bhi:.2f}]", round(100.0 * bm / bb_bl, 2), f"{int(np.sum(db_bl < 0))}/45"
+        else:
+            bb_s, bb_ci, bb_pct, bb_wins = float("nan"), "", float("nan"), ""
         tel = int(gsub["teleports"].sum()); col = int(gsub["collisions"].sum()); viol = int(gsub["safety_violations"].sum())
         mcol = float(np.mean(s_col))
         gate_c = (100.0 * am / act_bl <= -3.0) and (mcol <= act_col_45) and (tel == 0 and col == 0 and viol == 0)
@@ -326,6 +351,7 @@ def main() -> None:
             "vs_ft_bl_s": round(fm, 3), "vs_ft_ci95_s": f"[{flo:.2f}, {fhi:.2f}]",
             "vs_ft_pct": round(100.0 * fm / ft_bl, 2),
             "vs_ft_wins": f"{int(np.sum(df_bl < 0))}/45",
+            "vs_bb_bl_s": bb_s, "vs_bb_ci95_s": bb_ci, "vs_bb_pct": bb_pct, "vs_bb_wins": bb_wins,
             "col_per_45_mean": round(mcol, 2), "col_list": str(s_col),
             "tel": tel, "collisions": col, "viol": viol, "gate_c_pass": bool(gate_c),
         })
