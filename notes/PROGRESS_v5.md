@@ -63,3 +63,20 @@
 - Swept `{0, 60, 90, 120} s` strictly on `v5_val_5` (`60` runs): **`60.0 s`** won (`bl_delay = 36.405 s`, `mean_max_wait = 217.0 s`, `0` tel/col/viol/collapsed) vs `0 s` (`36.815 s`), `90 s` (`36.905 s`), `120 s` (`36.815 s`). Locked `cross_fairness_wait_s = 60.0` in `config/chandigarh_rb6.toml` and `envs/roundabout_env.py`.
 - Read-only explanatory check on burned `morning` seed `1172757`: `thr=0 s` had `tel=2, maxW=320 s, bl=45.06 s` → **`thr=60 s` achieved `tel=0, maxW=226 s, bl=40.44 s`** (`-94 s` max wait, `-4.62 s` delay, starvation gone).
 - **25 brand-new never-used seeds grep-verified (`git grep -wE` = 0 hits):** `v5_p2b_test_15` (`1310113..1339657`) and `v5_p2b_surprise_10` (`1410113..1429091`).
+
+---
+
+## PART 2b — PART B: Widened Adaptive Controller & 3-Seed Residual PPO — **DONE (VAL)**
+
+- Fixed 2 real transition inefficiencies in `envs/roundabout_env.py` (0 safety rule changes, `11/11` tests pass): off-by-1 `pair_clear`/`foes_clear` dead tick + synchronized cap-exit when partner started later.
+- Added 3 widened knobs inside safety rules + Rule 12 (`main_min_hold_s` `[0,55]`, `cross_call_threshold` `[1,10]`, `min_cycle_s` `[0,120]`); NO `hybrid_tod`. `current_style_ft` kept strictly untouched.
+- **Widened `bb_opt` (`v5_val_5`, `30/30` clean, `0` tel/col/viol/collapsed):**
+  - `morning`: **`38.31 s`** (`hold=(36,38)`, `thr=(6,2)`, `mincyc=56`) — down from `46.49 s`
+  - `evening`: **`32.60 s`** (`hold=(40,36)`, `thr=(1,1)`, `mincyc=55`) — down from `41.19 s`
+  - `offpeak`: **`19.16 s`** (`hold=(9,0)`, `thr=(2,1)`, `mincyc=15`) — **`-26.4%`** vs `current_style_ft` `26.05 s`
+  - Overall: **`30.02 s`** vs `current_style_ft` `31.69 s` (**`-1.67 s`, `-5.3%`**).
+- **Widened residual PPO (`62-D -> 12-D`, `42.7 min`, `9,600` cycles / `57.6k` SB3 steps/seed, `v5_val_5`):**
+  - `seed=1130000`: `rb6w_res_19200_steps`, `val_bl_s = 31.146 s`, `wait = 30.862 s`, `0` tel/col/viol, `1` collapsed (not qualified).
+  - `seed=1140000`: `rb6w_res_38400_steps`, `val_bl_s = 31.592 s`, `wait = 30.525 s`, `0` tel/col/viol, `1` collapsed (not qualified).
+  - `seed=1150000`: `rb6w_res_57600_steps`, `val_bl_s = 30.079 s`, `wait = 29.840 s`, `0` tel/col/viol/col (**qualified**).
+  - 3-seed val mean ± sd: **`30.94 ± 0.78 s`** `bl_delay` (`30.41 ± 0.52 s` wait).
