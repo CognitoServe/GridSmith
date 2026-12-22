@@ -1,0 +1,26 @@
+[
+  {
+    "controller": "current_style_ft",
+    "veh_completed": 46067,
+    "avg_wait_s": 30.31,
+    "tel": 0,
+    "col": 0,
+    "viol": 0
+  },
+  {
+    "controller": "bb_opt_widened",
+    "veh_completed": 46071,
+    "avg_wait_s": 29.53,
+    "tel": 0,
+    "col": 0,
+    "viol": 0
+  },
+  {
+    "controller": "default_actuated",
+    "veh_completed": 46058,
+    "avg_wait_s": 74.77,
+    "tel": 0,
+    "col": 0,
+    "viol": 0
+  }
+]

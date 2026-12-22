@@ -1,0 +1,60 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data.",
+  "best_ppo_val": "residual_ppo_s1150000",
+  "runtime_min": 55.87,
+  "test_15": [
+    1310113,
+    1312217,
+    1314319,
+    1316429,
+    1318531,
+    1320643,
+    1322757,
+    1324863,
+    1326979,
+    1329091,
+    1331203,
+    1333317,
+    1335429,
+    1337541,
+    1339657
+  ],
+  "surprise_10": [
+    1410113,
+    1412217,
+    1414319,
+    1416429,
+    1418531,
+    1420643,
+    1422757,
+    1424863,
+    1426979,
+    1429091
+  ],
+  "run_24h": [
+    {
+      "controller": "current_style_ft",
+      "veh_completed": 46067,
+      "avg_wait_s": 30.31,
+      "tel": 0,
+      "col": 0,
+      "viol": 0
+    },
+    {
+      "controller": "bb_opt_widened",
+      "veh_completed": 46071,
+      "avg_wait_s": 29.53,
+      "tel": 0,
+      "col": 0,
+      "viol": 0
+    },
+    {
+      "controller": "default_actuated",
+      "veh_completed": 46058,
+      "avg_wait_s": 74.77,
+      "tel": 0,
+      "col": 0,
+      "viol": 0
+    }
+  ]
+}

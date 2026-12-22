@@ -80,3 +80,27 @@
   - `seed=1140000`: `rb6w_res_38400_steps`, `val_bl_s = 31.592 s`, `wait = 30.525 s`, `0` tel/col/viol, `1` collapsed (not qualified).
   - `seed=1150000`: `rb6w_res_57600_steps`, `val_bl_s = 30.079 s`, `wait = 29.840 s`, `0` tel/col/viol/col (**qualified**).
   - 3-seed val mean ± sd: **`30.94 ± 0.78 s`** `bl_delay` (`30.41 ± 0.52 s` wait).
+
+---
+
+## PART 2b — PART C: Fresh-Seed & Surprise Suite — **GATE C2 REPORT (STOPPED HERE, `docs/` UNTOUCHED)**
+
+- **Fresh never-used seeds (`git grep -wE` = 0 hits):** `v5_p2b_test_15` (`1310113..1339657`, normal `15 × 3`), `v5_p2b_surprise_10` (`1410113..1429091`, mismatch/stress/robustness `10` each). Total: **`915` episodes + `3 × 24 h` runs** (`56.0 min`).
+- **Normal Overall (`v5_p2b_test_15`, 45 runs/ctrl — ALL tuned controllers `0` tel / `0` col / `0` viol / `0` collapsed):**
+  - **`residual_ppo_3seed`:** **`29.485 ± 0.299 s`** (`s1130000: 29.822 s`, `s1140000: 29.383 s`, `s1150000: 29.251 s`; `0/135` col, `0` tel/col/viol).
+  - **`bb_opt_widened` *(optimised adaptive control)*:** `29.835 s` (`0/45` col, `0` tel/col/viol).
+  - **`current_style_ft` *(untouched, ASSUMPTION)*:** `30.887 s` (`0/45` col, `0` tel/col/viol).
+  - **`default_actuated` *(ext=2, gap=3)*:** `112.791 s` (`30/45` col, `1` tel, `2` col).
+- **Normal Paired 95% Bootstrap CIs (`n=45`, `bl_delay_s`, negative = A better):**
+  - `residual_ppo_3seed` vs `current_style_ft`: **`-1.402 s (-4.54%)`**, `CI=[-2.647, -0.181] s`, wins `19/45`.
+  - `residual_ppo_3seed` vs `bb_opt_widened`: **`-0.350 s (-1.17%)`**, `CI=[-0.696, -0.037] s`, wins `23/45` *(tiny but statistically real; all 3 PPO seeds individually beat `bb_opt_widened`!)*.
+  - `residual_ppo_3seed` vs `default_actuated`: **`-83.306 s (-73.86%)`**, `CI=[-95.613, -70.790] s`, wins `45/45`.
+  - `bb_opt_widened` vs `current_style_ft`: `-1.053 s (-3.41%)`, `CI=[-2.437, +0.319] s`, wins `18/45` *(crosses 0)*.
+- **24-hour run (`s=1410113`):** `bb_opt_widened` **`29.53 s`** (`46,071` veh, `0/0/0`) vs `current_style_ft` `30.31 s` (`46,067`, `0/0/0`) vs `default_actuated` `74.77 s` (`46,058`, `0/0/0`).
+- **Key honest findings:**
+  - **`"way better"` (`≥10%` & CI excludes `0` vs `current_style_ft`) applies ONLY to `normal_offpeak`:** `bb_opt_widened` **`-27.46%`** (`19.11 s` vs `26.35 s`, `15/15`), `residual_ppo_3seed` **`-26.10%`** (`19.47 s`, `15/15`).
+  - **In peaks (`morning`/`evening`)**, `current_style_ft` still beats both (`+5.28% / +2.65%` vs `ppo3`, `+8.07% / +4.03%` vs `bb_opt`), even under `mm_rand25_morning` (`37.72 vs 41.04/42.42 s`) and `mm_evening_on_morning_plan` (`34.01 vs 34.41/37.12 s`).
+  - **`outage_10m` exposed a weak fallback:** falling back to `default_actuated` caused `+40.4% / +45.0%` delay jumps (`2/10` collapses on `bb_opt`). A real deployment fallback should switch to `current_style_ft`, not uncalibrated `default_actuated`.
+  - **Correlated `10%` failure (`optA_only` & `optA_180`):** **`0` tel / `0` col / `0` viol** on all `10` seeds (unlike v4's 4-phase crossings, 2-phase roundabouts have no isolated low-volume right-turn phases).
+  - **Non-zero bad events in extreme stress:** `current_style_ft`: `1` tel (`stress_lane_block_15m` `s=1414319`); `residual_ppo_s1150000`: `1` tel + `2` col (`stress_plus35` `s=1416429`) and `1` tel (`stress_lane_block_15m` `s=1426979`); **`bb_opt_widened`: `0` bad events across ALL `165` runs (`45` normal + `120` surprise/robustness)!**
+- Full CSVs/JSONs saved in `results/v5_roundabouts/partC_gate_c2/`. **STOPPED at Gate C2 as requested; `docs/` untouched.**
