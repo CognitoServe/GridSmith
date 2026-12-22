@@ -1,0 +1,95 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data.",
+  "mode": "pilot",
+  "net_file": "network/roundabout_pilot/d2_pilot.net.xml",
+  "roundabouts": {
+    "D2": {
+      "j_id": "D2",
+      "center": [
+        0.0,
+        0.0
+      ],
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "D2_r_NW",
+        "NE": "D2_r_NE",
+        "SE": "D2_r_SE",
+        "SW": "D2_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "D2_tls_NW",
+        "NE": "D2_tls_NE",
+        "SE": "D2_tls_SE",
+        "SW": "D2_tls_SW"
+      },
+      "in_edges": {
+        "NW": "D2_in_NW",
+        "NE": "D2_in_NE",
+        "SE": "D2_in_SE",
+        "SW": "D2_in_SW"
+      },
+      "ring_edges": [
+        "D2_ring_NW_NE",
+        "D2_ring_NE_SE",
+        "D2_ring_SE_SW",
+        "D2_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    }
+  },
+  "stubs": [
+    {
+      "entry_edge": "D2_NW_to_D2",
+      "exit_edge": "D2_to_D2_NW",
+      "arm": "NW",
+      "j_id": "D2"
+    },
+    {
+      "entry_edge": "D2_SE_to_D2",
+      "exit_edge": "D2_to_D2_SE",
+      "arm": "SE",
+      "j_id": "D2"
+    },
+    {
+      "entry_edge": "D2_NE_to_D2",
+      "exit_edge": "D2_to_D2_NE",
+      "arm": "NE",
+      "j_id": "D2"
+    },
+    {
+      "entry_edge": "D2_SW_to_D2",
+      "exit_edge": "D2_to_D2_SW",
+      "arm": "SW",
+      "j_id": "D2"
+    }
+  ],
+  "osm_specs": {
+    "D2": {
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "2 (widened to 3L in sim to match 3L Dakshin approach \u2014 flagged in manual_edits.md)"
+    }
+  }
+}

@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-22T17:59:54.646664+05:30 by Eclipse SUMO netconvert 1.29.0
+<netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <node-files value="D:\Traffic_Management\network\roundabout_pilot\d2_pilot.nod.xml"/>
+        <edge-files value="D:\Traffic_Management\network\roundabout_pilot\d2_pilot.edg.xml"/>
+        <connection-files value="D:\Traffic_Management\network\roundabout_pilot\d2_pilot.con.xml"/>
+    </input>
+
+    <output>
+        <output-file value="D:\Traffic_Management\network\roundabout_pilot\d2_pilot.net.xml"/>
+    </output>
+
+    <processing>
+        <roundabouts.guess value="false"/>
+        <lefthand value="true"/>
+    </processing>
+
+    <building_defaults>
+        <default.lanewidth value="3.5"/>
+    </building_defaults>
+
+    <tls_building>
+        <tls.default-type value="static"/>
+    </tls_building>
+
+    <junctions>
+        <no-turnarounds value="true"/>
+        <junctions.corner-detail value="5"/>
+    </junctions>
+
+    <report>
+        <no-warnings value="false"/>
+    </report>
+
+</netconvertConfiguration>
+-->
+
+<net version="1.20" junctionCornerDetail="5" lefthand="true" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="205.99,202.69" convBoundary="0.00,-0.00,411.98,405.38" origBoundary="-205.99,-202.69,205.99,202.69" projParameter="!"/>
+
+    <edge id=":D2_r_NE_0" function="internal">
+        <lane id=":D2_r_NE_0_0" index="0" speed="6.55" length="9.55" width="3.50" shape="250.09,221.28 247.74,220.25 246.35,218.67 245.92,216.55 246.45,213.89"/>
+        <lane id=":D2_r_NE_0_1" index="1" speed="8.29" length="16.01" width="3.50" shape="249.18,224.66 245.33,222.94 243.08,220.27 242.42,216.66 243.35,212.12"/>
+    </edge>
+    <edge id=":D2_r_NE_2" function="internal">
+        <lane id=":D2_r_NE_2_0" index="0" speed="7.35" length="9.30" width="3.50" shape="232.44,235.19 234.69,233.87 236.87,233.36 238.98,233.66 241.02,234.78"/>
+    </edge>
+    <edge id=":D2_r_NE_3" function="internal">
+        <lane id=":D2_r_NE_3_0" index="0" speed="9.72" length="26.17" width="3.50" shape="232.44,235.19 238.33,230.31 241.69,226.17 243.93,221.21 246.45,213.89"/>
+    </edge>
+    <edge id=":D2_r_NE_4" function="internal">
+        <lane id=":D2_r_NE_4_0" index="0" speed="9.04" length="4.61" width="3.50" shape="229.77,232.83 233.32,230.71 233.79,230.60"/>
+    </edge>
+    <edge id=":D2_r_NE_5" function="internal">
+        <lane id=":D2_r_NE_5_0" index="0" speed="9.72" length="25.26" width="3.50" shape="229.77,232.83 235.49,228.08 238.75,224.05 240.91,219.24 243.35,212.12"/>
+        <lane id=":D2_r_NE_5_1" index="1" speed="9.72" length="25.26" width="3.50" shape="227.10,230.46 232.94,225.92 236.59,222.12 238.76,217.45 240.16,210.30"/>
+    </edge>
+    <edge id=":D2_r_NE_7" function="internal">
+        <lane id=":D2_r_NE_7_0" index="0" speed="9.04" length="9.90" width="3.50" shape="233.79,230.60 236.73,229.87 240.01,230.30 243.14,232.00"/>
+    </edge>
+    <edge id=":D2_r_NW_0" function="internal">
+        <lane id=":D2_r_NW_0_0" index="0" speed="6.99" length="9.37" width="3.50" shape="189.68,247.55 190.67,245.54 192.27,244.24 194.46,243.64 197.25,243.74"/>
+        <lane id=":D2_r_NW_0_1" index="1" speed="8.86" length="15.66" width="3.50" shape="186.32,246.56 187.97,243.31 190.66,241.22 194.38,240.28 199.15,240.48"/>
+        <lane id=":D2_r_NW_0_2" index="2" speed="10.40" length="21.96" width="3.50" shape="182.96,245.57 185.26,241.09 189.04,238.20 194.31,236.92 201.05,237.23"/>
+    </edge>
+    <edge id=":D2_r_NW_3" function="internal">
+        <lane id=":D2_r_NW_3_0" index="0" speed="7.39" length="9.49" width="3.50" shape="170.76,225.50 172.02,227.76 172.45,229.97 172.04,232.13 170.79,234.24"/>
+    </edge>
+    <edge id=":D2_r_NW_4" function="internal">
+        <lane id=":D2_r_NW_4_0" index="0" speed="9.72" length="32.98" width="3.50" shape="170.76,225.50 176.86,232.67 183.31,238.10 190.11,241.79 197.25,243.74"/>
+    </edge>
+    <edge id=":D2_r_NW_5" function="internal">
+        <lane id=":D2_r_NW_5_0" index="0" speed="9.05" length="4.30" width="3.50" shape="173.19,222.89 175.21,226.46 175.26,226.66"/>
+    </edge>
+    <edge id=":D2_r_NW_6" function="internal">
+        <lane id=":D2_r_NW_6_0" index="0" speed="9.72" length="32.17" width="3.50" shape="173.19,222.89 179.08,229.78 185.37,235.01 192.06,238.57 199.15,240.48"/>
+    </edge>
+    <edge id=":D2_r_NW_7" function="internal">
+        <lane id=":D2_r_NW_7_0" index="0" speed="11.39" length="3.08" width="3.50" shape="175.68,220.22 176.78,223.09"/>
+    </edge>
+    <edge id=":D2_r_NW_8" function="internal">
+        <lane id=":D2_r_NW_8_0" index="0" speed="9.72" length="31.85" width="3.50" shape="175.68,220.22 179.78,226.62 185.38,231.59 192.47,235.13 201.05,237.23"/>
+    </edge>
+    <edge id=":D2_r_NW_9" function="internal">
+        <lane id=":D2_r_NW_9_0" index="0" speed="9.05" length="10.39" width="3.50" shape="175.26,226.66 175.95,229.91 175.39,233.23 173.53,236.43"/>
+    </edge>
+    <edge id=":D2_r_NW_10" function="internal">
+        <lane id=":D2_r_NW_10_0" index="0" speed="11.39" length="16.27" width="3.50" shape="176.78,223.09 177.84,225.88 178.66,230.83 178.13,235.07 176.26,238.61"/>
+    </edge>
+    <edge id=":D2_r_SE_0" function="internal">
+        <lane id=":D2_r_SE_0_0" index="0" speed="6.99" length="9.37" width="3.50" shape="222.30,157.83 221.31,159.84 219.71,161.14 217.52,161.74 214.73,161.64"/>
+        <lane id=":D2_r_SE_0_1" index="1" speed="8.86" length="15.66" width="3.50" shape="225.66,158.82 224.01,162.07 221.32,164.16 217.60,165.10 212.83,164.90"/>
+        <lane id=":D2_r_SE_0_2" index="2" speed="10.40" length="21.96" width="3.50" shape="229.02,159.81 226.72,164.29 222.94,167.18 217.67,168.46 210.93,168.15"/>
+    </edge>
+    <edge id=":D2_r_SE_3" function="internal">
+        <lane id=":D2_r_SE_3_0" index="0" speed="7.39" length="9.49" width="3.50" shape="241.22,179.88 239.96,177.62 239.53,175.41 239.94,173.25 241.19,171.14"/>
+    </edge>
+    <edge id=":D2_r_SE_4" function="internal">
+        <lane id=":D2_r_SE_4_0" index="0" speed="9.72" length="32.98" width="3.50" shape="241.22,179.88 235.12,172.71 228.67,167.28 221.87,163.59 214.73,161.64"/>
+    </edge>
+    <edge id=":D2_r_SE_5" function="internal">
+        <lane id=":D2_r_SE_5_0" index="0" speed="9.05" length="4.30" width="3.50" shape="238.79,182.49 236.77,178.92 236.72,178.72"/>
+    </edge>
+    <edge id=":D2_r_SE_6" function="internal">
+        <lane id=":D2_r_SE_6_0" index="0" speed="9.72" length="32.17" width="3.50" shape="238.79,182.49 232.90,175.60 226.61,170.37 219.92,166.81 212.83,164.90"/>
+    </edge>
+    <edge id=":D2_r_SE_7" function="internal">
+        <lane id=":D2_r_SE_7_0" index="0" speed="11.39" length="3.08" width="3.50" shape="236.30,185.16 235.20,182.29"/>
+    </edge>
+    <edge id=":D2_r_SE_8" function="internal">
+        <lane id=":D2_r_SE_8_0" index="0" speed="9.72" length="31.85" width="3.50" shape="236.30,185.16 232.20,178.76 226.60,173.79 219.51,170.25 210.93,168.15"/>
+    </edge>
+    <edge id=":D2_r_SE_9" function="internal">
+        <lane id=":D2_r_SE_9_0" index="0" speed="9.05" length="10.39" width="3.50" shape="236.72,178.72 236.03,175.47 236.59,172.15 238.45,168.95"/>
+    </edge>
+    <edge id=":D2_r_SE_10" function="internal">
+        <lane id=":D2_r_SE_10_0" index="0" speed="11.39" length="16.27" width="3.50" shape="235.20,182.29 234.14,179.50 233.32,174.55 233.85,170.31 235.72,166.77"/>
+    </edge>
+    <edge id=":D2_r_SW_0" function="internal">
+        <lane id=":D2_r_SW_0_0" index="0" speed="7.35" length="9.30" width="3.50" shape="179.54,170.19 177.29,171.51 175.11,172.02 173.00,171.72 170.96,170.60"/>
+    </edge>
+    <edge id=":D2_r_SW_1" function="internal">
+        <lane id=":D2_r_SW_1_0" index="0" speed="9.72" length="26.17" width="3.50" shape="179.54,170.19 173.65,175.07 170.29,179.21 168.05,184.17 165.53,191.49"/>
+    </edge>
+    <edge id=":D2_r_SW_2" function="internal">
+        <lane id=":D2_r_SW_2_0" index="0" speed="9.04" length="4.61" width="3.50" shape="182.21,172.55 178.66,174.67 178.19,174.78"/>
+    </edge>
+    <edge id=":D2_r_SW_3" function="internal">
+        <lane id=":D2_r_SW_3_0" index="0" speed="9.72" length="25.26" width="3.50" shape="182.21,172.55 176.49,177.30 173.23,181.33 171.07,186.14 168.63,193.26"/>
+        <lane id=":D2_r_SW_3_1" index="1" speed="9.72" length="25.26" width="3.50" shape="184.88,174.92 179.04,179.46 175.39,183.26 173.22,187.93 171.82,195.08"/>
+    </edge>
+    <edge id=":D2_r_SW_7" function="internal">
+        <lane id=":D2_r_SW_7_0" index="0" speed="9.04" length="9.90" width="3.50" shape="178.19,174.78 175.25,175.51 171.97,175.08 168.84,173.38"/>
+    </edge>
+    <edge id=":D2_r_SW_5" function="internal">
+        <lane id=":D2_r_SW_5_0" index="0" speed="6.55" length="9.55" width="3.50" shape="161.89,184.10 164.24,185.13 165.63,186.71 166.06,188.83 165.53,191.49"/>
+        <lane id=":D2_r_SW_5_1" index="1" speed="8.29" length="16.01" width="3.50" shape="162.80,180.72 166.65,182.44 168.90,185.11 169.56,188.72 168.63,193.26"/>
+    </edge>
+    <edge id=":D2_tls_NE_0" function="internal">
+        <lane id=":D2_tls_NE_0_0" index="0" speed="10.59" length="1.26" width="3.50" shape="252.59,222.31 252.13,221.98 251.80,221.79 251.44,221.65 250.90,221.50"/>
+        <lane id=":D2_tls_NE_0_1" index="1" speed="11.11" length="1.26" width="3.50" shape="250.55,225.15 250.40,225.04 250.29,224.98 250.17,224.93 249.99,224.88"/>
+    </edge>
+    <edge id=":D2_tls_NW_0" function="internal">
+        <lane id=":D2_tls_NW_0_0" index="0" speed="13.55" length="1.89" width="3.50" shape="188.10,250.94 188.65,250.19 188.99,249.64 189.23,249.04 189.50,248.15"/>
+        <lane id=":D2_tls_NW_0_1" index="1" speed="10.59" length="1.89" width="3.50" shape="185.30,248.83 185.63,248.38 185.84,248.05 185.98,247.69 186.15,247.16"/>
+        <lane id=":D2_tls_NW_0_2" index="2" speed="13.89" length="1.89" width="3.50" shape="182.51,246.72 182.62,246.57 182.69,246.46 182.73,246.34 182.79,246.17"/>
+    </edge>
+    <edge id=":D2_tls_SE_0" function="internal">
+        <lane id=":D2_tls_SE_0_0" index="0" speed="13.55" length="1.89" width="3.50" shape="223.88,154.44 223.33,155.19 222.99,155.74 222.75,156.34 222.48,157.23"/>
+        <lane id=":D2_tls_SE_0_1" index="1" speed="10.59" length="1.89" width="3.50" shape="226.68,156.55 226.35,157.00 226.14,157.33 226.00,157.69 225.83,158.22"/>
+        <lane id=":D2_tls_SE_0_2" index="2" speed="13.89" length="1.89" width="3.50" shape="229.47,158.66 229.36,158.81 229.29,158.92 229.25,159.04 229.19,159.21"/>
+    </edge>
+    <edge id=":D2_tls_SW_0" function="internal">
+        <lane id=":D2_tls_SW_0_0" index="0" speed="10.59" length="1.26" width="3.50" shape="159.39,183.07 159.85,183.40 160.18,183.59 160.54,183.73 161.08,183.88"/>
+        <lane id=":D2_tls_SW_0_1" index="1" speed="11.11" length="1.26" width="3.50" shape="161.43,180.23 161.58,180.34 161.69,180.40 161.81,180.45 161.99,180.50"/>
+    </edge>
+
+    <edge id="D2_NE_to_D2" from="D2_NE_arr" to="D2_tls_NE" priority="2">
+        <lane id="D2_NE_to_D2_0" index="0" speed="11.11" length="200.00" width="3.50" shape="415.04,338.98 252.59,222.31"/>
+        <lane id="D2_NE_to_D2_1" index="1" speed="11.11" length="200.00" width="3.50" shape="413.00,341.82 250.55,225.15"/>
+    </edge>
+    <edge id="D2_NW_to_D2" from="D2_NW_arr" to="D2_tls_NW" priority="2">
+        <lane id="D2_NW_to_D2_0" index="0" speed="13.89" length="200.00" width="3.50" shape="67.72,410.65 188.10,250.94"/>
+        <lane id="D2_NW_to_D2_1" index="1" speed="13.89" length="200.00" width="3.50" shape="64.92,408.54 185.30,248.83"/>
+        <lane id="D2_NW_to_D2_2" index="2" speed="13.89" length="200.00" width="3.50" shape="62.13,406.43 182.51,246.72"/>
+    </edge>
+    <edge id="D2_SE_to_D2" from="D2_SE_arr" to="D2_tls_SE" priority="2">
+        <lane id="D2_SE_to_D2_0" index="0" speed="13.89" length="200.00" width="3.50" shape="344.26,-5.27 223.88,154.44"/>
+        <lane id="D2_SE_to_D2_1" index="1" speed="13.89" length="200.00" width="3.50" shape="347.06,-3.16 226.68,156.55"/>
+        <lane id="D2_SE_to_D2_2" index="2" speed="13.89" length="200.00" width="3.50" shape="349.85,-1.05 229.47,158.66"/>
+    </edge>
+    <edge id="D2_SW_to_D2" from="D2_SW_arr" to="D2_tls_SW" priority="2">
+        <lane id="D2_SW_to_D2_0" index="0" speed="11.11" length="200.00" width="3.50" shape="-3.06,66.40 159.39,183.07"/>
+        <lane id="D2_SW_to_D2_1" index="1" speed="11.11" length="200.00" width="3.50" shape="-1.02,63.56 161.43,180.23"/>
+    </edge>
+    <edge id="D2_in_NE" from="D2_tls_NE" to="D2_r_NE" priority="1">
+        <lane id="D2_in_NE_0" index="0" speed="11.11" length="0.84" width="3.50" shape="250.90,221.50 250.09,221.28"/>
+        <lane id="D2_in_NE_1" index="1" speed="11.11" length="0.84" width="3.50" shape="249.99,224.88 249.18,224.66"/>
+    </edge>
+    <edge id="D2_in_NW" from="D2_tls_NW" to="D2_r_NW" priority="1">
+        <lane id="D2_in_NW_0" index="0" speed="13.89" length="0.62" width="3.50" shape="189.50,248.15 189.68,247.55"/>
+        <lane id="D2_in_NW_1" index="1" speed="13.89" length="0.62" width="3.50" shape="186.15,247.16 186.32,246.56"/>
+        <lane id="D2_in_NW_2" index="2" speed="13.89" length="0.62" width="3.50" shape="182.79,246.17 182.96,245.57"/>
+    </edge>
+    <edge id="D2_in_SE" from="D2_tls_SE" to="D2_r_SE" priority="1">
+        <lane id="D2_in_SE_0" index="0" speed="13.89" length="0.62" width="3.50" shape="222.48,157.23 222.30,157.83"/>
+        <lane id="D2_in_SE_1" index="1" speed="13.89" length="0.62" width="3.50" shape="225.83,158.22 225.66,158.82"/>
+        <lane id="D2_in_SE_2" index="2" speed="13.89" length="0.62" width="3.50" shape="229.19,159.21 229.02,159.81"/>
+    </edge>
+    <edge id="D2_in_SW" from="D2_tls_SW" to="D2_r_SW" priority="1">
+        <lane id="D2_in_SW_0" index="0" speed="11.11" length="0.84" width="3.50" shape="161.08,183.88 161.89,184.10"/>
+        <lane id="D2_in_SW_1" index="1" speed="11.11" length="0.84" width="3.50" shape="161.99,180.50 162.80,180.72"/>
+    </edge>
+    <edge id="D2_ring_NE_SE" from="D2_r_NE" to="D2_r_SE" priority="10" shape="233.04,222.11 236.27,216.55 238.37,210.47 239.26,204.10 238.91,197.68 237.33,191.44 234.59,185.63 230.77,180.45 226.03,176.10">
+        <lane id="D2_ring_NE_SE_0" index="0" speed="9.72" length="30.77" width="3.50" shape="246.45,213.89 246.92,212.52 248.04,204.47 247.60,196.36 245.60,188.47 242.14,181.12 241.22,179.88"/>
+        <lane id="D2_ring_NE_SE_1" index="1" speed="9.72" length="30.77" width="3.50" shape="243.35,212.12 243.50,211.70 244.53,204.32 244.12,196.89 242.29,189.66 239.12,182.93 238.79,182.49"/>
+        <lane id="D2_ring_NE_SE_2" index="2" speed="9.72" length="30.77" width="3.50" shape="240.16,210.30 241.02,204.17 240.65,197.42 238.98,190.85 236.30,185.16"/>
+    </edge>
+    <edge id="D2_ring_NW_NE" from="D2_r_NW" to="D2_r_NE" priority="10" shape="185.95,229.28 191.61,232.72 197.83,234.98 204.39,235.95 211.00,235.61 217.42,233.97 223.38,231.09 228.66,227.08 233.04,222.11">
+        <lane id="D2_ring_NW_NE_0" index="0" speed="9.72" length="32.62" width="3.50" shape="197.25,243.74 203.97,244.73 212.32,244.30 220.44,242.23 227.98,238.59 232.44,235.19"/>
+        <lane id="D2_ring_NW_NE_1" index="1" speed="9.72" length="32.62" width="3.50" shape="199.15,240.48 204.14,241.22 211.79,240.83 219.23,238.93 226.14,235.59 229.77,232.83"/>
+        <lane id="D2_ring_NW_NE_2" index="2" speed="9.72" length="32.62" width="3.50" shape="201.05,237.23 204.31,237.71 211.26,237.35 218.02,235.62 224.30,232.59 227.10,230.46"/>
+    </edge>
+    <edge id="D2_ring_SE_SW" from="D2_r_SE" to="D2_r_SW" priority="10" shape="226.03,176.10 220.37,172.66 214.15,170.40 207.59,169.43 200.98,169.77 194.56,171.41 188.60,174.29 183.32,178.30 178.94,183.27">
+        <lane id="D2_ring_SE_SW_0" index="0" speed="9.72" length="32.62" width="3.50" shape="214.73,161.64 208.01,160.65 199.66,161.08 191.54,163.15 184.00,166.79 179.54,170.19"/>
+        <lane id="D2_ring_SE_SW_1" index="1" speed="9.72" length="32.62" width="3.50" shape="212.83,164.90 207.84,164.16 200.19,164.55 192.75,166.45 185.84,169.79 182.21,172.55"/>
+        <lane id="D2_ring_SE_SW_2" index="2" speed="9.72" length="32.62" width="3.50" shape="210.93,168.15 207.67,167.67 200.72,168.03 193.96,169.76 187.68,172.79 184.88,174.92"/>
+    </edge>
+    <edge id="D2_ring_SW_NW" from="D2_r_SW" to="D2_r_NW" priority="10" shape="178.94,183.27 175.71,188.83 173.61,194.91 172.72,201.28 173.07,207.70 174.65,213.94 177.39,219.75 181.21,224.93 185.95,229.28">
+        <lane id="D2_ring_SW_NW_0" index="0" speed="9.72" length="30.77" width="3.50" shape="165.53,191.49 165.06,192.86 163.94,200.91 164.38,209.02 166.38,216.91 169.84,224.26 170.76,225.50"/>
+        <lane id="D2_ring_SW_NW_1" index="1" speed="9.72" length="30.77" width="3.50" shape="168.63,193.26 168.48,193.68 167.45,201.06 167.86,208.49 169.69,215.72 172.86,222.45 173.19,222.89"/>
+        <lane id="D2_ring_SW_NW_2" index="2" speed="9.72" length="30.77" width="3.50" shape="171.82,195.08 170.96,201.21 171.33,207.96 173.00,214.53 175.68,220.22"/>
+    </edge>
+    <edge id="D2_to_D2_NE" from="D2_r_NE" to="D2_NE_dep" priority="2">
+        <lane id="D2_to_D2_NE_0" index="0" speed="11.11" length="202.06" width="3.50" shape="241.02,234.78 401.80,357.17"/>
+        <lane id="D2_to_D2_NE_1" index="1" speed="11.11" length="202.06" width="3.50" shape="243.14,232.00 403.92,354.38"/>
+    </edge>
+    <edge id="D2_to_D2_NW" from="D2_r_NW" to="D2_NW_dep" priority="2">
+        <lane id="D2_to_D2_NW_0" index="0" speed="13.89" length="202.75" width="3.50" shape="170.79,234.24 44.30,392.70"/>
+        <lane id="D2_to_D2_NW_1" index="1" speed="13.89" length="202.75" width="3.50" shape="173.53,236.43 47.04,394.88"/>
+        <lane id="D2_to_D2_NW_2" index="2" speed="13.89" length="202.75" width="3.50" shape="176.26,238.61 49.77,397.07"/>
+    </edge>
+    <edge id="D2_to_D2_SE" from="D2_r_SE" to="D2_SE_dep" priority="2">
+        <lane id="D2_to_D2_SE_0" index="0" speed="13.89" length="202.75" width="3.50" shape="241.19,171.14 367.68,12.68"/>
+        <lane id="D2_to_D2_SE_1" index="1" speed="13.89" length="202.75" width="3.50" shape="238.45,168.95 364.94,10.50"/>
+        <lane id="D2_to_D2_SE_2" index="2" speed="13.89" length="202.75" width="3.50" shape="235.72,166.77 362.21,8.31"/>
+    </edge>
+    <edge id="D2_to_D2_SW" from="D2_r_SW" to="D2_SW_dep" priority="2">
+        <lane id="D2_to_D2_SW_0" index="0" speed="11.11" length="202.06" width="3.50" shape="170.96,170.60 10.18,48.21"/>
+        <lane id="D2_to_D2_SW_1" index="1" speed="11.11" length="202.06" width="3.50" shape="168.84,173.38 8.06,51.00"/>
+    </edge>
+
+    <tlLogic id="D2_tls_NE" type="static" programID="0" offset="0">
+        <phase duration="82" state="GG"/>
+        <phase duration="3"  state="yy"/>
+        <phase duration="5"  state="rr"/>
+    </tlLogic>
+    <tlLogic id="D2_tls_NW" type="static" programID="0" offset="0">
+        <phase duration="82" state="GGG"/>
+        <phase duration="3"  state="yyy"/>
+        <phase duration="5"  state="rrr"/>
+    </tlLogic>
+    <tlLogic id="D2_tls_SE" type="static" programID="0" offset="0">
+        <phase duration="82" state="GGG"/>
+        <phase duration="3"  state="yyy"/>
+        <phase duration="5"  state="rrr"/>
+    </tlLogic>
+    <tlLogic id="D2_tls_SW" type="static" programID="0" offset="0">
+        <phase duration="82" state="GG"/>
+        <phase duration="3"  state="yy"/>
+        <phase duration="5"  state="rr"/>
+    </tlLogic>
+
+    <junction id="D2_NE_arr" type="dead_end" x="411.98" y="343.24" incLanes="" intLanes="" shape="411.98,343.24 416.06,337.55"/>
+    <junction id="D2_NE_dep" type="dead_end" x="404.98" y="352.99" incLanes="D2_to_D2_NE_0 D2_to_D2_NE_1" intLanes="" shape="400.74,358.56 404.98,352.99"/>
+    <junction id="D2_NW_arr" type="dead_end" x="60.73" y="405.38" incLanes="" intLanes="" shape="60.73,405.38 69.11,411.70"/>
+    <junction id="D2_NW_dep" type="dead_end" x="51.14" y="398.16" incLanes="D2_to_D2_NW_0 D2_to_D2_NW_1 D2_to_D2_NW_2" intLanes="" shape="42.93,391.61 51.14,398.16"/>
+    <junction id="D2_SE_arr" type="dead_end" x="351.25" y="-0.00" incLanes="" intLanes="" shape="351.25,0.00 342.87,-6.32"/>
+    <junction id="D2_SE_dep" type="dead_end" x="360.84" y="7.22" incLanes="D2_to_D2_SE_0 D2_to_D2_SE_1 D2_to_D2_SE_2" intLanes="" shape="369.05,13.77 360.84,7.22"/>
+    <junction id="D2_SW_arr" type="dead_end" x="0.00" y="62.14" incLanes="" intLanes="" shape="0.00,62.14 -4.08,67.83"/>
+    <junction id="D2_SW_dep" type="dead_end" x="7.00" y="52.39" incLanes="D2_to_D2_SW_0 D2_to_D2_SW_1" intLanes="" shape="11.24,46.82 7.00,52.39"/>
+    <junction id="D2_r_NE" type="priority" x="233.04" y="222.11" incLanes="D2_in_NE_0 D2_in_NE_1 D2_ring_NW_NE_0 D2_ring_NW_NE_1 D2_ring_NW_NE_2" intLanes=":D2_r_NE_0_0 :D2_r_NE_0_1 :D2_r_NE_2_0 :D2_r_NE_3_0 :D2_r_NE_7_0 :D2_r_NE_5_0 :D2_r_NE_5_1" shape="238.52,209.36 247.99,214.77 247.70,216.99 247.98,217.87 248.55,218.59 249.41,219.17 250.55,219.59 248.72,226.35 244.20,230.60 239.96,236.17 237.96,235.20 236.94,235.10 235.90,235.26 234.85,235.69 233.78,236.38 225.76,229.28 229.86,226.13 232.89,223.54 235.06,221.03 236.58,218.14 237.67,214.41">
+        <request index="0" response="0001000" foes="0001000" cont="0"/>
+        <request index="1" response="0101000" foes="0101000" cont="0"/>
+        <request index="2" response="0000000" foes="0000000" cont="0"/>
+        <request index="3" response="0000000" foes="0010011" cont="0"/>
+        <request index="4" response="0001000" foes="0001000" cont="1"/>
+        <request index="5" response="0000000" foes="0000010" cont="0"/>
+        <request index="6" response="0000000" foes="0000000" cont="0"/>
+    </junction>
+    <junction id="D2_r_NW" type="priority" x="185.95" y="229.28" incLanes="D2_in_NW_0 D2_in_NW_1 D2_in_NW_2 D2_ring_SW_NW_0 D2_ring_SW_NW_1 D2_ring_SW_NW_2" intLanes=":D2_r_NW_0_0 :D2_r_NW_0_1 :D2_r_NW_0_2 :D2_r_NW_3_0 :D2_r_NW_4_0 :D2_r_NW_9_0 :D2_r_NW_6_0 :D2_r_NW_10_0 :D2_r_NW_8_0" shape="202.00,235.60 196.30,245.37 193.98,245.40 193.08,245.74 192.33,246.30 191.76,247.07 191.36,248.05 181.29,245.07 177.63,239.70 169.43,233.15 170.55,231.06 170.70,230.00 170.59,228.94 170.20,227.88 169.55,226.81 176.96,218.84 179.49,223.20 182.68,226.94 186.53,230.04 191.03,232.52 196.19,234.37">
+        <request index="0" response="000010000" foes="000010000" cont="0"/>
+        <request index="1" response="001010000" foes="001010000" cont="0"/>
+        <request index="2" response="101010000" foes="101010000" cont="0"/>
+        <request index="3" response="000000000" foes="000000000" cont="0"/>
+        <request index="4" response="000000000" foes="010100111" cont="0"/>
+        <request index="5" response="000010000" foes="000010000" cont="1"/>
+        <request index="6" response="000000000" foes="010000110" cont="0"/>
+        <request index="7" response="001010000" foes="001010000" cont="1"/>
+        <request index="8" response="000000000" foes="000000100" cont="0"/>
+    </junction>
+    <junction id="D2_r_SE" type="priority" x="226.03" y="176.10" incLanes="D2_in_SE_0 D2_in_SE_1 D2_in_SE_2 D2_ring_NE_SE_0 D2_ring_NE_SE_1 D2_ring_NE_SE_2" intLanes=":D2_r_SE_0_0 :D2_r_SE_0_1 :D2_r_SE_0_2 :D2_r_SE_3_0 :D2_r_SE_4_0 :D2_r_SE_9_0 :D2_r_SE_6_0 :D2_r_SE_10_0 :D2_r_SE_8_0" shape="220.62,157.33 230.69,160.31 234.35,165.68 242.55,172.23 241.43,174.32 241.28,175.38 241.39,176.44 241.78,177.50 242.43,178.57 235.02,186.54 232.49,182.18 229.30,178.44 225.45,175.34 220.95,172.86 215.79,171.01 209.98,169.78 215.68,160.01 218.00,159.98 218.90,159.64 219.65,159.08 220.22,158.31">
+        <request index="0" response="000010000" foes="000010000" cont="0"/>
+        <request index="1" response="001010000" foes="001010000" cont="0"/>
+        <request index="2" response="101010000" foes="101010000" cont="0"/>
+        <request index="3" response="000000000" foes="000000000" cont="0"/>
+        <request index="4" response="000000000" foes="010100111" cont="0"/>
+        <request index="5" response="000010000" foes="000010000" cont="1"/>
+        <request index="6" response="000000000" foes="010000110" cont="0"/>
+        <request index="7" response="001010000" foes="001010000" cont="1"/>
+        <request index="8" response="000000000" foes="000000100" cont="0"/>
+    </junction>
+    <junction id="D2_r_SW" type="priority" x="178.94" y="183.27" incLanes="D2_ring_SE_SW_0 D2_ring_SE_SW_1 D2_ring_SE_SW_2 D2_in_SW_0 D2_in_SW_1" intLanes=":D2_r_SW_0_0 :D2_r_SW_1_0 :D2_r_SW_7_0 :D2_r_SW_3_0 :D2_r_SW_3_1 :D2_r_SW_5_0 :D2_r_SW_5_1" shape="178.20,169.00 186.22,176.10 182.12,179.25 179.09,181.84 176.92,184.35 175.40,187.24 174.31,190.97 173.46,196.02 163.99,190.61 164.28,188.39 164.00,187.51 163.43,186.79 162.57,186.21 161.43,185.79 163.26,179.03 167.78,174.78 172.02,169.21 174.02,170.18 175.04,170.28 176.08,170.12 177.13,169.69">
+        <request index="0" response="0000000" foes="0000000" cont="0"/>
+        <request index="1" response="0000000" foes="1100100" cont="0"/>
+        <request index="2" response="0000010" foes="0000010" cont="1"/>
+        <request index="3" response="0000000" foes="1000000" cont="0"/>
+        <request index="4" response="0000000" foes="0000000" cont="0"/>
+        <request index="5" response="0000010" foes="0000010" cont="0"/>
+        <request index="6" response="0001010" foes="0001010" cont="0"/>
+    </junction>
+    <junction id="D2_tls_NE" type="traffic_light" x="249.53" y="226.57" incLanes="D2_NE_to_D2_0 D2_NE_to_D2_1" intLanes=":D2_tls_NE_0_0 :D2_tls_NE_0_1" shape="253.61,220.88 249.53,226.57 251.36,219.81 252.25,220.07 252.56,220.20 252.85,220.36 253.18,220.57">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="D2_tls_NW" type="traffic_light" x="181.11" y="245.67" incLanes="D2_NW_to_D2_0 D2_NW_to_D2_1 D2_NW_to_D2_2" intLanes=":D2_tls_NW_0_0 :D2_tls_NW_0_1 :D2_tls_NW_0_2" shape="181.11,245.67 191.18,248.64 190.76,249.98 190.56,250.43 190.32,250.86 189.97,251.35 189.49,251.99">
+        <request index="0" response="000" foes="000" cont="0"/>
+        <request index="1" response="000" foes="000" cont="0"/>
+        <request index="2" response="000" foes="000" cont="0"/>
+    </junction>
+    <junction id="D2_tls_SE" type="traffic_light" x="230.87" y="159.71" incLanes="D2_SE_to_D2_0 D2_SE_to_D2_1 D2_SE_to_D2_2" intLanes=":D2_tls_SE_0_0 :D2_tls_SE_0_1 :D2_tls_SE_0_2" shape="222.49,153.39 230.87,159.71 220.80,156.74 221.22,155.40 221.42,154.95 221.66,154.52 222.01,154.03">
+        <request index="0" response="000" foes="000" cont="0"/>
+        <request index="1" response="000" foes="000" cont="0"/>
+        <request index="2" response="000" foes="000" cont="0"/>
+    </junction>
+    <junction id="D2_tls_SW" type="traffic_light" x="162.45" y="178.81" incLanes="D2_SW_to_D2_0 D2_SW_to_D2_1" intLanes=":D2_tls_SW_0_0 :D2_tls_SW_0_1" shape="162.45,178.81 160.62,185.57 159.73,185.31 159.42,185.18 159.13,185.02 158.80,184.81 158.37,184.50">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+
+    <junction id=":D2_r_NE_7_0" type="internal" x="233.79" y="230.60" incLanes=":D2_r_NE_4_0 D2_ring_NW_NE_0" intLanes=":D2_r_NE_3_0"/>
+    <junction id=":D2_r_NW_9_0" type="internal" x="175.26" y="226.66" incLanes=":D2_r_NW_5_0 D2_ring_SW_NW_0" intLanes=":D2_r_NW_4_0"/>
+    <junction id=":D2_r_NW_10_0" type="internal" x="176.78" y="223.09" incLanes=":D2_r_NW_7_0 D2_ring_SW_NW_0 D2_ring_SW_NW_1" intLanes=":D2_r_NW_4_0 :D2_r_NW_6_0"/>
+    <junction id=":D2_r_SE_9_0" type="internal" x="236.72" y="178.72" incLanes=":D2_r_SE_5_0 D2_ring_NE_SE_0" intLanes=":D2_r_SE_4_0"/>
+    <junction id=":D2_r_SE_10_0" type="internal" x="235.20" y="182.29" incLanes=":D2_r_SE_7_0 D2_ring_NE_SE_0 D2_ring_NE_SE_1" intLanes=":D2_r_SE_4_0 :D2_r_SE_6_0"/>
+    <junction id=":D2_r_SW_7_0" type="internal" x="178.19" y="174.78" incLanes=":D2_r_SW_2_0 D2_ring_SE_SW_0" intLanes=":D2_r_SW_1_0"/>
+
+    <connection from="D2_NE_to_D2" to="D2_in_NE" fromLane="0" toLane="0" via=":D2_tls_NE_0_0" tl="D2_tls_NE" linkIndex="0" dir="s" state="O"/>
+    <connection from="D2_NE_to_D2" to="D2_in_NE" fromLane="1" toLane="1" via=":D2_tls_NE_0_1" tl="D2_tls_NE" linkIndex="1" dir="s" state="O"/>
+    <connection from="D2_NW_to_D2" to="D2_in_NW" fromLane="0" toLane="0" via=":D2_tls_NW_0_0" tl="D2_tls_NW" linkIndex="0" dir="s" state="O"/>
+    <connection from="D2_NW_to_D2" to="D2_in_NW" fromLane="1" toLane="1" via=":D2_tls_NW_0_1" tl="D2_tls_NW" linkIndex="1" dir="s" state="O"/>
+    <connection from="D2_NW_to_D2" to="D2_in_NW" fromLane="2" toLane="2" via=":D2_tls_NW_0_2" tl="D2_tls_NW" linkIndex="2" dir="s" state="O"/>
+    <connection from="D2_SE_to_D2" to="D2_in_SE" fromLane="0" toLane="0" via=":D2_tls_SE_0_0" tl="D2_tls_SE" linkIndex="0" dir="s" state="O"/>
+    <connection from="D2_SE_to_D2" to="D2_in_SE" fromLane="1" toLane="1" via=":D2_tls_SE_0_1" tl="D2_tls_SE" linkIndex="1" dir="s" state="O"/>
+    <connection from="D2_SE_to_D2" to="D2_in_SE" fromLane="2" toLane="2" via=":D2_tls_SE_0_2" tl="D2_tls_SE" linkIndex="2" dir="s" state="O"/>
+    <connection from="D2_SW_to_D2" to="D2_in_SW" fromLane="0" toLane="0" via=":D2_tls_SW_0_0" tl="D2_tls_SW" linkIndex="0" dir="s" state="O"/>
+    <connection from="D2_SW_to_D2" to="D2_in_SW" fromLane="1" toLane="1" via=":D2_tls_SW_0_1" tl="D2_tls_SW" linkIndex="1" dir="s" state="O"/>
+    <connection from="D2_in_NE" to="D2_ring_NE_SE" fromLane="0" toLane="0" via=":D2_r_NE_0_0" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_NE" to="D2_ring_NE_SE" fromLane="1" toLane="1" via=":D2_r_NE_0_1" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_NW" to="D2_ring_NW_NE" fromLane="0" toLane="0" via=":D2_r_NW_0_0" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_NW" to="D2_ring_NW_NE" fromLane="1" toLane="1" via=":D2_r_NW_0_1" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_NW" to="D2_ring_NW_NE" fromLane="2" toLane="2" via=":D2_r_NW_0_2" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_SE" to="D2_ring_SE_SW" fromLane="0" toLane="0" via=":D2_r_SE_0_0" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_SE" to="D2_ring_SE_SW" fromLane="1" toLane="1" via=":D2_r_SE_0_1" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_SE" to="D2_ring_SE_SW" fromLane="2" toLane="2" via=":D2_r_SE_0_2" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_SW" to="D2_ring_SW_NW" fromLane="0" toLane="0" via=":D2_r_SW_5_0" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_in_SW" to="D2_ring_SW_NW" fromLane="1" toLane="1" via=":D2_r_SW_5_1" dir="l" state="m" visibility="9.00"/>
+    <connection from="D2_ring_NE_SE" to="D2_to_D2_SE" fromLane="0" toLane="0" via=":D2_r_SE_3_0" dir="l" state="M"/>
+    <connection from="D2_ring_NE_SE" to="D2_ring_SE_SW" fromLane="0" toLane="0" via=":D2_r_SE_4_0" dir="s" state="M"/>
+    <connection from="D2_ring_NE_SE" to="D2_to_D2_SE" fromLane="1" toLane="1" via=":D2_r_SE_5_0" dir="l" state="m"/>
+    <connection from="D2_ring_NE_SE" to="D2_ring_SE_SW" fromLane="1" toLane="1" via=":D2_r_SE_6_0" dir="s" state="M"/>
+    <connection from="D2_ring_NE_SE" to="D2_to_D2_SE" fromLane="2" toLane="2" via=":D2_r_SE_7_0" dir="l" state="m"/>
+    <connection from="D2_ring_NE_SE" to="D2_ring_SE_SW" fromLane="2" toLane="2" via=":D2_r_SE_8_0" dir="s" state="M"/>
+    <connection from="D2_ring_NW_NE" to="D2_to_D2_NE" fromLane="0" toLane="0" via=":D2_r_NE_2_0" dir="l" state="M"/>
+    <connection from="D2_ring_NW_NE" to="D2_ring_NE_SE" fromLane="0" toLane="0" via=":D2_r_NE_3_0" dir="s" state="M"/>
+    <connection from="D2_ring_NW_NE" to="D2_to_D2_NE" fromLane="1" toLane="1" via=":D2_r_NE_4_0" dir="l" state="m"/>
+    <connection from="D2_ring_NW_NE" to="D2_ring_NE_SE" fromLane="1" toLane="1" via=":D2_r_NE_5_0" dir="s" state="M"/>
+    <connection from="D2_ring_NW_NE" to="D2_ring_NE_SE" fromLane="2" toLane="2" via=":D2_r_NE_5_1" dir="s" state="M"/>
+    <connection from="D2_ring_SE_SW" to="D2_to_D2_SW" fromLane="0" toLane="0" via=":D2_r_SW_0_0" dir="l" state="M"/>
+    <connection from="D2_ring_SE_SW" to="D2_ring_SW_NW" fromLane="0" toLane="0" via=":D2_r_SW_1_0" dir="s" state="M"/>
+    <connection from="D2_ring_SE_SW" to="D2_to_D2_SW" fromLane="1" toLane="1" via=":D2_r_SW_2_0" dir="l" state="m"/>
+    <connection from="D2_ring_SE_SW" to="D2_ring_SW_NW" fromLane="1" toLane="1" via=":D2_r_SW_3_0" dir="s" state="M"/>
+    <connection from="D2_ring_SE_SW" to="D2_ring_SW_NW" fromLane="2" toLane="2" via=":D2_r_SW_3_1" dir="s" state="M"/>
+    <connection from="D2_ring_SW_NW" to="D2_to_D2_NW" fromLane="0" toLane="0" via=":D2_r_NW_3_0" dir="l" state="M"/>
+    <connection from="D2_ring_SW_NW" to="D2_ring_NW_NE" fromLane="0" toLane="0" via=":D2_r_NW_4_0" dir="s" state="M"/>
+    <connection from="D2_ring_SW_NW" to="D2_to_D2_NW" fromLane="1" toLane="1" via=":D2_r_NW_5_0" dir="l" state="m"/>
+    <connection from="D2_ring_SW_NW" to="D2_ring_NW_NE" fromLane="1" toLane="1" via=":D2_r_NW_6_0" dir="s" state="M"/>
+    <connection from="D2_ring_SW_NW" to="D2_to_D2_NW" fromLane="2" toLane="2" via=":D2_r_NW_7_0" dir="l" state="m"/>
+    <connection from="D2_ring_SW_NW" to="D2_ring_NW_NE" fromLane="2" toLane="2" via=":D2_r_NW_8_0" dir="s" state="M"/>
+
+    <connection from=":D2_r_NE_0" to="D2_ring_NE_SE" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_NE_0" to="D2_ring_NE_SE" fromLane="1" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_NE_2" to="D2_to_D2_NE" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_NE_3" to="D2_ring_NE_SE" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_r_NE_4" to="D2_to_D2_NE" fromLane="0" toLane="1" via=":D2_r_NE_7_0" dir="l" state="m"/>
+    <connection from=":D2_r_NE_7" to="D2_to_D2_NE" fromLane="0" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_NE_5" to="D2_ring_NE_SE" fromLane="0" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_r_NE_5" to="D2_ring_NE_SE" fromLane="1" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_r_NW_0" to="D2_ring_NW_NE" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_NW_0" to="D2_ring_NW_NE" fromLane="1" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_NW_0" to="D2_ring_NW_NE" fromLane="2" toLane="2" dir="l" state="M"/>
+    <connection from=":D2_r_NW_3" to="D2_to_D2_NW" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_NW_4" to="D2_ring_NW_NE" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_r_NW_5" to="D2_to_D2_NW" fromLane="0" toLane="1" via=":D2_r_NW_9_0" dir="l" state="m"/>
+    <connection from=":D2_r_NW_9" to="D2_to_D2_NW" fromLane="0" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_NW_6" to="D2_ring_NW_NE" fromLane="0" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_r_NW_7" to="D2_to_D2_NW" fromLane="0" toLane="2" via=":D2_r_NW_10_0" dir="l" state="m"/>
+    <connection from=":D2_r_NW_10" to="D2_to_D2_NW" fromLane="0" toLane="2" dir="l" state="M"/>
+    <connection from=":D2_r_NW_8" to="D2_ring_NW_NE" fromLane="0" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_r_SE_0" to="D2_ring_SE_SW" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_SE_0" to="D2_ring_SE_SW" fromLane="1" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_SE_0" to="D2_ring_SE_SW" fromLane="2" toLane="2" dir="l" state="M"/>
+    <connection from=":D2_r_SE_3" to="D2_to_D2_SE" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_SE_4" to="D2_ring_SE_SW" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_r_SE_5" to="D2_to_D2_SE" fromLane="0" toLane="1" via=":D2_r_SE_9_0" dir="l" state="m"/>
+    <connection from=":D2_r_SE_9" to="D2_to_D2_SE" fromLane="0" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_SE_6" to="D2_ring_SE_SW" fromLane="0" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_r_SE_7" to="D2_to_D2_SE" fromLane="0" toLane="2" via=":D2_r_SE_10_0" dir="l" state="m"/>
+    <connection from=":D2_r_SE_10" to="D2_to_D2_SE" fromLane="0" toLane="2" dir="l" state="M"/>
+    <connection from=":D2_r_SE_8" to="D2_ring_SE_SW" fromLane="0" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_r_SW_0" to="D2_to_D2_SW" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_SW_1" to="D2_ring_SW_NW" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_r_SW_2" to="D2_to_D2_SW" fromLane="0" toLane="1" via=":D2_r_SW_7_0" dir="l" state="m"/>
+    <connection from=":D2_r_SW_7" to="D2_to_D2_SW" fromLane="0" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_r_SW_3" to="D2_ring_SW_NW" fromLane="0" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_r_SW_3" to="D2_ring_SW_NW" fromLane="1" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_r_SW_5" to="D2_ring_SW_NW" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":D2_r_SW_5" to="D2_ring_SW_NW" fromLane="1" toLane="1" dir="l" state="M"/>
+    <connection from=":D2_tls_NE_0" to="D2_in_NE" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_tls_NE_0" to="D2_in_NE" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_tls_NW_0" to="D2_in_NW" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_tls_NW_0" to="D2_in_NW" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_tls_NW_0" to="D2_in_NW" fromLane="2" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_tls_SE_0" to="D2_in_SE" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_tls_SE_0" to="D2_in_SE" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":D2_tls_SE_0" to="D2_in_SE" fromLane="2" toLane="2" dir="s" state="M"/>
+    <connection from=":D2_tls_SW_0" to="D2_in_SW" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":D2_tls_SW_0" to="D2_in_SW" fromLane="1" toLane="1" dir="s" state="M"/>
+
+    <roundabout nodes="D2_r_NE D2_r_NW D2_r_SE D2_r_SW" edges="D2_ring_NE_SE D2_ring_NW_NE D2_ring_SE_SW D2_ring_SW_NW"/>
+
+</net>

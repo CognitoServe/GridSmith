@@ -1,0 +1,431 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data.",
+  "mode": "full6",
+  "net_file": "network/chandigarh_rb6/chandigarh_rb6.net.xml",
+  "roundabouts": {
+    "D1": {
+      "j_id": "D1",
+      "center": [
+        300.0,
+        1565.85
+      ],
+      "radius_m": 43.5,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "D1_r_NW",
+        "NE": "D1_r_NE",
+        "SE": "D1_r_SE",
+        "SW": "D1_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "D1_tls_NW",
+        "NE": "D1_tls_NE",
+        "SE": "D1_tls_SE",
+        "SW": "D1_tls_SW"
+      },
+      "in_edges": {
+        "NW": "D1_in_NW",
+        "NE": "D1_in_NE",
+        "SE": "D1_in_SE",
+        "SW": "D1_in_SW"
+      },
+      "ring_edges": [
+        "D1_ring_NW_NE",
+        "D1_ring_NE_SE",
+        "D1_ring_SE_SW",
+        "D1_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    },
+    "D2": {
+      "j_id": "D2",
+      "center": [
+        782.81,
+        925.3
+      ],
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "D2_r_NW",
+        "NE": "D2_r_NE",
+        "SE": "D2_r_SE",
+        "SW": "D2_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "D2_tls_NW",
+        "NE": "D2_tls_NE",
+        "SE": "D2_tls_SE",
+        "SW": "D2_tls_SW"
+      },
+      "in_edges": {
+        "NW": "D2_in_NW",
+        "NE": "D2_in_NE",
+        "SE": "D2_in_SE",
+        "SW": "D2_in_SW"
+      },
+      "ring_edges": [
+        "D2_ring_NW_NE",
+        "D2_ring_NE_SE",
+        "D2_ring_SE_SW",
+        "D2_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    },
+    "D3": {
+      "j_id": "D3",
+      "center": [
+        1287.34,
+        300.0
+      ],
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "D3_r_NW",
+        "NE": "D3_r_NE",
+        "SE": "D3_r_SE",
+        "SW": "D3_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "D3_tls_NW",
+        "NE": "D3_tls_NE",
+        "SE": "D3_tls_SE",
+        "SW": "D3_tls_SW"
+      },
+      "in_edges": {
+        "NW": "D3_in_NW",
+        "NE": "D3_in_NE",
+        "SE": "D3_in_SE",
+        "SW": "D3_in_SW"
+      },
+      "ring_edges": [
+        "D3_ring_NW_NE",
+        "D3_ring_NE_SE",
+        "D3_ring_SE_SW",
+        "D3_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    },
+    "U1": {
+      "j_id": "U1",
+      "center": [
+        1389.93,
+        2352.36
+      ],
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "U1_r_NW",
+        "NE": "U1_r_NE",
+        "SE": "U1_r_SE",
+        "SW": "U1_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "U1_tls_NW",
+        "NE": "U1_tls_NE",
+        "SE": "U1_tls_SE",
+        "SW": "U1_tls_SW"
+      },
+      "in_edges": {
+        "NW": "U1_in_NW",
+        "NE": "U1_in_NE",
+        "SE": "U1_in_SE",
+        "SW": "U1_in_SW"
+      },
+      "ring_edges": [
+        "U1_ring_NW_NE",
+        "U1_ring_NE_SE",
+        "U1_ring_SE_SW",
+        "U1_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    },
+    "U2": {
+      "j_id": "U2",
+      "center": [
+        1894.47,
+        1723.64
+      ],
+      "radius_m": 33.2,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "U2_r_NW",
+        "NE": "U2_r_NE",
+        "SE": "U2_r_SE",
+        "SW": "U2_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "U2_tls_NW",
+        "NE": "U2_tls_NE",
+        "SE": "U2_tls_SE",
+        "SW": "U2_tls_SW"
+      },
+      "in_edges": {
+        "NW": "U2_in_NW",
+        "NE": "U2_in_NE",
+        "SE": "U2_in_SE",
+        "SW": "U2_in_SW"
+      },
+      "ring_edges": [
+        "U2_ring_NW_NE",
+        "U2_ring_NE_SE",
+        "U2_ring_SE_SW",
+        "U2_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    },
+    "U3": {
+      "j_id": "U3",
+      "center": [
+        2408.95,
+        1107.41
+      ],
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "r_nodes": {
+        "NW": "U3_r_NW",
+        "NE": "U3_r_NE",
+        "SE": "U3_r_SE",
+        "SW": "U3_r_SW"
+      },
+      "tls_nodes": {
+        "NW": "U3_tls_NW",
+        "NE": "U3_tls_NE",
+        "SE": "U3_tls_SE",
+        "SW": "U3_tls_SW"
+      },
+      "in_edges": {
+        "NW": "U3_in_NW",
+        "NE": "U3_in_NE",
+        "SE": "U3_in_SE",
+        "SW": "U3_in_SW"
+      },
+      "ring_edges": [
+        "U3_ring_NW_NE",
+        "U3_ring_NE_SE",
+        "U3_ring_SE_SW",
+        "U3_ring_SW_NW"
+      ],
+      "arm_dirs": {
+        "NW": [
+          -0.60191,
+          0.79856
+        ],
+        "NE": [
+          0.81225,
+          0.58332
+        ],
+        "SE": [
+          0.60191,
+          -0.79856
+        ],
+        "SW": [
+          -0.81225,
+          -0.58332
+        ]
+      }
+    }
+  },
+  "stubs": [
+    {
+      "entry_edge": "D_NW_to_D1",
+      "exit_edge": "D1_to_D_NW",
+      "arm": "NW",
+      "j_id": "D1"
+    },
+    {
+      "entry_edge": "D_SE_to_D3",
+      "exit_edge": "D3_to_D_SE",
+      "arm": "SE",
+      "j_id": "D3"
+    },
+    {
+      "entry_edge": "U_NW_to_U1",
+      "exit_edge": "U1_to_U_NW",
+      "arm": "NW",
+      "j_id": "U1"
+    },
+    {
+      "entry_edge": "U_SE_to_U3",
+      "exit_edge": "U3_to_U_SE",
+      "arm": "SE",
+      "j_id": "U3"
+    },
+    {
+      "entry_edge": "S1_SW_to_D1",
+      "exit_edge": "D1_to_S1_SW",
+      "arm": "SW",
+      "j_id": "D1"
+    },
+    {
+      "entry_edge": "S2_SW_to_D2",
+      "exit_edge": "D2_to_S2_SW",
+      "arm": "SW",
+      "j_id": "D2"
+    },
+    {
+      "entry_edge": "S3_SW_to_D3",
+      "exit_edge": "D3_to_S3_SW",
+      "arm": "SW",
+      "j_id": "D3"
+    },
+    {
+      "entry_edge": "S1_NE_to_U1",
+      "exit_edge": "U1_to_S1_NE",
+      "arm": "NE",
+      "j_id": "U1"
+    },
+    {
+      "entry_edge": "S2_NE_to_U2",
+      "exit_edge": "U2_to_S2_NE",
+      "arm": "NE",
+      "j_id": "U2"
+    },
+    {
+      "entry_edge": "S3_NE_to_U3",
+      "exit_edge": "U3_to_S3_NE",
+      "arm": "NE",
+      "j_id": "U3"
+    }
+  ],
+  "osm_specs": {
+    "D1": {
+      "radius_m": 43.5,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "3"
+    },
+    "D2": {
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "2 (widened to 3L in sim to match 3L Dakshin approach \u2014 flagged in manual_edits.md)"
+    },
+    "D3": {
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 3,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "missing (GUESS=3 \u2014 flagged in manual_edits.md)"
+    },
+    "U1": {
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "3"
+    },
+    "U2": {
+      "radius_m": 33.2,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "3"
+    },
+    "U3": {
+      "radius_m": 33.3,
+      "ring_lanes": 3,
+      "art_lanes": 2,
+      "cross_lanes": 2,
+      "osm_ring_lanes": "3"
+    }
+  }
+}
