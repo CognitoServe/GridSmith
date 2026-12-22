@@ -67,8 +67,8 @@ GRID_NBR: dict[str, dict[str, Optional[str]]] = {
     "U2": {"NW": "U1", "SE": "U3", "SW": "D2", "NE": None},
     "U3": {"NW": "U2", "SE": None, "SW": "D3", "NE": None},
 }
-RB_OBS_DIM = 16 + 2 + 4 * 8 + 9  # 59
-RB_ACT_DIM = 9
+RB_OBS_DIM = 16 + 2 + 4 * 8 + 12  # 62 (added base_hold, base_cthr, base_mincyc)
+RB_ACT_DIM = 12
 
 STUB_TO_RB = {
     "D_NW_to_D1": "D1", "S1_SW_to_D1": "D1", "S2_SW_to_D2": "D2",
@@ -101,7 +101,7 @@ def decode_rb6_residual(acts_6x9: np.ndarray, base_p: dict[str, Any]) -> dict[st
         "D1": 0.0, "D2": float(base_p["off_d2"]), "D3": float(base_p["off_d3"]),
         "U1": float(base_p["off_u1"]), "U2": float(base_p["off_u2"]), "U3": float(base_p["off_u3"]),
     }
-    caps, exts, gaps, trims = {}, {}, {}, {}
+    caps, exts, gaps, trims, holds, cthrs, mcycs = {}, {}, {}, {}, {}, {}, {}
     cyc_ds, cs_ds = [], []
     for ji, j in enumerate(J_IDS):
         a = arr[ji]
@@ -110,17 +110,24 @@ def decode_rb6_residual(acts_6x9: np.ndarray, base_p: dict[str, Any]) -> dict[st
         caps[j] = [int(round(np.clip(float(bc[i]) + float(a[i]) * 16.0, 8.0, 60.0))) for i in range(4)]
         be = float(base_p["d_ext"] if is_d else base_p["u_ext"])
         bg = float(base_p["d_gap"] if is_d else base_p["u_gap"])
+        bh = float(base_p.get("d_main_hold_s" if is_d else "u_main_hold_s", 0.0))
+        bct = float(base_p.get("d_cross_thr" if is_d else "u_cross_thr", 1))
+        bmc = float(base_p.get("min_cycle_s", 0.0))
         exts[j] = float(np.clip(be + float(a[4]) * 1.0, 0.5, 4.0))
         gaps[j] = float(np.clip(bg + float(a[5]) * 1.2, 1.0, 5.0))
         cyc_ds.append(float(a[6]) * 16.0)
         trims[j] = float(a[7]) * 15.0
         cs_ds.append(float(a[8]) * 0.35)
+        holds[j] = float(np.clip(bh + float(a[9]) * 16.0, 0.0, 55.0))
+        cthrs[j] = int(round(np.clip(bct + float(a[10]) * 3.0, 1.0, 10.0)))
+        mcycs[j] = float(np.clip(bmc + float(a[11]) * 24.0, 0.0, 120.0))
     cyc = float(int(round(np.clip(base_cyc + float(np.mean(cyc_ds)), 45.0, 140.0))))
     anc = trims["D1"]
     offs = {j: (0.0 if j == "D1" else float((base_off[j] + trims[j] - anc) % cyc)) for j in J_IDS}
     cs = float(np.clip(base_cs + float(np.mean(cs_ds)), 0.0, 1.0))
     return {"entry_caps_by_j": caps, "ext_by_j": exts, "gap_by_j": gaps,
-            "offsets_by_j": offs, "cycle_s": cyc, "coord_strength": cs}
+            "offsets_by_j": offs, "cycle_s": cyc, "coord_strength": cs,
+            "main_min_hold_by_j": holds, "cross_call_threshold_by_j": cthrs, "min_cycle_by_j": mcycs}
 
 
 class _RBTracker:
@@ -218,10 +225,13 @@ class _RBTracker:
                 ])
             be = float(base_p["d_ext"] if is_d else base_p["u_ext"])
             bg = float(base_p["d_gap"] if is_d else base_p["u_gap"])
+            bh = float(base_p.get("d_main_hold_s" if is_d else "u_main_hold_s", 0.0))
+            bct = float(base_p.get("d_cross_thr" if is_d else "u_cross_thr", 1))
+            bmc = float(base_p.get("min_cycle_s", 0.0))
             f.extend([
                 float(ctrl.coord_cycle_s) / 120.0, float(ctrl.coord_strength),
                 float(pend_by_j.get(j, 0)) / 25.0, float(base_p["cycle_s"]) / 120.0,
-                be / 3.0, bg / 3.0, *sc_oh,
+                be / 3.0, bg / 3.0, bh / 60.0, bct / 10.0, bmc / 120.0, *sc_oh,
             ])
             obs[ji] = np.clip(np.asarray(f, dtype=np.float32), -2.5, 2.5)
         return obs

@@ -466,6 +466,10 @@ class ActuatedRoundaboutController:
         self.ext_by_j: dict[str, float] = {j: self.green_extension_s for j in self.j_ids}
         self.gap_by_j: dict[str, float] = {j: self.max_gap_s for j in self.j_ids}
         self.entry_max_greens: dict[str, list[int]] = {j: [self.max_green] * 4 for j in self.j_ids}
+        self.main_min_hold_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
+        self.cross_call_threshold_by_j: dict[str, int] = {j: 1 for j in self.j_ids}
+        self.min_cycle_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
+        self.cycle_start_t: dict[str, int] = {j: 0 for j in self.j_ids}
         self.coord_cycle_s: float = 0.0
         self.coord_ref_time: float = 0.0
         self.offsets_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
@@ -498,6 +502,9 @@ class ActuatedRoundaboutController:
         offsets_by_j: Optional[dict[str, float]] = None,
         cycle_s: Optional[float] = None,
         coord_strength: Optional[float] = None,
+        main_min_hold_by_j: Optional[dict[str, float]] = None,
+        cross_call_threshold_by_j: Optional[dict[str, int]] = None,
+        min_cycle_by_j: Optional[dict[str, float]] = None,
     ) -> None:
         if entry_caps_by_j:
             for j, caps in entry_caps_by_j.items():
@@ -515,6 +522,15 @@ class ActuatedRoundaboutController:
                 self.offsets_by_j[j] = float(off)
         if coord_strength is not None:
             self.coord_strength = max(0.0, min(1.0, float(coord_strength)))
+        if main_min_hold_by_j:
+            for j, h in main_min_hold_by_j.items():
+                self.main_min_hold_by_j[j] = max(0.0, min(55.0, float(h)))
+        if cross_call_threshold_by_j:
+            for j, ct in cross_call_threshold_by_j.items():
+                self.cross_call_threshold_by_j[j] = max(1, min(10, int(round(ct))))
+        if min_cycle_by_j:
+            for j, mc in min_cycle_by_j.items():
+                self.min_cycle_by_j[j] = max(0.0, min(120.0, float(mc)))
 
     def apply_plain_defaults(self) -> None:
         for j in self.j_ids:
@@ -522,6 +538,9 @@ class ActuatedRoundaboutController:
             self.ext_by_j[j] = self.green_extension_s
             self.gap_by_j[j] = self.max_gap_s
             self.offsets_by_j[j] = 0.0
+            self.main_min_hold_by_j[j] = 0.0
+            self.cross_call_threshold_by_j[j] = 1
+            self.min_cycle_by_j[j] = 0.0
         self.coord_strength = 0.0
         self.coord_cycle_s = 0.0
 
@@ -636,6 +655,31 @@ class ActuatedRoundaboutController:
                         return True
         return False
 
+    def _cross_call_count(self, sumo, j: str) -> int:
+        k = self.kernels[j]
+        cnt = 0
+        for i in PAIR_CROSS:
+            arm = ENTRY_ORDER[i]
+            for lid in k.spec.approach_lanes[arm]:
+                llen = k.spec.lane_lengths[lid]
+                vids = self.sensor.lane_vehicle_ids(sumo, lid) if self.sensor.enabled else sumo.lane.getLastStepVehicleIDs(lid)
+                for vid in vids:
+                    if float(sumo.vehicle.getSpeed(vid)) < 1.0 or (llen - float(sumo.vehicle.getLanePosition(vid))) <= self.detector_zone_m:
+                        cnt += 1
+        return cnt
+
+    def _cross_switch_allowed(self, sumo, j: str, vsc: dict[str, float]) -> bool:
+        if not any(self._has_call(sumo, j, i, vsc) for i in PAIR_CROSS):
+            return False
+        # Fairness guard (Rule 12) or safety recall ALWAYS overrides call threshold / min cycle
+        if self._cross_fairness_active(sumo, j):
+            return True
+        if any(self._l1_due(sumo, j, i, vsc) or self._l2_due(sumo, j, i, vsc) for i in PAIR_CROSS):
+            return True
+        if self._cross_call_count(sumo, j) < self.cross_call_threshold_by_j[j]:
+            return False
+        return True
+
     def _coord_yield_cross(self, sumo, j: str, vsc: dict[str, float]) -> bool:
         if self.coord_strength <= 0.05 or self.coord_cycle_s <= 1.0:
             return False
@@ -657,6 +701,9 @@ class ActuatedRoundaboutController:
             k = self.kernels[j]
             self._update_recall(sumo, j)
             should_yield = self._coord_yield_cross(sumo, j, vsc)
+            cross_fair = self._cross_fairness_active(sumo, j)
+            cyc_el = self._tick_i - self.cycle_start_t[j]
+            main_hold_target = min(float(self.main_min_hold_by_j[j]), float(self.max_green))
 
             # Check retirements for currently active entries
             for i in list(self.active_req[j]):
@@ -665,16 +712,29 @@ class ActuatedRoundaboutController:
                         self.active_req[j].discard(i)
                     continue
                 gapped = self._should_gap_out(sumo, j, i)
+                # Hold MAIN up to main_min_hold_s (or min_cycle_s) when not blocked/fairness-overridden
+                hold_main = (
+                    self.active_group[j] == "MAIN"
+                    and (not self._active_is_recall[j][i])
+                    and (not cross_fair)
+                    and (
+                        k.elapsed[i] < main_hold_target
+                        or (self.min_cycle_by_j[j] > 0.0 and cyc_el < self.min_cycle_by_j[j] and k.elapsed[i] < min(55.0, float(self.entry_max_greens[j][i])))
+                    )
+                )
                 # Do not throw away free concurrent green while the non-conflicting opposite partner is still running
                 partner = (1 - i) if i < 2 else (5 - i)
                 partner_active = (not self._active_is_recall[j][i]) and (k.states[partner] == "GREEN" and partner in self.active_req[j])
                 capped = (k.elapsed[i] >= self.entry_max_greens[j][i] and k.elapsed[i] >= self.min_green)
                 ring_blk = (k.elapsed[i] >= self.min_green and k.is_ring_full_blocked(sumo, i, vsc))
                 c_cut = (self.active_group[j] == "CROSS" and should_yield and k.elapsed[i] >= self.min_green)
-                if (gapped and not partner_active) or capped or ring_blk or c_cut:
+                if (gapped and not partner_active and not hold_main) or capped or ring_blk or c_cut:
                     if ring_blk:
                         k._tick_cut[i] = True
                     self.active_req[j].discard(i)
+                    # Avoid staggered 4s yellow transition when an entry hits its cap while its partner started later
+                    if capped and partner_active and k.elapsed[partner] >= self.min_green:
+                        self.active_req[j].discard(partner)
 
             # Choose or switch group {MAIN=(NW,SE), CROSS=(NE,SW)}
             grp = self.active_group[j]
@@ -683,6 +743,7 @@ class ActuatedRoundaboutController:
                 cc = any(self._has_call(sumo, j, i, vsc) for i in PAIR_CROSS)
                 if mc:
                     self.active_group[j] = "MAIN"; grp = "MAIN"; self.served_in_visit[j].clear()
+                    self.cycle_start_t[j] = self._tick_i
                 elif cc:
                     self.active_group[j] = "CROSS"; grp = "CROSS"; self.served_in_visit[j].clear()
 
@@ -690,13 +751,23 @@ class ActuatedRoundaboutController:
                 pair = PAIR_MAIN if grp == "MAIN" else PAIR_CROSS
                 other_grp = "CROSS" if grp == "MAIN" else "MAIN"
                 other_pair = PAIR_CROSS if grp == "MAIN" else PAIR_MAIN
-                pair_clear = all(k.states[i] == "RED" for i in pair)
+                pair_clear = all(
+                    k.states[i] == "RED" or (k.states[i] == "ALL_RED" and k.elapsed[i] + 1 >= k.all_red_time)
+                    for i in pair
+                )
                 if not self.active_req[j] and pair_clear:
-                    if any(self._has_call(sumo, j, i, vsc) for i in other_pair) and not (other_grp == "CROSS" and should_yield):
+                    other_ok = (
+                        self._cross_switch_allowed(sumo, j, vsc) and not should_yield
+                        if other_grp == "CROSS"
+                        else any(self._has_call(sumo, j, i, vsc) for i in other_pair)
+                    )
+                    if other_ok:
                         self.active_group[j] = other_grp
                         grp = other_grp
                         pair = other_pair
                         self.served_in_visit[j].clear()
+                        if grp == "MAIN":
+                            self.cycle_start_t[j] = self._tick_i
                     elif any(self._has_call(sumo, j, i, vsc) for i in pair):
                         self.served_in_visit[j].clear()
                     else:
@@ -711,7 +782,11 @@ class ActuatedRoundaboutController:
                         if i in self.served_in_visit[j] and not (l1 or l2):
                             continue
                         if i not in self.active_req[j] and k.states[i] == "RED" and k.cooldown_s[i] == 0:
-                            if self._has_call(sumo, j, i, vsc) and all(k.states[f] == "RED" for f in ADJACENT_FOES[i]):
+                            foes_clear = all(
+                                k.states[f] == "RED" or (k.states[f] == "ALL_RED" and k.elapsed[f] + 1 >= k.all_red_time)
+                                for f in ADJACENT_FOES[i]
+                            )
+                            if self._has_call(sumo, j, i, vsc) and foes_clear:
                                 raw = k.entry_has_call(sumo, i, self.sensor)
                                 is_l1 = (not raw) and l1
                                 is_l2 = (not raw) and l2

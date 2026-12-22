@@ -107,6 +107,7 @@ def generate_rb6_route(
     duration_s: int = 3900,
     right_prob: float = 0.15,
     surge_nw_window: tuple[float, float, float] | None = None,
+    per_stub_mult: dict[str, float] | None = None,
 ) -> None:
     """Generate a reproducible mixed-traffic route file for the 6-roundabout network."""
     rng = np.random.default_rng(seed)
@@ -120,7 +121,7 @@ def generate_rb6_route(
     vehs: list[tuple[float, int, str, str]] = []
     ctr = 0
     for stub_e, rb, arm, role in ENTRY_STUBS:
-        rate = float(role_rate[role])
+        rate = float(role_rate[role]) * float((per_stub_mult or {}).get(stub_e, 1.0))
         if rate <= 0:
             continue
         t = float(rng.exponential(3600.0 / rate))
