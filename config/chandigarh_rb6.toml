@@ -1,0 +1,48 @@
+# Chandigarh-style 6-Roundabout Network Configuration (v5)
+# CLAIM LABEL: "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data."
+
+[meta]
+claim_label = "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data."
+lane_based_only = true
+
+[network]
+name = "chandigarh_rb6"
+net_file = "network/chandigarh_rb6/chandigarh_rb6.net.xml"
+meta_file = "network/chandigarh_rb6/chandigarh_rb6_meta.json"
+junction_ids = ["D1", "D2", "D3", "U1", "U2", "U3"]
+
+[signal_timings]
+yellow_time = 4
+all_red_time = 2
+min_green = 8
+max_green = 60
+ring_full_enabled = true
+ring_full_threshold = 0.80
+time_to_teleport = 300
+
+[signal_timings.recall]
+mode = "accounting"
+accounting_timeout_s = 60
+accounting_zone_m = 100.0
+accounting_upstream_independent = true
+
+# Demand LOCKED from no-AI sweep (scale = 0.90) BEFORE any algorithm/AI run!
+# At 0.90x: FT = 36.61 s, pend_end = 0.67, 0/3 collapsed, 0 tel/col/viol;
+# At 1.05x: BOTH FT & actuated collapse 3/3. Offpeak = 40.0% of total peak (1554 vs 3888 vph).
+[demand.scenarios.morning]
+assumption = "ASSUMPTION: heavy NW on Dakshin & Udyog (scale=0.90, LOCKED before any algorithm run)"
+arterial_nw_vph = 990
+arterial_se_vph = 360
+cross_arm_vph = 198
+
+[demand.scenarios.evening]
+assumption = "ASSUMPTION: heavy SE on Dakshin & Udyog (scale=0.90, mirror of morning)"
+arterial_nw_vph = 360
+arterial_se_vph = 990
+cross_arm_vph = 198
+
+[demand.scenarios.offpeak]
+assumption = "ASSUMPTION: balanced light traffic at ~40.0% of peak total (1554 vs 3888 vph)"
+arterial_nw_vph = 270
+arterial_se_vph = 270
+cross_arm_vph = 79

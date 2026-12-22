@@ -1,0 +1,4 @@
+ckpt,wait_s,bl_s,tel,col,viol,collapsed,qualified
+rb6_res_19200_steps,37.64859333333333,37.62282067646852,0,0,0,1,False
+rb6_res_38400_steps,38.25398666666667,39.11814141698398,0,0,0,1,False
+rb6_res_57600_steps,38.20826,38.87886043477468,0,0,0,2,False

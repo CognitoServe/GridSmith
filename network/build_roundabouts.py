@@ -77,7 +77,7 @@ def _add_roundabout_xml(
     ring_lanes: int,
     art_lanes: int,
     cross_lanes: int,
-    ring_speed: float = 9.72,    # ~35 km/h circulating speed
+    ring_speed: float = 7.50,    # 27 km/h IRC-65 urban roundabout design speed (avoids 1s-step ring overlap)
     art_speed: float = 13.89,    # ~50 km/h arterial approach
     cross_speed: float = 11.11,  # ~40 km/h cross approach
     entry_stop_dist: float = 16.0,

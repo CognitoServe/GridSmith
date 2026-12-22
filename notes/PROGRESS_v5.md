@@ -14,4 +14,43 @@
 - **Attempt 2 fixed both cleanly** (`served_in_visit` + `car/2W tau=1.1 s`, `auto tau=1.2 s`) — **`GATE P: PASS`** (`8/8` runs, `0` tel, `0` col, `0` viol, `0` collapsed, `0` ring stuck):
   - `low` (`250/250/100/100`): `fixed_time` **`6.32 s`** (`maxW=44 s`, `ring_occ=0.027`) · `actuated` **`11.96 s`** (`maxW=92 s`, `ring_occ=0.028`)
   - `peak` (`850/350/220/220`): `fixed_time` **`9.86 s`** (`maxW=65 s`, `ring_occ=0.077`, `max=0.218`) · `actuated` **`15.95 s`** (`maxW=101 s`, `ring_occ=0.078`, `max=0.249`)
-- **Full 6-roundabout network built:** `network/chandigarh_rb6/chandigarh_rb6.net.xml` (`0` `netconvert` warnings; real OSM radii `D1=43.5 m`, `D2–U3=33.2–33.3 m`; guesses flagged in `notes/manual_edits_v5_roundabouts.md`).
+- **Full 6-roundabout network built:** `network/chandigarh_rb6/chandigarh_rb6.net.xml` (`0` `netconvert` warnings; real OSM radii `D1=43.5 m`, `D2–U3=33.2–33.3 m`; circulating ring speed set to IRC-65 `7.50 m/s` = `27 km/h` and `car/2W/auto tau=1.2 s` after catching a `-0.70 m` discrete-step overlap on `D3_ring_SW_NW_2`; guesses flagged in `notes/manual_edits_v5_roundabouts.md`).
+
+---
+
+## PART 2: 6-Roundabout Baselines, Residual PPO & Gate A2 — **STOPPED AT GATE A2**
+
+- **Locked demand (before any AI/algorithm run, `scale = 0.90` in `config/chandigarh_rb6.toml`):**
+  - `morning`: `990 / 360 / 198 vph` (`3,888 vph` total) | `evening`: `360 / 990 / 198 vph` | `offpeak`: `270 / 270 / 79 vph` (`1,554 vph`, `40.0%`).
+- **Actuated fixes applied before final tuning (0 safety rule changes):**
+  1. Concurrent partner green (`envs/roundabout_env.py`): opposite non-conflicting partner no longer locks itself out while partner stays green (recall probes still end after `min_green`).
+  2. Realistic detection zone (`detector_zone_m: 50 m -> 25 m`) so moving vehicles don't mask `gap < 3.6 s`.
+  3. All `10/10` roundabout safety rule tests pass (`0.302 s`).
+- **Validation tuning (`v5_val_5`, `30/30` confirmed runs `0` collapsed / `0` tel / `0` col / `0` viol):**
+  - `current_style_ft` (ASSUMPTION, cycle `90 s`): `M=36.78 s` (`C90_D58_U56_O0`), `E=32.22 s` (`C90_D53_U56_O0`), `O=26.05 s` (`C90_D45_U45_O0`), overall **`31.69 s`**.
+  - `bb_opt_coord_actuated` (non-AI): `M=46.49 s`, `E=41.19 s`, `O=22.76 s`, overall **`36.81 s`**.
+- **Residual PPO 3-seed training (`55.0 min`, `--sim-cycles 9600`, `57.6k` SB3 steps/seed, residual around `bb_opt` incl. `ext`, `gap`, `caps`):**
+  - `seed=1130000`: `rb6_res_57600_steps`, `val_bl_s = 37.131 s`, `0` tel/col/viol/col, **qualified**.
+  - `seed=1140000`: `rb6_res_19200_steps`, `val_bl_s = 37.623 s`, `0` tel/col/viol, `1` collapsed, **not qualified**.
+  - `seed=1150000`: `rb6_res_57600_steps`, `val_bl_s = 36.572 s`, `0` tel/col/viol/col, **qualified** (beats `bb_opt` on val).
+- **Gate A2 Evaluation on NEVER-USED `v5_test_15` (`270/270` raw XMLs verified, `max|d_wait| = 0.00005 s`, `max|d_bl| = 0.0 s`):**
+
+| Controller | Overall `bl_delay_s` | Morning | Evening | Off-Peak | `max_wait_s` | `tel` | `col` | `viol` | `collapsed` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`current_style_ft`** (ASSUMPTION) | **`30.93 s`** | **`34.98 s`** | **`31.79 s`** | `26.01 s` | **`179.9 s`** | **`0`** | **`0`** | **`0`** | **`0/45`** |
+| `default_actuated` | `125.55 s` | `177.36 s` | `150.96 s` | `48.33 s` | `362.4 s` | `0` | `0` | `0` | `30/45` |
+| `bb_opt_coord_actuated` (non-AI) | `36.40 s` | `44.64 s` | `41.94 s` | **`22.63 s`** | `236.5 s` | **`2`** | `0` | `0` | `0/45` |
+| `residual_ppo_s1130000` | `35.77 s` | `43.36 s` | `41.13 s` | `22.82 s` | `228.0 s` | **`2`** | `0` | `0` | `0/45` |
+| `residual_ppo_s1140000` | `36.44 s` | `44.07 s` | `41.70 s` | `23.55 s` | `238.3 s` | **`2`** | `0` | `0` | `0/45` |
+| `residual_ppo_s1150000` | `36.23 s` | `43.65 s` | `41.54 s` | `23.51 s` | `239.5 s` | **`2`** | `0` | `0` | `0/45` |
+| `residual_ppo_3seed` (mean ± sd) | `36.15 ± 0.34 s` | `43.69 s` | `41.46 s` | `23.30 s` | — | **`6`** | `0` | `0` | `0/135` |
+
+- **Paired 95% bootstrap CIs (`bl_delay_s`, negative = A better):**
+  - `bb_opt_coord_actuated` vs `current_style_ft`: **`+5.48 s (+17.70%)`**, `CI=[+3.52, +7.40] s`, wins **`15/45`** (15/15 off-peak, 0/30 peak).
+  - `residual_ppo_3seed` vs `current_style_ft`: **`+5.22 s (+16.87%)`**, `CI=[+3.45, +6.96] s`, wins **`15/45`** (15/15 off-peak, 0/30 peak).
+  - `residual_ppo_3seed` vs `default_actuated`: **`-89.40 s (-71.21%)`**, `CI=[-103.63, -74.84] s`, wins **`45/45`**.
+  - `residual_ppo_3seed` vs `bb_opt_coord_actuated`: `-0.26 s (-0.70%)`, `CI=[-0.69, +0.16] s`, wins `26/45` (within noise).
+- **GATE A2 RESULT: STOPPED (FAIL on 2 things — reported honestly):**
+  1. **`tel = 2` on `morning` seed `1172757`** for `bb_opt` AND all 3 `residual_ppo` seeds (both vehicles at `D1` `CROSS`: `r_2850` on `S1_SW_to_D1_1` at `t=511 s` and `r_3467` on `U1_to_D1_1` at `t=513 s`, `waited too long (yield)` > `300 s`, inherited from `D1` `coord_yield_cross` window + `16 s` cap). `0` collisions, `0` violations, `0` collapses on all 4 tuned candidates.
+  2. **Algorithm vs `current_style_ft`:** On **2-phase signalised roundabouts**, there are NO right-turn phases to skip. A genuinely strong `90 s` fixed-time plan holds arterial green solidly (`53–58 s`) and **beats** both `bb_opt` and `residual_ppo` by **`~9–10 s` in morning/evening peaks**, while `bb_opt` (`22.63 s`) and `residual_ppo` (`23.30 s`) beat `current_style_ft` (`26.01 s`) by **`-10.4%` to `-13.0%` off-peak**.
+- **Pre-built for Parts 3 & 4 (not yet run, waiting for owner decision):** `agents/v5_part3_robustness.py`, `agents/v5_export_docs_replay.py`, `docs/index.html`, `docs/vendor/`, `docs/data/network_geom.json`.

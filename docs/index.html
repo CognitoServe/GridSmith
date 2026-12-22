@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chandigarh-Style 6 Roundabouts — Side-by-Side 3D Replay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; background: #0f172a; border-bottom: 1px solid #334155; flex-shrink: 0; gap: 10px; }
+  .header h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
+  .legend { display: flex; gap: 9px; font-size: 11px; color: #cbd5e1; align-items: center; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
+  .badge-sim { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #78350f; color: #fde68a; border: 1px solid #d97706; text-transform: uppercase; letter-spacing: 0.4px; }
+  .views { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #1e293b; min-height: 0; position: relative; }
+  .pane { position: relative; background: #87b8e8; overflow: hidden; min-height: 0; }
+  .pane canvas { display: block; width: 100% !important; height: 100% !important; }
+  .hud { position: absolute; top: 9px; left: 9px; right: 9px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px; z-index: 4; }
+  .pane-title { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148,163,184,0.35); border-radius: 8px; padding: 5px 10px; backdrop-filter: blur(5px); }
+  .pane-title .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
+  .pane-title .name { font-size: 13px; font-weight: 700; }
+  .name.left { color: #fb923c; }
+  .name.right { color: #4ade80; }
+  .stats { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148,163,184,0.35); border-radius: 8px; padding: 5px 10px; backdrop-filter: blur(5px); }
+  .stat { text-align: center; min-width: 58px; }
+  .stat .v { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 9px; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.4px; }
+  .ride-hud { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.88); border: 1px solid #38bdf8; border-radius: 8px; padding: 5px 12px; font-size: 12px; font-variant-numeric: tabular-nums; z-index: 6; display: none; pointer-events: none; white-space: nowrap; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; background: #1e293b; border-top: 1px solid #334155; flex-shrink: 0; }
+  button, select { background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 4px 9px; font-size: 11px; cursor: pointer; font-weight: 600; }
+  button:hover, select:hover { background: #475569; }
+  button.active { background: #2563eb; border-color: #60a5fa; }
+  button.jump { background: #0f766e; border-color: #2dd4bf; }
+  button.ride { background: #7c3aed; border-color: #a78bfa; }
+  button.ride.active { background: #5b21b6; border-color: #ddd6fe; }
+  .sep { width: 1px; height: 20px; background: #475569; margin: 0 2px; }
+  .scrub-wrap { flex: 1; min-width: 150px; display: flex; align-items: center; gap: 7px; }
+  input[type="range"] { flex: 1; accent-color: #38bdf8; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; min-width: 90px; text-align: right; }
+  .footer { padding: 4px 12px; background: #020617; border-top: 1px solid #1e293b; font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+  .footer strong { color: #fde68a; }
+  .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.86); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .card { max-width: 660px; background: #1e293b; border: 1px solid #475569; border-radius: 14px; padding: 26px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); text-align: center; }
+  .card h2 { font-size: 21px; margin-bottom: 8px; }
+  .card p { color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 10px; }
+  .claim-box { background: #451a03; border: 1px solid #d97706; color: #fde68a; border-radius: 8px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; margin: 12px 0; }
+  .prog { font-size: 12px; color: #7dd3fc; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .card button { font-size: 14px; padding: 9px 24px; background: #16a34a; border-color: #4ade80; }
+  .card button:disabled { background: #475569; border-color: #64748b; cursor: wait; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div id="opening" class="overlay">
+  <div class="card">
+    <h2>Chandigarh-Style 6 Signalised Roundabouts</h2>
+    <p id="open-subtitle">LEFT: Current-Style Fixed-Time (ASSUMPTION) · RIGHT: Demo Controller<br/>Matched 10 Hz trajectories interpolated smoothly to 60 fps. Left-hand traffic (clockwise).</p>
+    <div class="claim-box">
+      Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data.<br/>
+      <strong>Simulation, not real traffic.</strong> · Pedestrians NOT modelled · Real OSM geometry © OpenStreetMap contributors
+    </div>
+    <p id="open-seed" class="prog">Loading geometry &amp; compressed 10 Hz replay…</p>
+    <button id="start-btn" disabled>Loading…</button>
+  </div>
+</div>
+
+<div class="header">
+  <h1>Dakshin Marg (3L) × Udyog Path (2L) — 6 Real-Geometry Roundabouts</h1>
+  <div class="legend">
+    <span><i class="dot" style="background:#3b82f6"></i>Car</span>
+    <span><i class="dot" style="background:#10b981"></i>2W</span>
+    <span><i class="dot" style="background:#facc15"></i>Auto</span>
+    <span><i class="dot" style="background:#ef4444"></i>Bus</span>
+    <span><i class="dot" style="background:#94a3b8"></i>Truck</span>
+    <span><i class="dot" style="background:#ff1e42"></i>Brake</span>
+    <span><i class="dot" style="background:#ff9f0a"></i>Turn</span>
+    <span class="badge-sim">simulation, not real traffic</span>
+  </div>
+</div>
+
+<div class="views">
+  <div class="pane" id="pane-left">
+    <div class="hud">
+      <div class="pane-title"><div class="lbl">Left · Baseline</div><div class="name left" id="left-name">Current-Style FT</div></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="l-aw">0.0s</div><div class="k">Avg Wait</div></div>
+        <div class="stat"><div class="v" id="l-cw">0</div><div class="k">Waiting</div></div>
+        <div class="stat"><div class="v" id="l-th">0</div><div class="k">Through</div></div>
+        <div class="stat"><div class="v" id="l-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="pane" id="pane-right">
+    <div class="hud">
+      <div class="pane-title"><div class="lbl">Right · Demo</div><div class="name right" id="right-name">Demo Controller</div></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="r-aw">0.0s</div><div class="k">Avg Wait</div></div>
+        <div class="stat"><div class="v" id="r-cw">0</div><div class="k">Waiting</div></div>
+        <div class="stat"><div class="v" id="r-th">0</div><div class="k">Through</div></div>
+        <div class="stat"><div class="v" id="r-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+  </div>
+  <div id="ride-hud" class="ride-hud"></div>
+</div>
+
+<div class="controls">
+  <button id="btn-play">Pause</button>
+  <button id="btn-restart">Restart</button>
+  <button class="spd" data-spd="1">1×</button>
+  <button class="spd active" data-spd="2">2×</button>
+  <button class="spd" data-spd="5">5×</button>
+  <button class="spd" data-spd="10">10×</button>
+  <div class="scrub-wrap">
+    <input id="scrubber" type="range" min="0" max="100" value="0" />
+    <span class="clock" id="clock">00:00 / 20:00</span>
+  </div>
+  <div class="sep"></div>
+  <button class="cam active" data-cam="tilt">Tilted</button>
+  <button class="cam" data-cam="top">Top-Down</button>
+  <button class="cam" data-cam="drone">Drone</button>
+  <select id="sel-rb" title="Jump to Roundabout Close-up">
+    <option value="">Close-up…</option>
+    <option value="D1">D1 (Dakshin×Sarovar)</option>
+    <option value="D2">D2 (Dakshin×Sukhna)</option>
+    <option value="D3">D3 (Dakshin×Chandi)</option>
+    <option value="U1">U1 (Udyog×Sarovar)</option>
+    <option value="U2">U2 (Udyog×Sukhna)</option>
+    <option value="U3">U3 (Udyog×Chandi)</option>
+  </select>
+  <button class="ride" id="btn-ride">Same Car Ride-Along</button>
+  <div class="sep"></div>
+  <button class="jump" data-jump="offpeak_start">Off-Peak</button>
+  <button class="jump" data-jump="peak_start">Peak Start</button>
+  <button class="jump" data-jump="jam_peak">Peak Jam</button>
+  <button class="jump" data-jump="recovery">Recovery</button>
+</div>
+
+<div class="footer">
+  <span><strong>CLAIM LABEL:</strong> Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data. · <strong>simulation, not real traffic</strong></span>
+  <span id="foot-meta">© OpenStreetMap contributors · Three.js (MIT) · SUMO (EPL-2.0) · Seed: —</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+
+const ENTRY_ORDER = ['NW', 'SE', 'NE', 'SW'];
+const J_IDS = ['D1', 'D2', 'D3', 'U1', 'U2', 'U3'];
+
+// 5 distinct vehicle classes (body + cabin/canopy/cargo proportions)
+const VSPECS = [
+  { name: 'car', w: 1.9, h: 0.72, l: 4.5, cabH: 0.58, cabL: 2.35, cabZ: 0.15, color: 0x3b82f6, cabColor: 0x1e3a5f },
+  { name: 'two_wheeler', w: 0.75, h: 0.65, l: 2.05, cabH: 0.78, cabL: 0.55, cabZ: 0.15, color: 0x10b981, cabColor: 0x1f2937 },
+  { name: 'auto', w: 1.35, h: 0.78, l: 2.8, cabH: 0.88, cabL: 1.9, cabZ: 0.1, color: 0x16a34a, cabColor: 0xfacc15 },
+  { name: 'bus', w: 2.55, h: 2.25, l: 10.5, cabH: 0.72, cabL: 9.8, cabZ: 0.0, color: 0xef4444, cabColor: 0x1f2937 },
+  { name: 'truck', w: 2.45, h: 1.35, l: 8.5, cabH: 1.75, cabL: 5.8, cabZ: 1.1, color: 0xe2e8f0, cabColor: 0x64748b },
+];
+
+async function loadGzipBinary(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Failed ${url}: ${resp.status}`);
+  if (typeof DecompressionStream === 'function') {
+    const ds = new DecompressionStream('gzip');
+    const ab = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+    return parseReplayBuffer(ab);
+  }
+  throw new Error('Browser lacks DecompressionStream gzip support.');
+}
+
+function parseReplayBuffer(ab) {
+  const dv = new DataView(ab);
+  const magic = dv.getUint32(0, true);
+  if (magic !== 0x52423635) throw new Error('Invalid replay magic header');
+  const hz = dv.getUint16(4, true);
+  const totalFrames = dv.getUint16(6, true);
+  const frames = new Array(totalFrames);
+  let off = 16;
+  for (let i = 0; i < totalFrames; i++) {
+    const tDs = dv.getUint16(off, true);
+    const nVeh = dv.getUint16(off + 2, true);
+    const cw = dv.getUint16(off + 4, true);
+    const thru = dv.getUint16(off + 6, true);
+    const stuck = dv.getUint16(off + 8, true);
+    const awDs = dv.getUint16(off + 10, true);
+    const tlsLo = dv.getUint32(off + 12, true);
+    const tlsHi = dv.getUint32(off + 16, true);
+    off += 20;
+    const recOffset = off;
+    off += nVeh * 10;
+    frames[i] = { tDs, nVeh, cw, thru, stuck, aw: awDs / 10.0, tlsLo, tlsHi, recOffset };
+  }
+  return { hz, totalFrames, dv, frames };
+}
+
+function tlsCodeAt(fr, idx) {
+  return idx < 16 ? ((fr.tlsLo >>> (idx * 2)) & 3) : ((fr.tlsHi >>> ((idx - 16) * 2)) & 3);
+}
+
+function makeSkyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#2563eb');
+  g.addColorStop(0.42, '#60a5fa');
+  g.addColorStop(0.75, '#bfdbfe');
+  g.addColorStop(1.0, '#e0f2fe');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+function createSceneView(container, geom) {
+  const scene = new THREE.Scene();
+  scene.background = makeSkyTexture();
+  scene.fog = new THREE.Fog(0xdbeafe, 2400, 6200);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(46, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.8, 12000);
+  camera.position.set(-100, 1450, 1600);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0);
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.minDistance = 8;
+  controls.maxDistance = 4200;
+  controls.update();
+
+  // Soft sunlit Chandigarh lighting (NO buildings!)
+  scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x4d7c0f, 0.92));
+  const sun = new THREE.DirectionalLight(0xfffbeb, 1.05);
+  sun.position.set(1200, 2200, 900);
+  scene.add(sun);
+
+  // Flat sunlit ground plane
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(10000, 10000),
+    new THREE.MeshStandardMaterial({ color: 0x86a36b, roughness: 0.97, metalness: 0.0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.5;
+  scene.add(ground);
+
+  // Subtle kerb/shoulder, asphalt, lane markings, edge lines
+  const kerbMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 });
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+  const dashMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.72 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.9 });
+  const stopMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const zebraMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+
+  for (const ln of geom.lanes) {
+    for (let i = 0; i < ln.pts.length - 1; i++) {
+      const [x1, y1] = ln.pts[i], [x2, y2] = ln.pts[i + 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.25) continue;
+      const yaw = Math.atan2(dx, -dy);
+      // Outer kerb base beneath outer lanes
+      if (ln.idx === 0) {
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(ln.w + 1.5, 0.24, len + 0.5), kerbMat);
+        kb.position.set((x1 + x2) / 2, -0.05, -(y1 + y2) / 2);
+        kb.rotation.y = yaw;
+        scene.add(kb);
+      }
+      // Asphalt strip
+      const m = new THREE.Mesh(new THREE.BoxGeometry(ln.w + 0.3, 0.22, len + 0.35), roadMat);
+      m.position.set((x1 + x2) / 2, 0.02, -(y1 + y2) / 2);
+      m.rotation.y = yaw;
+      scene.add(m);
+      // Lane dividers (dashed interior, solid edge)
+      if (ln.idx > 0 || ln.n === 1) {
+        const nx = -dy / len, ny = dx / len;
+        const hw = ln.w * 0.5;
+        const p1 = new THREE.Vector3(x1 - nx * hw, 0.17, -(y1 - ny * hw));
+        const p2 = new THREE.Vector3(x2 - nx * hw, 0.17, -(y2 - ny * hw));
+        const lg = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        scene.add(new THREE.Line(lg, ln.idx === 0 ? edgeMat : dashMat));
+      }
+    }
+  }
+
+  // Merge junction pads
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.88 });
+  for (const pts of geom.pads) {
+    const shp = new THREE.Shape();
+    shp.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) shp.lineTo(pts[i][0], pts[i][1]);
+    shp.closePath();
+    const pm = new THREE.Mesh(new THREE.ShapeGeometry(shp), padMat);
+    pm.rotation.x = -Math.PI / 2;
+    pm.position.y = 0.14;
+    scene.add(pm);
+  }
+
+  // Grass central roundabout islands with concrete kerb ring!
+  const islandGrassMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.96 });
+  const islandRimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+  const planterMat = new THREE.MeshStandardMaterial({ color: 0x2d6a2d, roughness: 0.95 });
+  for (const rb of Object.values(geom.roundabouts)) {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(rb.island_r + 1.0, rb.island_r + 1.25, 0.55, 48), islandRimMat);
+    rim.position.set(rb.x, 0.25, -rb.y);
+    scene.add(rim);
+    const turf = new THREE.Mesh(new THREE.CylinderGeometry(rb.island_r, rb.island_r, 0.65, 48), islandGrassMat);
+    turf.position.set(rb.x, 0.3, -rb.y);
+    scene.add(turf);
+    // Low inner decorative shrub ring (no buildings, natural Chandigarh rotary aesthetic)
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(rb.island_r * 0.42, rb.island_r * 0.48, 0.9, 32), planterMat);
+    inner.position.set(rb.x, 0.55, -rb.y);
+    scene.add(inner);
+  }
+
+  // Painted stop lines & zebra crossings (NO walking pedestrians)
+  for (const sl of geom.stop_lines) {
+    const yaw = Math.atan2(sl.ux, -sl.uy);
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(sl.w, 0.65), stopMat);
+    bar.rotation.x = -Math.PI / 2;
+    bar.rotation.z = -yaw;
+    bar.position.set(sl.x, 0.18, -sl.y);
+    scene.add(bar);
+  }
+  for (const zb of geom.zebras) {
+    const yaw = Math.atan2(zb.ux, -zb.uy);
+    const nStripes = Math.max(4, Math.floor(zb.w / 1.1));
+    const px = -zb.uy, py = zb.ux;
+    for (let s = 0; s < nStripes; s++) {
+      const off = (s - (nStripes - 1) / 2) * (zb.w / nStripes);
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.8), zebraMat);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.rotation.z = -yaw;
+      stripe.position.set(zb.x + px * off, 0.18, -(zb.y + py * off));
+      scene.add(stripe);
+    }
+  }
+
+  // Signal poles with real 3-lamp heads showing true entry TLS state
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.6 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+  const lampR = new THREE.SphereGeometry(0.52, 8, 8);
+  const signalHeads = [];
+  for (const sp of geom.signal_poles) {
+    const g = new THREE.Group();
+    g.position.set(sp.x, 0, -sp.y);
+    const yaw = Math.atan2(-sp.ux, sp.uy); // face oncoming traffic
+    g.rotation.y = yaw;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 6.2, 8), poleMat);
+    mast.position.y = 3.1;
+    g.add(mast);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 2.4), poleMat);
+    arm.position.set(0, 6.0, 1.0);
+    g.add(arm);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.35, 0.55), boxMat);
+    housing.position.set(0, 5.9, 2.0);
+    g.add(housing);
+    const rM = new THREE.MeshBasicMaterial({ color: 0x3b0a0a });
+    const yM = new THREE.MeshBasicMaterial({ color: 0x423007 });
+    const gM = new THREE.MeshBasicMaterial({ color: 0x064e3b });
+    const lR = new THREE.Mesh(lampR, rM); lR.position.set(0, 6.62, 2.28);
+    const lY = new THREE.Mesh(lampR, yM); lY.position.set(0, 5.9, 2.28);
+    const lG = new THREE.Mesh(lampR, gM); lG.position.set(0, 5.18, 2.28);
+    g.add(lR, lY, lG);
+    scene.add(g);
+    signalHeads.push({ idx: sp.idx, rM, yM, gM });
+  }
+
+  // Instanced multi-part vehicles (body + cabin/canopy/cargo) + brake & turn indicator lights
+  const MAX_PER_TYPE = 800;
+  const bodyInst = VSPECS.map(sp => {
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(sp.w, sp.h, sp.l),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.08 }), MAX_PER_TYPE);
+    im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im); return im;
+  });
+  const cabInst = VSPECS.map(sp => {
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(sp.w * 0.88, sp.cabH, sp.cabL),
+      new THREE.MeshStandardMaterial({ color: sp.cabColor, roughness: 0.3, metalness: 0.1 }), MAX_PER_TYPE);
+    im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im); return im;
+  });
+  const MAX_LIGHTS = 2200;
+  const brakeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.28, 0.18), new THREE.MeshBasicMaterial({ color: 0xff1e42 }), MAX_LIGHTS);
+  const indLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xff9f0a }), MAX_LIGHTS);
+  const indRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xff9f0a }), MAX_LIGHTS);
+  for (const li of [brakeInst, indLInst, indRInst]) {
+    li.count = 0; li.frustumCulled = false; li.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(li);
+  }
+
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+  const prevMap = new Map();
+
+  function shortestAngleLerp(a0, a1, t) {
+    let d = ((a1 - a0 + 540) % 360) - 180;
+    return a0 + d * t;
+  }
+
+  function updateInterpolated(stream, fIdx0, alpha, blinkOn, trackVehIdx) {
+    const f0 = stream.frames[fIdx0];
+    const f1 = stream.frames[Math.min(stream.totalFrames - 1, fIdx0 + 1)];
+    const dv = stream.dv;
+    prevMap.clear();
+    let o0 = f0.recOffset;
+    for (let i = 0; i < f0.nVeh; i++, o0 += 10) {
+      const vid = dv.getUint16(o0, true);
+      prevMap.set(vid, [dv.getInt16(o0 + 2, true) / 10.0, dv.getInt16(o0 + 4, true) / 10.0, dv.getUint16(o0 + 6, true) * (360.0 / 65535.0)]);
+    }
+
+    const counts = [0, 0, 0, 0, 0];
+    let nBrake = 0, nIndL = 0, nIndR = 0;
+    let tracked = null;
+    let o1 = f1.recOffset;
+    for (let i = 0; i < f1.nVeh; i++, o1 += 10) {
+      const vid = dv.getUint16(o1, true);
+      let x = dv.getInt16(o1 + 2, true) / 10.0;
+      let y = dv.getInt16(o1 + 4, true) / 10.0;
+      let ang = dv.getUint16(o1 + 6, true) * (360.0 / 65535.0);
+      const flags = dv.getUint8(o1 + 8);
+      const spd = dv.getUint8(o1 + 9) / 10.0;
+      const p = prevMap.get(vid);
+      if (p) {
+        x = p[0] + (x - p[0]) * alpha;
+        y = p[1] + (y - p[1]) * alpha;
+        ang = shortestAngleLerp(p[2], ang, alpha);
+      }
+      const tc = flags & 7;
+      const idx = counts[tc];
+      if (idx >= MAX_PER_TYPE) continue;
+      counts[tc]++;
+      const sp = VSPECS[tc];
+      const yawRad = -ang * Math.PI / 180.0;
+      const sinY = Math.sin(yawRad), cosY = Math.cos(yawRad);
+
+      dummy.position.set(x, sp.h * 0.5 + 0.16, -y);
+      dummy.rotation.set(0, yawRad, 0);
+      dummy.updateMatrix();
+      bodyInst[tc].setMatrixAt(idx, dummy.matrix);
+      cTmp.setHex(sp.color);
+      if (flags & 128) cTmp.setHex(0xdc2626);
+      else if (flags & 64) cTmp.lerp(new THREE.Color(0xf97316), 0.45);
+      bodyInst[tc].setColorAt(idx, cTmp);
+
+      // Cabin / canopy / cargo offset along vehicle local Z (front is -Z in Three.js yaw)
+      const cx = x + sinY * sp.cabZ;
+      const cz = -y + cosY * sp.cabZ;
+      dummy.position.set(cx, sp.h + sp.cabH * 0.5 + 0.12, cz);
+      dummy.rotation.set(0, yawRad, 0);
+      dummy.updateMatrix();
+      cabInst[tc].setMatrixAt(idx, dummy.matrix);
+
+      // Brake lights (both rear corners)
+      if ((flags & 8) && nBrake + 2 <= MAX_LIGHTS) {
+        const rz = sp.l * 0.5 + 0.04;
+        const rxOff = sp.w * 0.34;
+        for (const side of [-1, 1]) {
+          dummy.position.set(x + cosY * side * rxOff + sinY * rz, sp.h * 0.55 + 0.2, -y - sinY * side * rxOff + cosY * rz);
+          dummy.rotation.set(0, yawRad, 0);
+          dummy.updateMatrix();
+          brakeInst.setMatrixAt(nBrake++, dummy.matrix);
+        }
+      }
+      // Left / right blinking amber indicators
+      if (blinkOn && (flags & 16) && nIndL + 1 <= MAX_LIGHTS) {
+        const sx = -sp.w * 0.48;
+        dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
+        dummy.rotation.set(0, yawRad, 0);
+        dummy.updateMatrix();
+        indLInst.setMatrixAt(nIndL++, dummy.matrix);
+      }
+      if (blinkOn && (flags & 32) && nIndR + 1 <= MAX_LIGHTS) {
+        const sx = sp.w * 0.48;
+        dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
+        dummy.rotation.set(0, yawRad, 0);
+        dummy.updateMatrix();
+        indRInst.setMatrixAt(nIndR++, dummy.matrix);
+      }
+      if (vid === trackVehIdx) tracked = { x, y, ang, spd, yawRad, sinY, cosY };
+    }
+    for (let t = 0; t < 5; t++) {
+      bodyInst[t].count = counts[t]; bodyInst[t].instanceMatrix.needsUpdate = true;
+      if (bodyInst[t].instanceColor) bodyInst[t].instanceColor.needsUpdate = true;
+      cabInst[t].count = counts[t]; cabInst[t].instanceMatrix.needsUpdate = true;
+    }
+    brakeInst.count = nBrake; brakeInst.instanceMatrix.needsUpdate = true;
+    indLInst.count = nIndL; indLInst.instanceMatrix.needsUpdate = true;
+    indRInst.count = nIndR; indRInst.instanceMatrix.needsUpdate = true;
+
+    for (const sh of signalHeads) {
+      const code = tlsCodeAt(f0, sh.idx);
+      sh.rM.color.setHex(code === 0 ? 0xff2222 : 0x3b0a0a);
+      sh.yM.color.setHex(code === 1 ? 0xffe01b : 0x423007);
+      sh.gM.color.setHex(code === 2 ? 0x22ff66 : 0x064e3b);
+    }
+    return { frame: f0, tracked };
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w > 0 && h > 0) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+  }
+  return { scene, camera, controls, renderer, updateInterpolated, resize };
+}
+
+// Load data
+const geom = await (await fetch('./data/network_geom.json')).json();
+const meta = await (await fetch('./data/meta.json')).json();
+const [leftData, rightData] = await Promise.all([
+  loadGzipBinary('./data/replay_left.rbz'),
+  loadGzipBinary('./data/replay_right.rbz'),
+]);
+
+document.getElementById('left-name').textContent = meta.left_label;
+document.getElementById('right-name').textContent = meta.right_label;
+document.getElementById('open-subtitle').innerHTML =
+  `LEFT: <strong>${meta.left_label}</strong> · RIGHT: <strong>${meta.right_label}</strong><br/>` +
+  `Matched ${meta.hz} Hz replay (${(meta.total_data_mb).toFixed(1)} MB compressed) smoothly interpolated to 60 fps.`;
+document.getElementById('open-seed').textContent = meta.seed_reason;
+document.getElementById('foot-meta').textContent =
+  `© OpenStreetMap contributors · Three.js (MIT) · SUMO (EPL-2.0) · Seed: ${meta.seed} · Pedestrians NOT modelled`;
+document.getElementById('scrubber').max = meta.total_frames - 1;
+
+const startBtn = document.getElementById('start-btn');
+startBtn.disabled = false;
+startBtn.textContent = 'Start 3D Replay';
+
+const left = createSceneView(document.getElementById('pane-left'), geom);
+const right = createSceneView(document.getElementById('pane-right'), geom);
+
+let syncing = false;
+function syncCam(src, dst) {
+  if (syncing || camMode === 'ride') return;
+  syncing = true;
+  dst.camera.position.copy(src.camera.position);
+  dst.controls.target.copy(src.controls.target);
+  dst.controls.update();
+  syncing = false;
+}
+left.controls.addEventListener('change', () => syncCam(left, right));
+right.controls.addEventListener('change', () => syncCam(right, left));
+
+let camMode = 'tilt';
+let droneAngle = 0.25;
+let rideVehIdx = meta.ride_along_car.veh_idx;
+let playTimeSec = 0.0;
+let playing = false;
+let speed = 2;
+let lastTs = 0;
+let fpsEst = 60;
+
+function setCam(mode, rbId) {
+  camMode = mode;
+  document.querySelectorAll('.cam, .ride').forEach(b => b.classList.remove('active'));
+  if (mode === 'tilt') {
+    document.querySelector('[data-cam="tilt"]').classList.add('active');
+    left.camera.position.set(-120, 1450, 1650); left.controls.target.set(0, 0, 0);
+  } else if (mode === 'top') {
+    document.querySelector('[data-cam="top"]').classList.add('active');
+    left.camera.position.set(0, 2900, 10); left.controls.target.set(0, 0, 0);
+  } else if (mode === 'drone') {
+    document.querySelector('[data-cam="drone"]').classList.add('active');
+  } else if (mode === 'rb' && rbId && geom.roundabouts[rbId]) {
+    const r = geom.roundabouts[rbId];
+    left.camera.position.set(r.x + 115, 92, -r.y + 135);
+    left.controls.target.set(r.x, 0, -r.y);
+  } else if (mode === 'ride') {
+    document.getElementById('btn-ride').classList.add('active');
+    // Jump near departure of the median-diff car if not currently active
+    const targetF = findFirstFrameWithVeh(leftData, rideVehIdx);
+    if (targetF >= 0 && Math.abs(playTimeSec * meta.hz - targetF) > 1200) {
+      playTimeSec = targetF / meta.hz;
+    }
+  }
+  document.getElementById('ride-hud').style.display = (mode === 'ride') ? 'block' : 'none';
+  left.controls.update();
+  syncCam(left, right);
+}
+
+function findFirstFrameWithVeh(stream, vid) {
+  for (let i = 0; i < stream.totalFrames; i += 10) {
+    const f = stream.frames[i];
+    let o = f.recOffset;
+    for (let k = 0; k < f.nVeh; k++, o += 10) {
+      if (stream.dv.getUint16(o, true) === vid) return i;
+    }
+  }
+  return -1;
+}
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function applyRideCam(view, tr) {
+  if (!tr) return;
+  // Eye-height chase just behind windshield, looking ahead along travel heading
+  const camX = tr.x + tr.sinY * 2.2;
+  const camZ = -tr.y + tr.cosY * 2.2;
+  const lookX = tr.x - tr.sinY * 26.0;
+  const lookZ = -tr.y - tr.cosY * 26.0;
+  view.camera.position.set(camX, 2.2, camZ);
+  view.controls.target.set(lookX, 1.5, lookZ);
+  view.camera.lookAt(lookX, 1.5, lookZ);
+}
+
+function renderAt(tSec, nowMs) {
+  const maxT = (meta.total_frames - 1) / meta.hz;
+  playTimeSec = Math.max(0, Math.min(maxT, tSec));
+  const fFloat = playTimeSec * meta.hz;
+  const fIdx = Math.min(meta.total_frames - 1, Math.floor(fFloat));
+  const alpha = fFloat - fIdx;
+  const blinkOn = Math.floor(nowMs / 320) % 2 === 0;
+
+  const rl = left.updateInterpolated(leftData, fIdx, alpha, blinkOn, rideVehIdx);
+  const rr = right.updateInterpolated(rightData, fIdx, alpha, blinkOn, rideVehIdx);
+
+  if (camMode === 'drone') {
+    const r = 1350;
+    left.camera.position.set(Math.cos(droneAngle) * r, 620 + Math.sin(droneAngle * 2) * 140, Math.sin(droneAngle) * r);
+    left.controls.target.set(Math.sin(droneAngle * 0.7) * 280, 0, Math.cos(droneAngle * 0.7) * 180);
+    left.controls.update();
+    syncCam(left, right);
+  } else if (camMode === 'ride') {
+    applyRideCam(left, rl.tracked);
+    applyRideCam(right, rr.tracked);
+    const rc = meta.ride_along_car;
+    const ls = rl.tracked ? `${(rl.tracked.spd * 3.6).toFixed(0)} km/h` : 'finished/waiting';
+    const rs = rr.tracked ? `${(rr.tracked.spd * 3.6).toFixed(0)} km/h` : 'finished/waiting';
+    document.getElementById('ride-hud').textContent =
+      `Same Car (${rc.veh_id}, median diff) · L: ${ls} (trip ${rc.left_trip_s}s) | R: ${rs} (trip ${rc.right_trip_s}s, Δ=${rc.diff_s > 0 ? '+' : ''}${rc.diff_s}s)`;
+  }
+
+  document.getElementById('l-aw').textContent = `${rl.frame.aw.toFixed(1)}s`;
+  document.getElementById('l-cw').textContent = rl.frame.cw;
+  document.getElementById('l-th').textContent = rl.frame.thru;
+  document.getElementById('l-st').textContent = rl.frame.stuck;
+  document.getElementById('r-aw').textContent = `${rr.frame.aw.toFixed(1)}s`;
+  document.getElementById('r-cw').textContent = rr.frame.cw;
+  document.getElementById('r-th').textContent = rr.frame.thru;
+  document.getElementById('r-st').textContent = rr.frame.stuck;
+  document.getElementById('scrubber').value = fIdx;
+  document.getElementById('clock').textContent = `${fmtTime(playTimeSec)} / ${fmtTime(meta.total_s)}`;
+}
+
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+  if (dt > 0.001) fpsEst = fpsEst * 0.92 + (1.0 / dt) * 0.08;
+  lastTs = ts;
+  if (playing) {
+    playTimeSec += dt * speed;
+    if (camMode === 'drone') droneAngle += dt * 0.14;
+    if (playTimeSec >= meta.total_s - 0.1) {
+      playTimeSec = meta.total_s - 0.1;
+      playing = false;
+      document.getElementById('btn-play').textContent = 'Play';
+    }
+  } else if (camMode === 'drone') {
+    droneAngle += dt * 0.08;
+  }
+  renderAt(playTimeSec, ts);
+  left.renderer.render(left.scene, left.camera);
+  right.renderer.render(right.scene, right.camera);
+}
+
+renderAt(0, 0);
+setCam('tilt');
+animate(0);
+
+// Controls
+startBtn.onclick = () => {
+  document.getElementById('opening').style.display = 'none';
+  playing = true;
+  document.getElementById('btn-play').textContent = 'Pause';
+};
+document.getElementById('btn-play').onclick = () => {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
+};
+document.getElementById('btn-restart').onclick = () => {
+  playTimeSec = 0; playing = true; document.getElementById('btn-play').textContent = 'Pause';
+};
+document.getElementById('scrubber').oninput = (e) => {
+  playTimeSec = Number(e.target.value) / meta.hz;
+};
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => {
+  speed = Number(b.dataset.spd);
+  document.querySelectorAll('.spd').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+});
+document.querySelectorAll('.cam').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+document.getElementById('sel-rb').onchange = (e) => {
+  if (e.target.value) setCam('rb', e.target.value);
+};
+document.getElementById('btn-ride').onclick = () => setCam('ride');
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => {
+  const f = meta.key_moments[b.dataset.jump] || 0;
+  playTimeSec = f / meta.hz;
+});
+window.addEventListener('resize', () => { left.resize(); right.resize(); });
+
+window.__V5_DEMO__ = {
+  isReady: true,
+  setCam,
+  jumpFrame: (f) => { playTimeSec = f / meta.hz; renderAt(playTimeSec, performance.now()); },
+  start: () => startBtn.click(),
+  getFps: () => Math.round(fpsEst),
+  getStats: () => ({
+    fps: Math.round(fpsEst),
+    left_aw: document.getElementById('l-aw').textContent,
+    left_cw: document.getElementById('l-cw').textContent,
+    left_th: document.getElementById('l-th').textContent,
+    left_st: document.getElementById('l-st').textContent,
+    right_aw: document.getElementById('r-aw').textContent,
+    right_cw: document.getElementById('r-cw').textContent,
+    right_th: document.getElementById('r-th').textContent,
+    right_st: document.getElementById('r-st').textContent,
+  }),
+};
+</script>
+</body>
+</html>

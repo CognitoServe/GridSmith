@@ -13,8 +13,8 @@
 
 ## Additional Simplifications / Assumptions
 - **Stop-line setback:** Entry traffic-light stop lines sit `16 m` upstream of the ring merge node (`priority` give-way merge). Circulating ring lanes have **no** traffic light and never show red.
-- **Circulating speed:** `9.72 m/s` (`~35 km/h` GUESS). Arterial approach `13.89 m/s` (`50 km/h` GUESS), cross paths `11.11 m/s` (`40 km/h` GUESS).
+- **Circulating speed:** `7.50 m/s` (`27 km/h`, IRC-65 urban roundabout design speed — lowered from `9.72 m/s` after `morning` `D3_ring_SW_NW_2` showed a `-0.70 m` discrete-`1 s`-step braking overlap at `35 km/h`; cleared `10/10` peak val runs to `0` collisions, `0` teleports). Arterial approach `13.89 m/s` (`50 km/h` GUESS), cross paths `11.11 m/s` (`40 km/h` GUESS).
 - **Slip lanes:** Free-left slip lanes (`*_link`) are omitted so all vehicles pass through the entry signal stop lines cleanly for fair controller comparison.
-- **Vehicle mix & dynamics:** `car 55%`, `two_wheeler 30%`, `auto 5%`, `bus 5%`, `truck 5%`; lane-based mode (no sublane filtering). Raised `car`/`two_wheeler` `tau` from `1.0 → 1.1 s` (`auto 1.1 → 1.2 s`) strictly above the `1.0 s` step size after Attempt 1 of the D2 pilot showed a `-0.36 m` Krauss curved-ring merge overlap at `tau = 1.0`.
+- **Vehicle mix & dynamics:** `car 55%`, `two_wheeler 30%`, `auto 5%`, `bus 5%`, `truck 5%`; lane-based mode (no sublane filtering). `car`/`two_wheeler`/`auto` `tau = 1.2 s` (raised from `1.0 → 1.1 → 1.2 s` strictly above the `1.0 s` step size for smooth curved-ring car-following).
 - **Pedestrians:** NOT modelled (zebra crossings painted visually in the 3D demo only).
 - **Current-style fixed-time signal plan:** **ASSUMPTION** — alternating `{NW, SE}` / `{NE, SW}` entry pairs with Webster-style splits tuned per time-of-day on validation seeds (`cycle 90–120 s` in peak). NOT obtained from Chandigarh Traffic Police.

@@ -1,0 +1,4 @@
+train_seed,best_ckpt,qualified,val_bl_s,val_wait_s,val_tel,val_col,val_viol,val_collapsed,train_minutes
+1130000,rb6_res_57600_steps,True,37.131,37.071,0,0,0,0,12.79
+1140000,rb6_res_19200_steps,False,37.623,37.649,0,0,0,1,12.91
+1150000,rb6_res_57600_steps,True,36.572,36.627,0,0,0,0,20.02

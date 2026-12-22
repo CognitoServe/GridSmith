@@ -29,6 +29,9 @@ demand/chandigarh_3x2/stage3/
 demand/chandigarh_3x2/s4_final/
 demand/chandigarh_3x2/val/
 demand/chandigarh_3x2/eval/
+demand/v5_rb6/
+results/v5_roundabouts/part2/gate_a2/tripinfo/
+results/v5_roundabouts/part3/tmp_xml/
 
 # OS files
 Thumbs.db

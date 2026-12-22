@@ -451,7 +451,7 @@ class ActuatedRoundaboutController:
         self.accounting_zone_m = float(accounting_zone_m)
         self.accounting_upstream_independent = bool(accounting_upstream_independent)
         self.backstop_interval_s = max(0.0, float(backstop_interval_s))
-        self.detector_zone_m = 50.0
+        self.detector_zone_m = 25.0
         self.stopbar_hold_m = 14.0
 
         self.kernels = {
@@ -640,10 +640,13 @@ class ActuatedRoundaboutController:
                         self.active_req[j].discard(i)
                     continue
                 gapped = self._should_gap_out(sumo, j, i)
+                # Do not throw away free concurrent green while the non-conflicting opposite partner is still running
+                partner = (1 - i) if i < 2 else (5 - i)
+                partner_active = (not self._active_is_recall[j][i]) and (k.states[partner] == "GREEN" and partner in self.active_req[j])
                 capped = (k.elapsed[i] >= self.entry_max_greens[j][i] and k.elapsed[i] >= self.min_green)
                 ring_blk = (k.elapsed[i] >= self.min_green and k.is_ring_full_blocked(sumo, i, vsc))
                 c_cut = (self.active_group[j] == "CROSS" and should_yield and k.elapsed[i] >= self.min_green)
-                if gapped or capped or ring_blk or c_cut:
+                if (gapped and not partner_active) or capped or ring_blk or c_cut:
                     if ring_blk:
                         k._tick_cut[i] = True
                     self.active_req[j].discard(i)

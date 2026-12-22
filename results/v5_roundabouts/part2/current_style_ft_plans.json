@@ -1,0 +1,134 @@
+{
+  "morning": {
+    "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+    "plan_id": "C90_D58_U56_O0",
+    "cycle_s": 90,
+    "offset_step_s": 0,
+    "greens_by_j": {
+      "D1": [
+        58,
+        20
+      ],
+      "D2": [
+        58,
+        20
+      ],
+      "D3": [
+        58,
+        20
+      ],
+      "U1": [
+        56,
+        22
+      ],
+      "U2": [
+        56,
+        22
+      ],
+      "U3": [
+        56,
+        22
+      ]
+    },
+    "offsets_by_j": {
+      "D3": 0,
+      "D2": 0,
+      "D1": 0,
+      "U3": 0,
+      "U2": 0,
+      "U1": 0
+    },
+    "val_bl_s": 36.778,
+    "val_wait_s": 36.574,
+    "val_col": 0,
+    "val_bad": 0
+  },
+  "evening": {
+    "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+    "plan_id": "C90_D53_U56_O0",
+    "cycle_s": 90,
+    "offset_step_s": 0,
+    "greens_by_j": {
+      "D1": [
+        53,
+        25
+      ],
+      "D2": [
+        53,
+        25
+      ],
+      "D3": [
+        53,
+        25
+      ],
+      "U1": [
+        56,
+        22
+      ],
+      "U2": [
+        56,
+        22
+      ],
+      "U3": [
+        56,
+        22
+      ]
+    },
+    "offsets_by_j": {
+      "D1": 0,
+      "D2": 0,
+      "D3": 0,
+      "U1": 0,
+      "U2": 0,
+      "U3": 0
+    },
+    "val_bl_s": 32.225,
+    "val_wait_s": 32.46,
+    "val_col": 0,
+    "val_bad": 0
+  },
+  "offpeak": {
+    "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+    "plan_id": "C90_D45_U45_O0",
+    "cycle_s": 90,
+    "offset_step_s": 0,
+    "greens_by_j": {
+      "D1": [
+        45,
+        33
+      ],
+      "D2": [
+        45,
+        33
+      ],
+      "D3": [
+        45,
+        33
+      ],
+      "U1": [
+        45,
+        33
+      ],
+      "U2": [
+        45,
+        33
+      ],
+      "U3": [
+        45,
+        33
+      ]
+    },
+    "offsets_by_j": {
+      "D1": 0,
+      "D2": 0,
+      "D3": 0,
+      "U1": 0,
+      "U2": 0,
+      "U3": 0
+    },
+    "val_bl_s": 26.054,
+    "val_wait_s": 26.087,
+    "val_col": 0,
+    "val_bad": 0
+  }
+}
