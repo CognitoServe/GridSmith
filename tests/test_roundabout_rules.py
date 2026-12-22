@@ -125,6 +125,33 @@ class TestRoundaboutRules(unittest.TestCase):
         self.assertEqual(k.states[0], "RED")
         self.assertGreater(k.ring_full_skips, 0)
 
+    def test_cross_fairness_guard_stops_coord_yield(self) -> None:
+        ctrl = ActuatedRoundaboutController(self.specs, cross_fairness_wait_s=90.0)
+        ctrl.apply_tuner_params(cycle_s=90.0, coord_strength=0.8, offsets_by_j={"D2": 0.0})
+        ctrl.coord_ref_time = 0.0
+        spec = self.specs["D2"]
+
+        class _MockLane:
+            def __init__(self, spec_):
+                self.ne_lanes = set(spec_.approach_lanes["NE"])
+            def getLastStepVehicleIDs(self, lid):
+                return ["v_cross"] if lid in self.ne_lanes else []
+        class _MockVeh:
+            def __init__(self, wait_s): self.wait_s = wait_s
+            def getAccumulatedWaitingTime(self, _): return self.wait_s
+        class _MockSumo:
+            def __init__(self, wait_s):
+                self.lane = _MockLane(spec)
+                self.vehicle = _MockVeh(wait_s)
+
+        # Force MAIN call present so _coord_yield_cross would normally cut CROSS
+        ctrl._has_call = lambda sumo, j, i, vsc: (i == 0)
+        self.assertTrue(ctrl._coord_yield_cross(_MockSumo(30.0), "D2", {}))
+        self.assertEqual(ctrl.fairness_overrides, 0)
+        # Once any CROSS vehicle exceeds 90 s wait, coordination yield MUST be suppressed
+        self.assertFalse(ctrl._coord_yield_cross(_MockSumo(95.0), "D2", {}))
+        self.assertEqual(ctrl.fairness_overrides, 1)
+
     def test_d2_pilot_live_zero_violations_collisions_teleports(self) -> None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             rp = Path(td) / "pilot_live.rou.xml"

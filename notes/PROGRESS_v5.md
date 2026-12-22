@@ -54,3 +54,12 @@
   1. **`tel = 2` on `morning` seed `1172757`** for `bb_opt` AND all 3 `residual_ppo` seeds (both vehicles at `D1` `CROSS`: `r_2850` on `S1_SW_to_D1_1` at `t=511 s` and `r_3467` on `U1_to_D1_1` at `t=513 s`, `waited too long (yield)` > `300 s`, inherited from `D1` `coord_yield_cross` window + `16 s` cap). `0` collisions, `0` violations, `0` collapses on all 4 tuned candidates.
   2. **Algorithm vs `current_style_ft`:** On **2-phase signalised roundabouts**, there are NO right-turn phases to skip. A genuinely strong `90 s` fixed-time plan holds arterial green solidly (`53–58 s`) and **beats** both `bb_opt` and `residual_ppo` by **`~9–10 s` in morning/evening peaks**, while `bb_opt` (`22.63 s`) and `residual_ppo` (`23.30 s`) beat `current_style_ft` (`26.01 s`) by **`-10.4%` to `-13.0%` off-peak**.
 - **Pre-built for Parts 3 & 4 (not yet run, waiting for owner decision):** `agents/v5_part3_robustness.py`, `agents/v5_export_docs_replay.py`, `docs/index.html`, `docs/vendor/`, `docs/data/network_geom.json`.
+
+---
+
+## PART 2b — PART A: Fairness Guard (Rule 12) — **DONE & VERIFIED**
+
+- Added `cross_fairness_wait_s` (Rule 12 in `envs/roundabout_rules.md`, enforced in `envs/roundabout_env.py`, unit test `test_cross_fairness_guard_stops_coord_yield`, **`11/11` tests pass in `0.770 s`**).
+- Swept `{0, 60, 90, 120} s` strictly on `v5_val_5` (`60` runs): **`60.0 s`** won (`bl_delay = 36.405 s`, `mean_max_wait = 217.0 s`, `0` tel/col/viol/collapsed) vs `0 s` (`36.815 s`), `90 s` (`36.905 s`), `120 s` (`36.815 s`). Locked `cross_fairness_wait_s = 60.0` in `config/chandigarh_rb6.toml` and `envs/roundabout_env.py`.
+- Read-only explanatory check on burned `morning` seed `1172757`: `thr=0 s` had `tel=2, maxW=320 s, bl=45.06 s` → **`thr=60 s` achieved `tel=0, maxW=226 s, bl=40.44 s`** (`-94 s` max wait, `-4.62 s` delay, starvation gone).
+- **25 brand-new never-used seeds grep-verified (`git grep -wE` = 0 hits):** `v5_p2b_test_15` (`1310113..1339657`) and `v5_p2b_surprise_10` (`1410113..1429091`).

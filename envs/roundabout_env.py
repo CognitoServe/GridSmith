@@ -436,6 +436,7 @@ class ActuatedRoundaboutController:
         accounting_zone_m: float = 100.0,
         accounting_upstream_independent: bool = True,
         backstop_interval_s: float = 0.0,
+        cross_fairness_wait_s: float = 60.0,
     ) -> None:
         self.specs = specs
         self.j_ids = list(specs.keys())
@@ -451,6 +452,8 @@ class ActuatedRoundaboutController:
         self.accounting_zone_m = float(accounting_zone_m)
         self.accounting_upstream_independent = bool(accounting_upstream_independent)
         self.backstop_interval_s = max(0.0, float(backstop_interval_s))
+        self.cross_fairness_wait_s = max(0.0, float(cross_fairness_wait_s))
+        self.fairness_overrides = 0
         self.detector_zone_m = 25.0
         self.stopbar_hold_m = 14.0
 
@@ -616,6 +619,23 @@ class ActuatedRoundaboutController:
             return True
         return el >= self.min_green and el >= self.hold_until[j][i] and (el - self.last_active[j][i]) >= self.gap_by_j[j]
 
+    def _cross_fairness_active(self, sumo, j: str) -> bool:
+        """NEW Rule 12 (Fairness Guard): True if any detected CROSS vehicle waited > threshold."""
+        if self.cross_fairness_wait_s <= 0.0:
+            return False
+        k = self.kernels[j]
+        for i in PAIR_CROSS:
+            arm = ENTRY_ORDER[i]
+            for lid in k.spec.approach_lanes[arm]:
+                vids = self.sensor.lane_vehicle_ids(sumo, lid) if self.sensor.enabled else sumo.lane.getLastStepVehicleIDs(lid)
+                for vid in vids:
+                    w = float(sumo.vehicle.getAccumulatedWaitingTime(vid))
+                    if self.sensor.enabled:
+                        w = self.sensor.scale_wait(w)
+                    if w > self.cross_fairness_wait_s:
+                        return True
+        return False
+
     def _coord_yield_cross(self, sumo, j: str, vsc: dict[str, float]) -> bool:
         if self.coord_strength <= 0.05 or self.coord_cycle_s <= 1.0:
             return False
@@ -623,7 +643,12 @@ class ActuatedRoundaboutController:
         to_wave = (self.offsets_by_j[j] - self.coord_ref_time) % cyc
         if to_wave > (6.0 + self.coord_strength * 5.0):
             return False
-        return any(self._has_call(sumo, j, i, vsc) for i in PAIR_MAIN)
+        if not any(self._has_call(sumo, j, i, vsc) for i in PAIR_MAIN):
+            return False
+        if self._cross_fairness_active(sumo, j):
+            self.fairness_overrides += 1
+            return False
+        return True
 
     def step_all(self, sumo, vsc: dict[str, float]) -> dict[str, dict[str, str]]:
         self.coord_ref_time += 1.0

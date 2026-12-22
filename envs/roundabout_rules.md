@@ -35,6 +35,9 @@ These are the **only authorised changes** from the prior 4-way crossing rules. E
     - **Max-safety mode** (`optA_m6_180` / roundabout equivalent: `180 s` probe backstop on entries, `min_green = 8 s` intact) is evaluated and reported separately in `FINAL_RESULTS.md`.
     - **Correlated 10% failure limitation** is stated plainly everywhere.
 
+## 5b. Fairness Guard (Added in `v5` Part 2b — Does Not Weaken Any Safety Rule)
+12. **Side-road (`CROSS`) coordination fairness guard (`cross_fairness_wait_s = 60.0 s`):** If **any** detected `CROSS` (`NE` or `SW`) vehicle has accumulated waiting time **`> 60.0 s`** (chosen strictly on `v5_val_5`: `bl_delay = 36.405 s`, `mean_max_wait = 217.0 s` vs `36.905 / 233.2 s` at `90 s` and `36.815 / 223.9 s` at `0 / 120 s`), the coordination rule (`_coord_yield_cross`) is **suppressed** — it stops cutting `CROSS` green early and stops blocking `CROSS` from opening until waits fall below the threshold. All hard safety rules (`yellow 4 s`, `all-red 2 s`, `min_green 8 s`, `max_green 60 s`, `skip_empty`, `ring_full 0.80`, entry-only TLS, give-way to circulating) remain strictly unchanged.
+
 ## 6. Test Mapping (`tests/test_roundabout_rules.py`)
 | Rule | Automated Test |
 |---|---|
@@ -47,4 +50,5 @@ These are the **only authorised changes** from the prior 4-way crossing rules. E
 | Give-way to circulating traffic | `test_entering_vehicles_give_way_to_circulating` |
 | Allowed sets (no adjacent entries green) | `test_no_adjacent_entries_ever_green_together` |
 | Clockwise left-hand geometry | `test_clockwise_lefthand_ring_topology` |
+| Side-road coordination fairness guard | `test_cross_fairness_guard_stops_coord_yield` |
 | Live SUMO pilot safety audit | `test_d2_pilot_live_zero_violations_collisions_teleports` |

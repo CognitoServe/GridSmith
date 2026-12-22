@@ -25,6 +25,7 @@ mode = "accounting"
 accounting_timeout_s = 60
 accounting_zone_m = 100.0
 accounting_upstream_independent = true
+cross_fairness_wait_s = 60.0
 
 # Demand LOCKED from no-AI sweep (scale = 0.90) BEFORE any algorithm/AI run!
 # At 0.90x: FT = 36.61 s, pend_end = 0.67, 0/3 collapsed, 0 tel/col/viol;
