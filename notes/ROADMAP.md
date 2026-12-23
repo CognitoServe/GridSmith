@@ -1,6 +1,6 @@
 # Roadmap (updated 2026-12-21 — merged 3×2 Chandigarh-style grid definition)
 
-> **CLAIM LABEL:** *"Chandigarh-style simulation using real road geometry; traffic NOT validated against real counts."*
+> **CLAIM LABEL:** *"Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data."*
 
 ## Prior Milestone (Locked)
 - **Canonical 3-junction synthetic corridor (`synthetic_3j`):** Stage D v2 (`seed 2000`, `51200` steps) + Option A recall locked and tagged `v3-final-candidate` (`4653e07`); Goal 1b diagnosis & targeted backstop analysis pushed (`80ed5cf`). Safety rules unchanged (`yellow 4 s`, `all-red 2 s`, `min_green 8 s`, `max_green 60 s`, `skip_empty`, `spillback 0.80`, Option A recall).
@@ -24,8 +24,8 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
 4. **Stage 4 — Final Freeze & Review** (`STATUS: done — tag v4-chandigarh-final`):
    - **15 never-used seeds (`645/645` raw XMLs verified, `max|Δwait| = 0.00005 s`, `0` col/viol):** `shared_stage_d_3seed` **`49.56 ± 1.63 s`** vs `actuated_dual_ring` `62.49 s` (**`-20.70%`**, `42/45`, **`0/135` col**, **Gate C PASS**), vs `fair_coordinated_ft` `76.28 s` (**`-35.03%`**, `45/45`).
    - **Honest catch:** Non-AI black-box-optimised **`bb_opt_coord_actuated`** hit **`46.72 s`** (`-25.24%` vs actuated, beating AI by `2.84 s` / `6.08%` clean and on all 5 stress tests). See `results/chandigarh_3x2/FINAL_RESULTS.md`.
-5. **3D Demo** (`STATUS: built & verified locally`):
-   - Local zero-CDN Three.js side-by-side replay (`demo/index.html`, `demo/start_demo.ps1`, seed `937541`).
+5. **3D Demo & Public Release (`v6-public`)** (`STATUS: published in docs/`):
+   - Zero-CDN dual-tab Three.js side-by-side page (`docs/`, `~41 MB`, `docs/data/SHA256SUMS.txt`): Hero tab = **v4 4-phase crossings** (`dr_ft` dual-ring phase-parity FT vs `bb_opt_coord_actuated` in `optA_m6_180` max-safety mode, `morning / evening / offpeak` picker, `GATE X2 PASS`); Second tab = **v5 6 signalised roundabouts** (*"Where adaptive does not help"*, `28.52 s` FT vs `31.06 s` adaptive over 24 h). Results modal includes `demand_sweep.svg` (`scale 0.50–0.90`).
 
 ## Known Risks & Simplifications
 - Roundabouts are flattened into signalised 4-arm junctions without circulatory weaving or free-left slip lanes.

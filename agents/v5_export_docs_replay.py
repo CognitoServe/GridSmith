@@ -394,8 +394,10 @@ def record_10hz_side(
                 px, py = traci.vehicle.getPosition(vid)
                 ang = float(traci.vehicle.getAngle(vid)) % 360.0
                 spd = float(traci.vehicle.getSpeed(vid))
-                w = float(traci.vehicle.getAccumulatedWaitingTime(vid))
                 sig = int(traci.vehicle.getSignals(vid))
+                # Exact cumulative stop time matching SUMO tripinfo.xml waitingTime
+                # (avoids getAccumulatedWaitingTime's 100 s sliding-window truncation!)
+                w = veh_wait_last.get(vid, 0.0) + (dt if spd < 0.1 else 0.0)
                 veh_wait_last[vid] = w
                 ps = prev_speed.get(vid, spd)
                 prev_speed[vid] = spd
@@ -428,7 +430,7 @@ def record_10hz_side(
         traci.close()
 
     out_rbz.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(out_rbz, "wb", compresslevel=6) as gz:
+    with gzip.open(out_rbz, "wb", compresslevel=9) as gz:
         gz.write(buf)
 
     # Independent raw XML verification

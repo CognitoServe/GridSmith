@@ -304,7 +304,9 @@ def record_side(
             rec_buf = bytearray()
             for vid in vids:
                 spd = float(traci.vehicle.getSpeed(vid))
-                w = float(traci.vehicle.getAccumulatedWaitingTime(vid))
+                # Exact cumulative stop time matching SUMO tripinfo.xml waitingTime
+                # (avoids getAccumulatedWaitingTime's 100 s sliding-window truncation!)
+                w = veh_wait_last.get(vid, 0.0) + (dt if spd < 0.1 else 0.0)
                 veh_wait_last[vid] = w
                 if not is_rec:
                     prev_speed[vid] = spd
@@ -347,7 +349,7 @@ def record_side(
         traci.close()
 
     out_rbz.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(out_rbz, "wb", compresslevel=6) as gz:
+    with gzip.open(out_rbz, "wb", compresslevel=9) as gz:
         gz.write(buf)
 
     # Independent raw-XML verification across the recorded window [warmup_s, total_s]

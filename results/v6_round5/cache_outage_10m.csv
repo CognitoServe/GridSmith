@@ -1,0 +1,11 @@
+tag,scenario,controller,safety_mode,seed,bl_delay_s,teleports,collisions,safety_violations
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2241769,62.196,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2243883,73.045,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2245997,66.658,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2248111,66.212,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2250223,63.968,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2252337,61.917,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2254449,65.296,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2256563,68.229,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2258677,63.777,0,0,0
+outage_10m,morning,bb_opt_outage_drft_fb,optA_m6_180,2260791,65.776,0,0,0
