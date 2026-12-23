@@ -4,6 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Chandigarh-Style Traffic Signals — Side-by-Side 3D Comparison</title>
+<meta name="description" content="Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data." />
+<meta property="og:title" content="Chandigarh-Style Traffic Signals — Side-by-Side 3D Comparison" />
+<meta property="og:description" content="Zero-CDN Three.js side-by-side comparison on real OSM road geometry: 4-phase crossings vs signalised roundabouts." />
+<meta property="og:image" content="./social_preview.png" />
+<meta property="og:type" content="website" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
@@ -17,12 +22,13 @@
   .sc-picker { display: flex; gap: 3px; align-items: center; margin-left: 4px; }
   .sc-btn { background: #1e293b; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 4px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
   .sc-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
-  .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .legend { display: flex; gap: 7px; font-size: 10.5px; color: #cbd5e1; align-items: center; flex-wrap: wrap; }
+  .hdr-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 6px; font-size: 10px; color: #cbd5e1; align-items: center; flex-wrap: wrap; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 2px; vertical-align: middle; }
   .fps-pill { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 999px; background: #1e293b; color: #4ade80; border: 1px solid #334155; }
-  .btn-results { background: #4338ca; border-color: #818cf8; color: #fff; font-size: 11px; padding: 4px 9px; border-radius: 6px; font-weight: 700; cursor: pointer; border: 1px solid #818cf8; white-space: nowrap; }
+  .btn-results { background: #4338ca; border: 1px solid #818cf8; color: #fff; font-size: 10.5px; padding: 4px 8px; border-radius: 6px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .btn-results:hover { background: #4f46e5; }
+  .btn-help { background: #0f766e; border: 1px solid #2dd4bf; color: #fff; font-size: 10.5px; padding: 4px 8px; border-radius: 6px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .badge-sim { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #78350f; color: #fde68a; border: 1px solid #d97706; text-transform: uppercase; letter-spacing: 0.35px; white-space: nowrap; }
   .views { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #1e293b; min-height: 0; position: relative; }
   .pane { position: relative; background: #87b8e8; overflow: hidden; min-height: 0; }
@@ -34,11 +40,11 @@
   .name.left { color: #fb923c; }
   .name.right { color: #4ade80; }
   .stats { display: grid; grid-template-columns: repeat(4, auto); gap: 7px; background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148,163,184,0.35); border-radius: 8px; padding: 4px 9px; backdrop-filter: blur(5px); }
-  .stat { text-align: center; min-width: 52px; }
+  .stat { text-align: center; min-width: 50px; }
   .stat .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stat .k { font-size: 8.5px; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.3px; }
-  .tab-banner { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(120, 53, 15, 0.92); border: 1px solid #fbbf24; color: #fef3c7; border-radius: 7px; padding: 4px 11px; font-size: 11px; font-weight: 600; z-index: 5; pointer-events: none; display: none; white-space: nowrap; }
-  .ride-hud { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.90); border: 1px solid #38bdf8; border-radius: 8px; padding: 4px 11px; font-size: 11px; font-variant-numeric: tabular-nums; z-index: 6; display: none; pointer-events: none; white-space: nowrap; }
+  .tab-banner { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(120, 53, 15, 0.92); border: 1px solid #fbbf24; color: #fef3c7; border-radius: 7px; padding: 4px 11px; font-size: 11px; font-weight: 600; z-index: 5; pointer-events: none; display: none; white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis; }
+  .ride-hud { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8; border-radius: 8px; padding: 4px 11px; font-size: 11px; font-variant-numeric: tabular-nums; z-index: 6; display: none; pointer-events: none; white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 10px; background: #1e293b; border-top: 1px solid #334155; flex-shrink: 0; }
   button, select { background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 5px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-weight: 600; }
   button:hover, select:hover { background: #475569; }
@@ -47,35 +53,49 @@
   button.ride { background: #7c3aed; border-color: #a78bfa; }
   button.ride.active { background: #5b21b6; border-color: #ddd6fe; }
   .sep { width: 1px; height: 18px; background: #475569; margin: 0 1px; }
-  .scrub-wrap { flex: 1 1 200px; min-width: 190px; display: flex; align-items: center; gap: 6px; }
-  input[type="range"] { flex: 1; accent-color: #38bdf8; min-width: 80px; }
+  .scrub-wrap { flex: 1 1 190px; min-width: 170px; display: flex; align-items: center; gap: 6px; }
+  input[type="range"] { flex: 1; accent-color: #38bdf8; min-width: 70px; }
   .clock { font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 700; min-width: 88px; text-align: right; white-space: nowrap; flex-shrink: 0; }
   .footer { padding: 4px 12px; background: #020617; border-top: 1px solid #1e293b; font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
   .footer strong { color: #fde68a; }
-  .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-  .card { max-width: 720px; width: 100%; background: #1e293b; border: 1px solid #475569; border-radius: 14px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); text-align: center; }
-  .card h2 { font-size: 20px; margin-bottom: 6px; }
-  .card p { color: #cbd5e1; font-size: 13px; line-height: 1.48; margin-bottom: 8px; }
-  .claim-box { background: #451a03; border: 1px solid #d97706; color: #fde68a; border-radius: 8px; padding: 10px 12px; font-size: 12px; font-weight: 600; margin: 10px 0; line-height: 1.45; }
-  .prog { font-size: 11.5px; color: #7dd3fc; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.90); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 14px; }
+  .card { max-width: 760px; width: 100%; max-height: 94vh; overflow-y: auto; background: #1e293b; border: 1px solid #475569; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); text-align: center; }
+  .card h2 { font-size: 19px; margin-bottom: 6px; }
+  .card p { color: #cbd5e1; font-size: 12.5px; line-height: 1.48; margin-bottom: 8px; }
+  .claim-box { background: #451a03; border: 1px solid #d97706; color: #fde68a; border-radius: 8px; padding: 9px 12px; font-size: 11.5px; font-weight: 600; margin: 10px 0; line-height: 1.45; }
+  .size-note { font-size: 11.5px; color: #7dd3fc; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
   .card button { font-size: 13.5px; padding: 8px 22px; background: #16a34a; border-color: #4ade80; }
   .card button:disabled { background: #475569; border-color: #64748b; cursor: wait; }
-  .modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.84); display: none; align-items: center; justify-content: center; z-index: 60; padding: 18px; }
-  .modal-card { max-width: 980px; width: 100%; max-height: 90vh; overflow-y: auto; background: #0f172a; border: 1px solid #475569; border-radius: 12px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
-  .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .modal-hdr h2 { font-size: 17px; }
-  .modal-card h3 { font-size: 13.5px; color: #7dd3fc; margin: 14px 0 6px; }
+  .modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.86); display: none; align-items: center; justify-content: center; z-index: 60; padding: 14px; }
+  .modal-card { max-width: 1000px; width: 100%; max-height: 90vh; overflow-y: auto; background: #0f172a; border: 1px solid #475569; border-radius: 12px; padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+  .modal-hdr h2 { font-size: 16.5px; }
+  .modal-card h3 { font-size: 13px; color: #7dd3fc; margin: 14px 0 6px; }
   .sweep-img { width: 100%; background: #fff; border-radius: 8px; padding: 6px; border: 1px solid #334155; }
-  table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
-  th, td { padding: 6px 8px; border-bottom: 1px solid #334155; text-align: left; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; min-width: 600px; }
+  th, td { padding: 6px 7px; border-bottom: 1px solid #334155; text-align: left; }
   th { background: #1e293b; color: #cbd5e1; font-weight: 700; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .tag-wb { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #14532d; color: #86efac; border: 1px solid #22c55e; }
   .tag-no { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #334155; color: #cbd5e1; border: 1px solid #64748b; }
   .tag-loss { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
   .lim-list { text-align: left; font-size: 12px; color: #cbd5e1; line-height: 1.5; padding-left: 18px; }
-  .note-box { background: #1e293b; border-left: 3px solid #38bdf8; padding: 8px 11px; font-size: 11.5px; color: #cbd5e1; border-radius: 0 6px 6px 0; margin: 8px 0; line-height: 1.45; }
+  .note-box { background: #1e293b; border-left: 3px solid #38bdf8; padding: 8px 11px; font-size: 11.5px; color: #cbd5e1; border-radius: 0 6px 6px 0; margin: 8px 0; line-height: 1.45; text-align: left; }
+  .warn-box { background: #3b1d0c; border-left: 3px solid #f59e0b; padding: 8px 11px; font-size: 11.5px; color: #fef3c7; border-radius: 0 6px 6px 0; margin: 8px 0; line-height: 1.45; text-align: left; }
+  .kb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; margin-top: 8px; text-align: left; font-size: 11.5px; }
+  .kb-item { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 5px 8px; }
+  kbd { background: #0f172a; border: 1px solid #64748b; border-radius: 4px; padding: 1px 5px; font-size: 10.5px; font-weight: 700; color: #7dd3fc; }
   .loading-bar { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); display: none; align-items: center; justify-content: center; z-index: 20; font-size: 14px; font-weight: 700; color: #7dd3fc; }
+  @media (max-width: 820px) {
+    body { height: auto; min-height: 100vh; overflow-y: auto; }
+    .views { grid-template-columns: 1fr; grid-template-rows: 42vh 42vh; flex: none; }
+    .legend { display: none; }
+    .tab-sub { display: none; }
+    .controls { padding: 6px; gap: 4px; }
+    .stat { min-width: 42px; }
+    .stat .v { font-size: 11.5px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -86,74 +106,74 @@
 <div id="opening" class="overlay">
   <div class="card">
     <h2>Chandigarh-Style Signal Control — Side-by-Side 3D Replay</h2>
-    <p id="open-subtitle"><strong>Hero Tab — 4-Phase Crossings (v4):</strong> LEFT Dual-Ring Fixed-Time (phase parity, ASSUMPTION) vs RIGHT Optimised Adaptive Control (max-safety <code>optA_m6_180</code>).<br/>
-    <strong>Second Tab — Roundabouts (v5):</strong> honest counter-example showing <em>where adaptive does not help</em> (24 h: FT 28.5 s vs adaptive 31.1 s).</p>
-    <div class="claim-box">
-      Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data.<br/>
-      <strong>Simulation, not real traffic.</strong> · Pedestrians NOT modelled · © OpenStreetMap contributors
+    <p id="open-subtitle">Loading exact numbers from <code>claims.json</code>…</p>
+    <div id="open-claim" class="claim-box"></div>
+    <p id="open-size" class="size-note">Total site bundle: ~41 MB (zero external CDN). Downloading initial replay…</p>
+    <p id="open-seed" class="size-note"></p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <button id="start-btn" disabled>Loading…</button>
+      <button id="open-help-btn" style="background:#0f766e; border-color:#2dd4bf;">How to Read This</button>
     </div>
-    <p id="open-seed" class="prog">Loading crossing geometry &amp; 10 Hz replay…</p>
-    <button id="start-btn" disabled>Loading…</button>
+  </div>
+</div>
+
+<div id="help-modal" class="modal">
+  <div class="modal-card" style="max-width:740px;">
+    <div class="modal-hdr">
+      <h2>How to Read This Simulation &amp; FAQ</h2>
+      <button id="btn-close-help">Close ✕</button>
+    </div>
+    <h3>Plain-English Metrics</h3>
+    <ul class="lim-list">
+      <li><strong>Average Wait:</strong> mean seconds stopped (speed &lt; 0.1 m/s) for vehicles that completed their trip in the recorded window. Matches raw SUMO <code>tripinfo.xml</code> directly.</li>
+      <li><strong>Backlog-Inclusive Delay (Results Table):</strong> total wait including departure queue delay for vehicles still waiting to enter the network, so a gridlocked controller cannot hide stalled cars outside the map.</li>
+      <li><strong>Waiting / Through / Stuck:</strong> currently stopped cars on screen / completed trips in window / teleported + entry-backlog cars.</li>
+      <li><strong>Max-Safety Mode (<code>optA_m6_180</code>):</strong> adds a 180 s probe green for low-volume/right-turn lanes so correlated detector failures cannot strand vehicles (prevents teleports at a small clean-traffic wait cost).</li>
+      <li><strong>Optimised Adaptive Control:</strong> a non-AI black-box-optimised dual-ring actuated controller (NOT called "AI" because it beat 3-seed PPO).</li>
+    </ul>
+    <h3>Keyboard Shortcuts</h3>
+    <div class="kb-grid">
+      <div class="kb-item"><kbd>Space</kbd> Play / Pause</div>
+      <div class="kb-item"><kbd>R</kbd> Restart replay</div>
+      <div class="kb-item"><kbd>1</kbd>–<kbd>4</kbd> Speed (1×/2×/5×/10×)</div>
+      <div class="kb-item"><kbd>C</kbd> Cycle camera</div>
+      <div class="kb-item"><kbd>M</kbd> Same Car ride-along</div>
+      <div class="kb-item"><kbd>?</kbd> Toggle this help</div>
+      <div class="kb-item"><kbd>Esc</kbd> Close dialogs</div>
+    </div>
+    <h3 id="faq-q">FAQ</h3>
+    <div class="note-box" id="faq-a"></div>
   </div>
 </div>
 
 <div id="results-modal" class="modal">
   <div class="modal-card">
     <div class="modal-hdr">
-      <h2>Results Panel — Demand Sweep &amp; Honest Wins / Losses</h2>
+      <h2>Results Panel — Generated Directly from <code>claims.json</code></h2>
       <button id="btn-close-results">Close ✕</button>
     </div>
-    <div class="claim-box" style="text-align:left; margin-top:0;">
-      <strong>CLAIM LABEL:</strong> Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data.
-    </div>
-    <div class="note-box">
-      <strong>Strict wording rule:</strong> <code>"way better"</code> is used <strong>ONLY</strong> where the paired 95% confidence interval excludes 0, delay reduction on backlog-inclusive delay is <strong>≥ 10%</strong>, and bad events (teleports, collisions, safety violations) = <strong>0</strong>. Winner on crossings is named <strong>optimised adaptive control</strong> (NOT AI, because the black-box optimiser beat 3-seed PPO by ~22–24% over 24 h).
-    </div>
+    <div id="res-claim" class="claim-box" style="text-align:left; margin-top:0;"></div>
+    <div id="res-winner-note" class="note-box"></div>
 
     <h3>1. Demand Sweep — 4-Phase Crossings (Morning, Re-Tuned Dual-Ring FT per Scale, 10 Fresh Seeds Each)</h3>
     <img class="sweep-img" src="./data/demand_sweep.svg" alt="Demand sweep chart comparing dual-ring fixed-time vs optimised adaptive control across scales 0.50 to 0.90" />
-    <p style="font-size:11.5px; color:#cbd5e1; margin-top:5px;">
-      <strong>Honest observation:</strong> The adaptive gain narrows as demand rises. At <code>scale = 0.90</code>, the gap drops <strong>under 10% (−9.46%, 10/10 seed wins)</strong>, because queues saturate most phases and less empty green remains to skip.
-    </p>
+    <div class="tbl-wrap"><table id="tbl-sweep"></table></div>
 
-    <h3>2. Per-Scenario Wins &amp; Losses — 4-Phase Crossings (v4 vs True Dual-Ring FT, Gate X2, 0 Bad Events)</h3>
-    <table>
-      <thead><tr><th>Condition (Fresh Seeds)</th><th class="num">Legacy 4p FT</th><th class="num">Dual-Ring FT</th><th class="num">Adaptive (m6_180)</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Status</th></tr></thead>
-      <tbody>
-        <tr><td>24 h headline (optA_only default, n=3)</td><td class="num">91.99 s</td><td class="num">63.23 s</td><td class="num">42.02 s*</td><td class="num">−33.55%</td><td class="num">[−22.18, −19.95]</td><td class="num">3/3</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>24 h headline (optA_m6_180 max-safety, n=3)</td><td class="num">91.99 s</td><td class="num">63.23 s</td><td class="num">48.58 s</td><td class="num">−23.16%</td><td class="num">[−15.82, −12.42]</td><td class="num">3/3</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Normal Morning (m6_180, n=15)</td><td class="num">97.51 s</td><td class="num">72.89 s</td><td class="num">64.86 s</td><td class="num">−11.02%</td><td class="num">[−9.64, −6.37]</td><td class="num">15/15</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Normal Evening (m6_180, n=15)</td><td class="num">94.08 s</td><td class="num">81.55 s</td><td class="num">60.55 s</td><td class="num">−25.75%</td><td class="num">[−23.13, −18.91]</td><td class="num">15/15</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Normal Off-Peak (m6_180, n=15)</td><td class="num">41.62 s</td><td class="num">39.59 s</td><td class="num">33.47 s</td><td class="num">−15.47%</td><td class="num">[−6.76, −5.51]</td><td class="num">15/15</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Random ±25% Morning (m6_180, n=10)</td><td class="num">—</td><td class="num">71.91 s</td><td class="num">61.04 s</td><td class="num">−15.11%</td><td class="num">[−13.27, −8.10]</td><td class="num">10/10</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Random ±25% Evening (m6_180, n=10)</td><td class="num">—</td><td class="num">91.35 s</td><td class="num">62.21 s</td><td class="num">−31.90%</td><td class="num">[−39.85, −20.46]</td><td class="num">10/10</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Demand Scale 0.90 Morning (m6_180, n=10)</td><td class="num">—</td><td class="num">87.62 s</td><td class="num">79.33 s</td><td class="num">−9.46%</td><td class="num">[−11.06, −5.78]</td><td class="num">10/10</td><td><span class="tag-no">under 10%</span></td></tr>
-        <tr><td>10-min Outage (dr_ft fallback, n=10)</td><td class="num">—</td><td class="num">—</td><td class="num">65.71 s</td><td class="num">—</td><td class="num">0 tel / 0 col</td><td class="num">—</td><td><span class="tag-no">clean fallback</span></td></tr>
-      </tbody>
-    </table>
-    <p style="font-size:10.5px; color:#94a3b8; margin-top:4px;">*Row 1 shows <code>optA_only</code> default (no right-turn probe backstop). Under correlated 10% failure (both stop-bar and upstream blind), <code>optA_only</code> has teleports (<code>42</code> vs <code>0</code> FT in Round 4), while <code>optA_m6_180</code> drops correlated-failure teleports to <strong>0</strong>. Phase parity fix note: adding lead-lag dual-ring pairs to fixed-time dropped its 24 h delay from 91.99 s → 63.23 s.</p>
+    <h3>2. Per-Scenario Wins &amp; Losses — 4-Phase Crossings (vs True Dual-Ring FT Phase Parity, 0 Bad Events)</h3>
+    <div class="tbl-wrap"><table id="tbl-crossings"></table></div>
+    <div id="res-safety-box" class="note-box"></div>
 
     <h3>3. Counter-Example — 6 Signalised Roundabouts (v5 Round 3: "Where adaptive does not help")</h3>
-    <table>
-      <thead><tr><th>Condition (Fresh Seeds)</th><th class="num">FT (30–120 s)</th><th class="num">Adaptive (widened)</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Status</th></tr></thead>
-      <tbody>
-        <tr><td>24 h headline vs <code>ft_best_val</code> (28.52 s, n=3)</td><td class="num">28.52 s (best)</td><td class="num">31.06 s</td><td class="num">+8.88%</td><td class="num">—</td><td class="num">0/3</td><td><span class="tag-loss">FT wins</span></td></tr>
-        <tr><td>24 h headline vs <code>ft_retuned_30_120</code> (n=3)</td><td class="num">31.04 s</td><td class="num">31.06 s</td><td class="num">+0.05%</td><td class="num">[−0.30, +0.50]</td><td class="num">2/3</td><td><span class="tag-no">dead tie</span></td></tr>
-        <tr><td>Normal Morning (n=15)</td><td class="num">39.21 s</td><td class="num">38.54 s</td><td class="num">−1.70%</td><td class="num">[−1.71, +0.42]</td><td class="num">8/15</td><td><span class="tag-no">within noise</span></td></tr>
-        <tr><td>Normal Evening (n=15)</td><td class="num">40.85 s</td><td class="num">33.66 s</td><td class="num">−17.58%</td><td class="num">[−8.01, −6.37]</td><td class="num">15/15</td><td><span class="tag-wb">way better</span></td></tr>
-        <tr><td>Normal Off-Peak (n=15)</td><td class="num">14.68 s</td><td class="num">19.45 s</td><td class="num">+32.50%</td><td class="num">[+4.52, +5.02]</td><td class="num">0/15</td><td><span class="tag-loss">FT wins</span></td></tr>
-        <tr><td>Random ±25% Evening (n=10)</td><td class="num">49.24 s</td><td class="num">39.96 s</td><td class="num">−18.84%</td><td class="num">[−12.43, −6.80]</td><td class="num">10/10</td><td><span class="tag-wb">way better</span></td></tr>
-      </tbody>
-    </table>
+    <div class="tbl-wrap"><table id="tbl-roundabouts"></table></div>
 
-    <h3>4. Honest Limitations</h3>
-    <ul class="lim-list">
-      <li><strong>No pedestrians:</strong> zebra crossings are painted only; pedestrian crossing times are not simulated.</li>
-      <li><strong>Not validated against real counts:</strong> demand levels, vehicle mix, and directional peaks are simulation settings/assumptions, not measured Chandigarh counts.</li>
-      <li><strong>Lane-based traffic:</strong> SUMO lane discipline is used (no sublane filtering for two-wheelers or autos).</li>
-      <li><strong>Correlated sensor failure:</strong> Option A vehicle accounting cannot detect cars missed by <em>both</em> stop-bar and upstream detectors; max-safety mode (<code>optA_m6_180</code>) prevents teleports at a clean-traffic wait cost.</li>
-      <li><strong>Adaptive depends on working detectors:</strong> if detectors fail completely, adaptive control must fall back to fixed-time timing plans.</li>
-    </ul>
+    <h3>4. What This Does NOT Show</h3>
+    <div class="warn-box"><ul id="res-does-not-show" class="lim-list"></ul></div>
+
+    <h3>5. Honest Limitations</h3>
+    <ul id="res-limitations" class="lim-list"></ul>
+
+    <h3>6. FAQ</h3>
+    <div class="note-box"><strong id="res-faq-q"></strong><br/><span id="res-faq-a"></span></div>
   </div>
 </div>
 
@@ -165,7 +185,7 @@
       <button class="sc-btn" data-sc="evening">Evening</button>
       <button class="sc-btn" data-sc="offpeak">Off-Peak</button>
     </div>
-    <button class="tab warn" id="tab-roundabouts">Where adaptive does not help <span class="tab-sub">(v5: FT 28.5s vs 31.1s)</span></button>
+    <button class="tab warn" id="tab-roundabouts">Where adaptive does not help <span class="tab-sub" id="rb-tab-sub">(v5)</span></button>
   </div>
   <div class="hdr-right">
     <div class="legend">
@@ -178,6 +198,7 @@
       <span><i class="dot" style="background:#ff9f0a"></i>Turn</span>
     </div>
     <span class="fps-pill" id="fps-badge">-- FPS</span>
+    <button class="btn-help" id="btn-help">? Help</button>
     <button class="btn-results" id="btn-results">Results &amp; Sweep</button>
     <span class="badge-sim">simulation, not real traffic</span>
   </div>
@@ -207,7 +228,7 @@
     </div>
   </div>
   <div id="ride-hud" class="ride-hud"></div>
-  <div id="rb-banner" class="tab-banner">Roundabouts (v5, 24 h): Fixed-Time 28.5 s vs Adaptive 31.1 s — NO right-turn phases to skip, so adaptive does not help overall.</div>
+  <div id="rb-banner" class="tab-banner"></div>
   <div id="loading-bar" class="loading-bar">Loading scenario replay…</div>
 </div>
 
@@ -220,7 +241,7 @@
   <button class="spd" data-spd="10">10×</button>
   <div class="scrub-wrap">
     <input id="scrubber" type="range" min="0" max="100" value="0" />
-    <span class="clock" id="clock">00:00 / 10:00</span>
+    <span class="clock" id="clock">00:00 / 08:00</span>
   </div>
   <div class="sep"></div>
   <button class="cam active" data-cam="tilt">Tilted</button>
@@ -237,14 +258,19 @@
   </select>
   <button class="ride" id="btn-ride">Same Car</button>
   <div class="sep"></div>
+  <select id="sel-qual" title="Graphics Quality">
+    <option value="high">Q: High</option>
+    <option value="medium" selected>Q: Med</option>
+    <option value="low">Q: Low</option>
+  </select>
   <button class="jump" data-jump="start">Start</button>
   <button class="jump" data-jump="jam_peak">Peak Jam</button>
   <button class="jump" data-jump="end">End</button>
 </div>
 
 <div class="footer">
-  <span><strong>CLAIM LABEL:</strong> Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data. · <strong>simulation, not real traffic</strong></span>
-  <span id="foot-meta">© OpenStreetMap contributors · Three.js (MIT) · SUMO (EPL-2.0) · Seed: —</span>
+  <span id="foot-claim"></span>
+  <span id="foot-meta">© OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed: —</span>
 </div>
 
 <script type="module">
@@ -259,6 +285,60 @@ const VSPECS = [
   { name: 'truck', w: 2.45, h: 1.35, l: 8.5, cabH: 1.75, cabL: 5.8, cabZ: 1.1, color: 0xe2e8f0, cabColor: 0x64748b },
 ];
 
+function badgeHtml(verdict) {
+  if (verdict === 'way better') return `<span class="tag-wb">${verdict}</span>`;
+  if (verdict.includes('FT wins') || verdict.includes('disqualified')) return `<span class="tag-loss">${verdict}</span>`;
+  return `<span class="tag-no">${verdict}</span>`;
+}
+function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, ${ci[1] >= 0 ? '+' : ''}${ci[1].toFixed(2)}]` : '—'; }
+
+const claims = await (await fetch('./data/claims.json')).json();
+const xMeta = await (await fetch('./data/x_meta.json')).json();
+const rbMeta = await (await fetch('./data/meta.json')).json();
+
+// Populate ALL text/numbers strictly from claims.json (never hand-typed!)
+document.getElementById('open-claim').innerHTML = `${claims.claim_label}<br/><strong>Simulation, not real traffic.</strong> · © OpenStreetMap contributors (ODbL)`;
+document.getElementById('res-claim').innerHTML = `<strong>CLAIM LABEL:</strong> ${claims.claim_label}`;
+document.getElementById('foot-claim').innerHTML = `<strong>CLAIM LABEL:</strong> ${claims.claim_label} · <strong>simulation, not real traffic</strong>`;
+
+const h24m6 = claims.crossings_table.find(r => r.label.includes('optA_m6_180 max-safety'));
+const rb24Best = claims.roundabouts_table.find(r => r.label.includes('ft_best_val'));
+document.getElementById('open-subtitle').innerHTML =
+  `<strong>Hero Tab — 4-Phase Crossings (v4, Decision ${claims.decision} / ${claims.path_taken}):</strong> 24 h delay ` +
+  `<strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> (Dual-Ring FT) vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (optimised adaptive <code>optA_m6_180</code>, <strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).<br/>` +
+  `<strong>Second Tab — Roundabouts (v5):</strong> honest counter-example — 24 h FT <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs adaptive <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).`;
+document.getElementById('rb-tab-sub').textContent = `(v5: FT ${rb24Best.ft_s.toFixed(1)}s vs ${rb24Best.adaptive_s.toFixed(1)}s)`;
+document.getElementById('rb-banner').textContent = `Roundabouts (v5, 24 h): Fixed-Time ${rb24Best.ft_s.toFixed(1)} s vs Adaptive ${rb24Best.adaptive_s.toFixed(1)} s — NO right-turn phases to skip, so adaptive does not help overall.`;
+document.getElementById('open-size').textContent =
+  `Total bundle: ${(xMeta.total_data_mb + rbMeta.total_data_mb + 1.35).toFixed(1)} MB compressed (zero CDN) · Current clip: ${(xMeta.scenarios.morning.left.gz_mb + xMeta.scenarios.morning.right.gz_mb).toFixed(1)} MB`;
+
+document.getElementById('res-winner-note').innerHTML =
+  `<strong>Strict wording rule:</strong> ${claims.way_better_rule}.<br/><strong>Winner naming:</strong> ${claims.winner_note}`;
+document.getElementById('tbl-sweep').innerHTML =
+  `<thead><tr><th>Scale</th><th class="num">dr_ft Cycle</th><th class="num">dr_ft Delay</th><th class="num">Adaptive (m6_180)</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : ''}${s.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(s.ci95_s)}</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') +
+  `</tbody>`;
+document.getElementById('tbl-crossings').innerHTML =
+  `<thead><tr><th>Condition</th><th class="num">Legacy 4p FT</th><th class="num">Dual-Ring FT</th><th class="num">Adaptive</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.legacy_ft_s !== null ? r.legacy_ft_s.toFixed(2) + ' s' : '—'}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
+  `</tbody>`;
+const cf = claims.correlated_failure_10pct;
+const ms = claims.max_safety_cost;
+document.getElementById('res-safety-box').innerHTML =
+  `<strong>Max-Safety Mode Cost (24 h):</strong> <code>optA_only</code> ${ms.optA_only_24h_s.toFixed(2)} s → <code>optA_m6_180</code> ${ms.optA_m6_180_24h_s.toFixed(2)} s (+${ms.extra_wait_s.toFixed(2)} s, +${ms.extra_wait_pct.toFixed(2)}%).<br/>` +
+  `<strong>Correlated 10% Sensor Failure Teleports (Round 4):</strong> <code>optA_only</code> FT=${cf.optA_only_teleports.ft}, bb_opt=${cf.optA_only_teleports.bb_opt}, PPO=${cf.optA_only_teleports.ppo3}, untuned default_actuated=${cf.optA_only_teleports.default_actuated_untuned} · <strong><code>optA_m6_180</code> = 0 / 0 / 0 / 0</strong>.<br/>` +
+  `<strong>Phase Parity &amp; Hand Check:</strong> adding lead-lag pairs cut FT 24 h delay from ${claims.phase_parity.legacy_ft_24h_s.toFixed(2)} s → ${claims.phase_parity.dual_ring_ft_24h_s.toFixed(2)} s (${claims.phase_parity.collapse_gap_pct}% of legacy gap came from collapse hours). Webster check ratio = <strong>${claims.webster_check.ratio.toFixed(2)}</strong> (${claims.webster_check.sim_wait_s.toFixed(2)} s vs ${claims.webster_check.webster_delay_s.toFixed(2)} s).`;
+document.getElementById('tbl-roundabouts').innerHTML =
+  `<thead><tr><th>Condition</th><th class="num">Fixed-Time</th><th class="num">Adaptive (widened)</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
+  `</tbody>`;
+document.getElementById('res-does-not-show').innerHTML = claims.does_not_show.map(x => `<li>${x}</li>`).join('');
+document.getElementById('res-limitations').innerHTML = claims.limitations.map(x => `<li>${x}</li>`).join('');
+document.getElementById('faq-q').textContent = `FAQ: ${claims.faq.q}`;
+document.getElementById('faq-a').textContent = claims.faq.a;
+document.getElementById('res-faq-q').textContent = claims.faq.q;
+document.getElementById('res-faq-a').textContent = claims.faq.a;
+
 async function loadGzipBinary(url) {
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Failed ${url}: ${resp.status}`);
@@ -270,30 +350,23 @@ async function loadGzipBinary(url) {
 function parseReplayBuffer(ab) {
   const dv = new DataView(ab);
   if (dv.getUint32(0, true) !== 0x52423635) throw new Error('Invalid replay header');
-  const hz = dv.getUint16(4, true);
-  const totalFrames = dv.getUint16(6, true);
+  const hz = dv.getUint16(4, true), totalFrames = dv.getUint16(6, true);
   const frames = new Array(totalFrames);
   let off = 16;
   for (let i = 0; i < totalFrames; i++) {
-    const tDs = dv.getUint16(off, true);
-    const nVeh = dv.getUint16(off + 2, true);
-    const cw = dv.getUint16(off + 4, true);
-    const thru = dv.getUint16(off + 6, true);
-    const stuck = dv.getUint16(off + 8, true);
-    const awDs = dv.getUint16(off + 10, true);
-    const tlsLo = dv.getUint32(off + 12, true);
-    const tlsHi = dv.getUint32(off + 16, true);
+    const tDs = dv.getUint16(off, true), nVeh = dv.getUint16(off + 2, true);
+    const cw = dv.getUint16(off + 4, true), thru = dv.getUint16(off + 6, true);
+    const stuck = dv.getUint16(off + 8, true), awDs = dv.getUint16(off + 10, true);
+    const tlsLo = dv.getUint32(off + 12, true), tlsHi = dv.getUint32(off + 16, true);
     off += 20;
     frames[i] = { tDs, nVeh, cw, thru, stuck, aw: awDs / 10.0, tlsLo, tlsHi, recOffset: off };
     off += nVeh * 10;
   }
   return { hz, totalFrames, dv, frames };
 }
-
 function tlsCodeAt(fr, idx) {
   return idx < 16 ? ((fr.tlsLo >>> (idx * 2)) & 3) : ((fr.tlsHi >>> ((idx - 16) * 2)) & 3);
 }
-
 function makeSkyTexture() {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
   const ctx = c.getContext('2d');
@@ -303,9 +376,7 @@ function makeSkyTexture() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
   return new THREE.CanvasTexture(c);
 }
-
 function makeSectorGroundTexture() {
-  // Subtle Chandigarh sector-grid lawns & parkways (zero buildings!)
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#7ea05e'; ctx.fillRect(0, 0, 512, 512);
@@ -313,17 +384,14 @@ function makeSectorGroundTexture() {
     for (let j = 0; j < 4; j++) {
       ctx.fillStyle = (i + j) % 2 === 0 ? '#85a764' : '#789959';
       ctx.fillRect(i * 128 + 4, j * 128 + 4, 120, 120);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)'; ctx.lineWidth = 2;
       ctx.strokeRect(i * 128 + 14, j * 128 + 14, 100, 100);
     }
   }
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(16, 16);
   return tex;
 }
-
 const skyTex = makeSkyTexture();
 const groundTex = makeSectorGroundTexture();
 
@@ -334,41 +402,32 @@ function computeBounds(geom) {
     minY = Math.min(minY, r.y); maxY = Math.max(maxY, r.y);
   }
   if (!Number.isFinite(minX)) return { cx: 0, cz: 0, span: 2400 };
-  const span = Math.max(maxX - minX, maxY - minY) + 520;
-  return { cx: 0.5 * (minX + maxX), cz: -0.5 * (minY + maxY), span };
+  return { cx: 0.5 * (minX + maxX), cz: -0.5 * (minY + maxY), span: Math.max(maxX - minX, maxY - minY) + 520 };
 }
 
 function createSceneView(container) {
   const scene = new THREE.Scene();
   scene.background = skyTex;
   scene.fog = new THREE.Fog(0xdbeafe, 2800, 7500);
-
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(container.clientWidth, container.clientHeight);
   container.appendChild(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(46, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.8, 15000);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.maxPolarAngle = Math.PI * 0.492;
-  controls.minDistance = 8;
-  controls.maxDistance = 6000;
+  controls.maxPolarAngle = Math.PI * 0.492; controls.minDistance = 8; controls.maxDistance = 6000;
 
   scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x4d7c0f, 0.94));
-  const sun = new THREE.DirectionalLight(0xfffbeb, 1.08);
-  sun.position.set(1400, 2600, 1000);
-  scene.add(sun);
+  const sun = new THREE.DirectionalLight(0xfffbeb, 1.08); sun.position.set(1400, 2600, 1000); scene.add(sun);
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(12000, 12000),
     new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.96, metalness: 0.0 })
   );
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.5;
-  scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.5; scene.add(ground);
 
-  const worldGroup = new THREE.Group();
-  scene.add(worldGroup);
-
+  const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const MAX_PER_TYPE = 800;
   const bodyInst = VSPECS.map(sp => {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(sp.w, sp.h, sp.l),
@@ -386,21 +445,31 @@ function createSceneView(container) {
   const brakeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.28, 0.18), new THREE.MeshBasicMaterial({ color: 0xff1e42 }), MAX_LIGHTS);
   const indLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xff9f0a }), MAX_LIGHTS);
   const indRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xff9f0a }), MAX_LIGHTS);
-  for (const li of [brakeInst, indLInst, indRInst]) {
-    li.count = 0; li.frustumCulled = false; li.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(li);
-  }
+  for (const li of [brakeInst, indLInst, indRInst]) { li.count = 0; li.frustumCulled = false; li.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(li); }
 
-  let signalHeads = [];
-  let bounds = { cx: 0, cz: 0, span: 2400 };
+  let signalHeads = [], bounds = { cx: 0, cz: 0, span: 2400 };
+  function setQuality(q) {
+    if (q === 'low') {
+      renderer.setPixelRatio(0.8); scene.fog = null;
+      cabInst.forEach(i => i.visible = false); brakeInst.visible = false; indLInst.visible = false; indRInst.visible = false;
+    } else if (q === 'medium') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+      scene.fog = new THREE.Fog(0xdbeafe, 2800, 7500);
+      cabInst.forEach(i => i.visible = true); brakeInst.visible = true; indLInst.visible = true; indRInst.visible = true;
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      scene.fog = new THREE.Fog(0xdbeafe, 2800, 7500);
+      cabInst.forEach(i => i.visible = true); brakeInst.visible = true; indLInst.visible = true; indRInst.visible = true;
+    }
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  }
 
   function loadGeometry(geom) {
     while (worldGroup.children.length > 0) {
       const ch = worldGroup.children.pop();
       if (ch.geometry) ch.geometry.dispose();
     }
-    signalHeads = [];
-    bounds = computeBounds(geom);
-
+    signalHeads = []; bounds = computeBounds(geom);
     const kerbMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 });
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
     const dashMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.72 });
@@ -411,18 +480,15 @@ function createSceneView(container) {
     for (const ln of geom.lanes) {
       for (let i = 0; i < ln.pts.length - 1; i++) {
         const [x1, y1] = ln.pts[i], [x2, y2] = ln.pts[i + 1];
-        const dx = x2 - x1, dy = y2 - y1;
-        const len = Math.hypot(dx, dy);
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
         if (len < 0.25) continue;
         const yaw = Math.atan2(dx, -dy);
         if (ln.idx === 0) {
           const kb = new THREE.Mesh(new THREE.BoxGeometry(ln.w + 1.5, 0.24, len + 0.5), kerbMat);
-          kb.position.set((x1 + x2) / 2, -0.05, -(y1 + y2) / 2); kb.rotation.y = yaw;
-          worldGroup.add(kb);
+          kb.position.set((x1 + x2) / 2, -0.05, -(y1 + y2) / 2); kb.rotation.y = yaw; worldGroup.add(kb);
         }
         const m = new THREE.Mesh(new THREE.BoxGeometry(ln.w + 0.3, 0.22, len + 0.35), roadMat);
-        m.position.set((x1 + x2) / 2, 0.02, -(y1 + y2) / 2); m.rotation.y = yaw;
-        worldGroup.add(m);
+        m.position.set((x1 + x2) / 2, 0.02, -(y1 + y2) / 2); m.rotation.y = yaw; worldGroup.add(m);
         if (ln.idx > 0 || ln.n === 1) {
           const nx = -dy / len, ny = dx / len, hw = ln.w * 0.5;
           const lg = new THREE.BufferGeometry().setFromPoints([
@@ -433,19 +499,14 @@ function createSceneView(container) {
         }
       }
     }
-
     const padMat = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.88 });
     for (const pts of geom.pads || []) {
-      const shp = new THREE.Shape();
-      shp.moveTo(pts[0][0], pts[0][1]);
+      const shp = new THREE.Shape(); shp.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) shp.lineTo(pts[i][0], pts[i][1]);
       shp.closePath();
       const pm = new THREE.Mesh(new THREE.ShapeGeometry(shp), padMat);
-      pm.rotation.x = -Math.PI / 2; pm.position.y = 0.14;
-      worldGroup.add(pm);
+      pm.rotation.x = -Math.PI / 2; pm.position.y = 0.14; worldGroup.add(pm);
     }
-
-    // Grass islands ONLY where island_r > 0 (roundabouts!)
     const islandGrassMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.96 });
     const islandRimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
     const planterMat = new THREE.MeshStandardMaterial({ color: 0x2d6a2d, roughness: 0.95 });
@@ -458,7 +519,6 @@ function createSceneView(container) {
       const inner = new THREE.Mesh(new THREE.CylinderGeometry(rb.island_r * 0.42, rb.island_r * 0.48, 0.9, 32), planterMat);
       inner.position.set(rb.x, 0.55, -rb.y); worldGroup.add(inner);
     }
-
     for (const sl of geom.stop_lines || []) {
       const yaw = Math.atan2(sl.ux, -sl.uy);
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(sl.w, 0.65), stopMat);
@@ -476,14 +536,11 @@ function createSceneView(container) {
         stripe.position.set(zb.x + px * off, 0.18, -(zb.y + py * off)); worldGroup.add(stripe);
       }
     }
-
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.6 });
     const boxMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
     const lampR = new THREE.SphereGeometry(0.56, 8, 8);
     for (const sp of geom.signal_poles || []) {
-      const g = new THREE.Group();
-      g.position.set(sp.x, 0, -sp.y);
-      g.rotation.y = Math.atan2(-sp.ux, sp.uy);
+      const g = new THREE.Group(); g.position.set(sp.x, 0, -sp.y); g.rotation.y = Math.atan2(-sp.ux, sp.uy);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 6.2, 8), poleMat); mast.position.y = 3.1; g.add(mast);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 2.4), poleMat); arm.position.set(0, 6.0, 1.0); g.add(arm);
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.45, 0.55), boxMat); housing.position.set(0, 5.9, 2.0); g.add(housing);
@@ -498,80 +555,46 @@ function createSceneView(container) {
     }
   }
 
-  const dummy = new THREE.Object3D();
-  const cTmp = new THREE.Color();
-  const prevMap = new Map();
-
-  function shortestAngleLerp(a0, a1, t) {
-    let d = ((a1 - a0 + 540) % 360) - 180;
-    return a0 + d * t;
-  }
+  const dummy = new THREE.Object3D(), cTmp = new THREE.Color(), prevMap = new Map();
+  function shortestAngleLerp(a0, a1, t) { let d = ((a1 - a0 + 540) % 360) - 180; return a0 + d * t; }
 
   function updateInterpolated(stream, fIdx0, alpha, blinkOn, trackVehIdx) {
-    const f0 = stream.frames[fIdx0];
-    const f1 = stream.frames[Math.min(stream.totalFrames - 1, fIdx0 + 1)];
-    const dv = stream.dv;
+    const f0 = stream.frames[fIdx0], f1 = stream.frames[Math.min(stream.totalFrames - 1, fIdx0 + 1)], dv = stream.dv;
     prevMap.clear();
     let o0 = f0.recOffset;
     for (let i = 0; i < f0.nVeh; i++, o0 += 10) {
-      prevMap.set(dv.getUint16(o0, true), [
-        dv.getInt16(o0 + 2, true) / 10.0,
-        dv.getInt16(o0 + 4, true) / 10.0,
-        dv.getUint16(o0 + 6, true) * (360.0 / 65535.0),
-      ]);
+      prevMap.set(dv.getUint16(o0, true), [dv.getInt16(o0 + 2, true) / 10.0, dv.getInt16(o0 + 4, true) / 10.0, dv.getUint16(o0 + 6, true) * (360.0 / 65535.0)]);
     }
-    const counts = [0, 0, 0, 0, 0];
-    let nBrake = 0, nIndL = 0, nIndR = 0, tracked = null;
+    const counts = [0, 0, 0, 0, 0]; let nBrake = 0, nIndL = 0, nIndR = 0, tracked = null;
     let o1 = f1.recOffset;
     for (let i = 0; i < f1.nVeh; i++, o1 += 10) {
       const vid = dv.getUint16(o1, true);
-      let x = dv.getInt16(o1 + 2, true) / 10.0;
-      let y = dv.getInt16(o1 + 4, true) / 10.0;
-      let ang = dv.getUint16(o1 + 6, true) * (360.0 / 65535.0);
-      const flags = dv.getUint8(o1 + 8);
-      const spd = dv.getUint8(o1 + 9) / 10.0;
+      let x = dv.getInt16(o1 + 2, true) / 10.0, y = dv.getInt16(o1 + 4, true) / 10.0, ang = dv.getUint16(o1 + 6, true) * (360.0 / 65535.0);
+      const flags = dv.getUint8(o1 + 8), spd = dv.getUint8(o1 + 9) / 10.0;
       const p = prevMap.get(vid);
-      if (p) {
-        x = p[0] + (x - p[0]) * alpha;
-        y = p[1] + (y - p[1]) * alpha;
-        ang = shortestAngleLerp(p[2], ang, alpha);
-      }
-      const tc = flags & 7;
-      const idx = counts[tc];
-      if (idx >= MAX_PER_TYPE) continue;
-      counts[tc]++;
-      const sp = VSPECS[tc];
-      const yawRad = -ang * Math.PI / 180.0;
-      const sinY = Math.sin(yawRad), cosY = Math.cos(yawRad);
-
-      dummy.position.set(x, sp.h * 0.5 + 0.16, -y);
-      dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix();
+      if (p) { x = p[0] + (x - p[0]) * alpha; y = p[1] + (y - p[1]) * alpha; ang = shortestAngleLerp(p[2], ang, alpha); }
+      const tc = flags & 7, idx = counts[tc]; if (idx >= MAX_PER_TYPE) continue; counts[tc]++;
+      const sp = VSPECS[tc], yawRad = -ang * Math.PI / 180.0, sinY = Math.sin(yawRad), cosY = Math.cos(yawRad);
+      dummy.position.set(x, sp.h * 0.5 + 0.16, -y); dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix();
       bodyInst[tc].setMatrixAt(idx, dummy.matrix);
       cTmp.setHex(sp.color);
-      if (flags & 128) cTmp.setHex(0xdc2626);
-      else if (flags & 64) cTmp.lerp(new THREE.Color(0xf97316), 0.45);
+      if (flags & 128) cTmp.setHex(0xdc2626); else if (flags & 64) cTmp.lerp(new THREE.Color(0xf97316), 0.45);
       bodyInst[tc].setColorAt(idx, cTmp);
-
-      dummy.position.set(x + sinY * sp.cabZ, sp.h + sp.cabH * 0.5 + 0.12, -y + cosY * sp.cabZ);
-      dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix();
+      dummy.position.set(x + sinY * sp.cabZ, sp.h + sp.cabH * 0.5 + 0.12, -y + cosY * sp.cabZ); dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix();
       cabInst[tc].setMatrixAt(idx, dummy.matrix);
-
       if ((flags & 8) && nBrake + 2 <= MAX_LIGHTS) {
         const rz = sp.l * 0.5 + 0.04, rxOff = sp.w * 0.34;
         for (const side of [-1, 1]) {
           dummy.position.set(x + cosY * side * rxOff + sinY * rz, sp.h * 0.55 + 0.2, -y - sinY * side * rxOff + cosY * rz);
-          dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix();
-          brakeInst.setMatrixAt(nBrake++, dummy.matrix);
+          dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix(); brakeInst.setMatrixAt(nBrake++, dummy.matrix);
         }
       }
       if (blinkOn && (flags & 16) && nIndL + 1 <= MAX_LIGHTS) {
-        const sx = -sp.w * 0.48;
-        dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
+        const sx = -sp.w * 0.48; dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
         dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix(); indLInst.setMatrixAt(nIndL++, dummy.matrix);
       }
       if (blinkOn && (flags & 32) && nIndR + 1 <= MAX_LIGHTS) {
-        const sx = sp.w * 0.48;
-        dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
+        const sx = sp.w * 0.48; dummy.position.set(x + cosY * sx - sinY * (sp.l * 0.3), sp.h * 0.5 + 0.22, -y - sinY * sx - cosY * (sp.l * 0.3));
         dummy.rotation.set(0, yawRad, 0); dummy.updateMatrix(); indRInst.setMatrixAt(nIndR++, dummy.matrix);
       }
       if (vid === trackVehIdx) tracked = { x, y, ang, spd, yawRad, sinY, cosY, len: sp.l };
@@ -584,7 +607,6 @@ function createSceneView(container) {
     brakeInst.count = nBrake; brakeInst.instanceMatrix.needsUpdate = true;
     indLInst.count = nIndL; indLInst.instanceMatrix.needsUpdate = true;
     indRInst.count = nIndR; indRInst.instanceMatrix.needsUpdate = true;
-
     for (const sh of signalHeads) {
       const code = tlsCodeAt(f0, sh.idx);
       sh.rM.color.setHex(code === 0 ? 0xff2222 : 0x3b0a0a);
@@ -593,104 +615,58 @@ function createSceneView(container) {
     }
     return { frame: f0, tracked };
   }
-
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
-    if (w > 0 && h > 0) {
-      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
-    }
+    if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
   }
-  return { scene, camera, controls, renderer, loadGeometry, updateInterpolated, resize, getBounds: () => bounds };
+  return { scene, camera, controls, renderer, loadGeometry, updateInterpolated, resize, setQuality, getBounds: () => bounds };
 }
 
 const left = createSceneView(document.getElementById('pane-left'));
 const right = createSceneView(document.getElementById('pane-right'));
-
-const cacheGeom = {};
-const cacheStream = {};
-const xMeta = await (await fetch('./data/x_meta.json')).json();
-const rbMeta = await (await fetch('./data/meta.json')).json();
-
-let activeTab = 'crossings';
-let activeSc = 'morning';
+const cacheGeom = {}, cacheStream = {};
+let activeTab = 'crossings', activeSc = 'morning';
 let curGeom = null, curMeta = null, leftData = null, rightData = null;
-let camMode = 'tilt', droneAngle = 0.25;
-let playTimeSec = 0.0, playing = false, speed = 2, lastTs = 0, fpsEst = 60, lastFpsPaint = 0;
+let camMode = 'tilt', droneAngle = 0.25, playTimeSec = 0.0, playing = false, speed = 2, lastTs = 0, fpsEst = 60, lastFpsPaint = 0;
 
-async function getGeom(url) {
-  if (!cacheGeom[url]) cacheGeom[url] = await (await fetch(url)).json();
-  return cacheGeom[url];
-}
-async function getStream(url) {
-  if (!cacheStream[url]) cacheStream[url] = await loadGzipBinary(url);
-  return cacheStream[url];
-}
+async function getGeom(url) { if (!cacheGeom[url]) cacheGeom[url] = await (await fetch(url)).json(); return cacheGeom[url]; }
+async function getStream(url) { if (!cacheStream[url]) cacheStream[url] = await loadGzipBinary(url); return cacheStream[url]; }
 
 async function switchView(tab, scenario) {
-  activeTab = tab;
-  if (scenario) activeSc = scenario;
-  const bar = document.getElementById('loading-bar');
-  bar.style.display = 'flex';
-
+  activeTab = tab; if (scenario) activeSc = scenario;
+  const bar = document.getElementById('loading-bar'); bar.style.display = 'flex';
   document.getElementById('tab-crossings').classList.toggle('active', tab === 'crossings');
   document.getElementById('tab-roundabouts').classList.toggle('active', tab === 'roundabouts');
   document.getElementById('sc-picker').style.display = (tab === 'crossings') ? 'flex' : 'none';
   document.querySelectorAll('.sc-btn').forEach(b => b.classList.toggle('active', b.dataset.sc === activeSc));
   document.getElementById('rb-banner').style.display = (tab === 'roundabouts') ? 'block' : 'none';
-
   if (tab === 'crossings') {
     const scObj = xMeta.scenarios[activeSc];
-    const [g, l, r] = await Promise.all([
-      getGeom('./data/x_geom.json'),
-      getStream(scObj.left_file),
-      getStream(scObj.right_file),
-    ]);
+    const [g, l, r] = await Promise.all([getGeom('./data/x_geom.json'), getStream(scObj.left_file), getStream(scObj.right_file)]);
     curGeom = g; leftData = l; rightData = r;
-    curMeta = {
-      seed: scObj.seed, seed_reason: scObj.seed_reason, hz: scObj.hz,
-      total_s: scObj.total_s, total_frames: scObj.total_frames,
-      key_moments: scObj.key_moments, ride_along_car: scObj.ride_along_car,
-      left_label: xMeta.left_label, right_label: xMeta.right_label,
-    };
+    curMeta = { seed: scObj.seed, seed_reason: scObj.seed_reason, hz: scObj.hz, total_s: scObj.total_s, total_frames: scObj.total_frames,
+      key_moments: scObj.key_moments, ride_along_car: scObj.ride_along_car, left_label: xMeta.left_label, right_label: xMeta.right_label };
   } else {
-    const [g, l, r] = await Promise.all([
-      getGeom('./data/network_geom.json'),
-      getStream('./data/replay_left.rbz'),
-      getStream('./data/replay_right.rbz'),
-    ]);
+    const [g, l, r] = await Promise.all([getGeom('./data/network_geom.json'), getStream('./data/replay_left.rbz'), getStream('./data/replay_right.rbz')]);
     curGeom = g; leftData = l; rightData = r;
-    curMeta = {
-      seed: rbMeta.seed, seed_reason: rbMeta.seed_reason, hz: rbMeta.hz,
-      total_s: rbMeta.total_s, total_frames: rbMeta.total_frames,
+    curMeta = { seed: rbMeta.seed, seed_reason: rbMeta.seed_reason, hz: rbMeta.hz, total_s: rbMeta.total_s, total_frames: rbMeta.total_frames,
       key_moments: { start: 0, jam_peak: rbMeta.key_moments.jam_peak, end: Math.max(0, rbMeta.total_frames - 600) },
-      ride_along_car: rbMeta.ride_along_car,
-      left_label: 'Current-Style FT (ASSUMPTION)',
-      right_label: 'Optimised Adaptive (bb_opt_widened)',
-    };
+      ride_along_car: rbMeta.ride_along_car, left_label: 'Current-Style FT (ASSUMPTION)', right_label: 'Optimised Adaptive (bb_opt_widened)' };
   }
-
-  left.loadGeometry(curGeom);
-  right.loadGeometry(curGeom);
+  left.loadGeometry(curGeom); right.loadGeometry(curGeom);
   document.getElementById('left-name').textContent = curMeta.left_label;
   document.getElementById('right-name').textContent = curMeta.right_label;
   document.getElementById('scrubber').max = curMeta.total_frames - 1;
-  document.getElementById('foot-meta').textContent =
-    `© OpenStreetMap contributors · Three.js (MIT) · SUMO (EPL-2.0) · Seed: ${curMeta.seed} · Pedestrians NOT modelled`;
+  document.getElementById('foot-meta').textContent = `© OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed: ${curMeta.seed} · Pedestrians NOT modelled`;
   document.getElementById('open-seed').textContent = curMeta.seed_reason;
-  playTimeSec = 0;
-  setCam(camMode === 'rb' ? 'tilt' : camMode);
-  renderAt(0, performance.now());
+  playTimeSec = 0; setCam(camMode === 'rb' ? 'tilt' : camMode); renderAt(0, performance.now());
   bar.style.display = 'none';
 }
 
 let syncing = false;
 function syncCam(src, dst) {
   if (syncing || camMode === 'ride') return;
-  syncing = true;
-  dst.camera.position.copy(src.camera.position);
-  dst.controls.target.copy(src.controls.target);
-  dst.controls.update();
-  syncing = false;
+  syncing = true; dst.camera.position.copy(src.camera.position); dst.controls.target.copy(src.controls.target); dst.controls.update(); syncing = false;
 }
 left.controls.addEventListener('change', () => syncCam(left, right));
 right.controls.addEventListener('change', () => syncCam(right, left));
@@ -701,89 +677,57 @@ function setCam(mode, rbId) {
   const b = left.getBounds();
   if (mode === 'tilt') {
     document.querySelector('[data-cam="tilt"]').classList.add('active');
-    // Dynamic framing so ALL 6 junctions + outer stubs fit comfortably with margin (Bug #5 fix!)
-    left.camera.position.set(b.cx - b.span * 0.15, b.span * 0.85, b.cz + b.span * 0.96);
-    left.controls.target.set(b.cx, 0, b.cz);
+    left.camera.position.set(b.cx - b.span * 0.15, b.span * 0.85, b.cz + b.span * 0.96); left.controls.target.set(b.cx, 0, b.cz);
   } else if (mode === 'top') {
     document.querySelector('[data-cam="top"]').classList.add('active');
-    left.camera.position.set(b.cx, b.span * 1.48, b.cz + 12);
-    left.controls.target.set(b.cx, 0, b.cz);
+    left.camera.position.set(b.cx, b.span * 1.48, b.cz + 12); left.controls.target.set(b.cx, 0, b.cz);
   } else if (mode === 'drone') {
     document.querySelector('[data-cam="drone"]').classList.add('active');
   } else if (mode === 'rb' && rbId && curGeom && curGeom.roundabouts[rbId]) {
-    const r = curGeom.roundabouts[rbId];
-    const dist = r.island_r > 0 ? 125 : 95;
-    left.camera.position.set(r.x + dist, dist * 0.72, -r.y + dist * 1.05);
-    left.controls.target.set(r.x, 0, -r.y);
+    const r = curGeom.roundabouts[rbId], dist = r.island_r > 0 ? 125 : 95;
+    left.camera.position.set(r.x + dist, dist * 0.72, -r.y + dist * 1.05); left.controls.target.set(r.x, 0, -r.y);
   } else if (mode === 'ride') {
     document.getElementById('btn-ride').classList.add('active');
     const targetF = findFirstFrameWithVeh(leftData, curMeta.ride_along_car.veh_idx);
     if (targetF >= 0) playTimeSec = targetF / curMeta.hz;
   }
   document.getElementById('ride-hud').style.display = (mode === 'ride') ? 'block' : 'none';
-  left.controls.update();
-  syncCam(left, right);
+  left.controls.update(); syncCam(left, right);
 }
-
 function findFirstFrameWithVeh(stream, vid) {
   for (let i = 0; i < stream.totalFrames; i += 10) {
-    const f = stream.frames[i];
-    let o = f.recOffset;
-    for (let k = 0; k < f.nVeh; k++, o += 10) {
-      if (stream.dv.getUint16(o, true) === vid) return i;
-    }
+    const f = stream.frames[i]; let o = f.recOffset;
+    for (let k = 0; k < f.nVeh; k++, o += 10) if (stream.dv.getUint16(o, true) === vid) return i;
   }
   return -1;
 }
-
-function fmtTime(sec) {
-  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
+function fmtTime(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
 function applyRideCam(view, tr) {
   if (!tr) return;
-  // Bug #4 FIX: Front of vehicle is (-sinY, -cosY) in Three.js yaw; place camera ahead of cabin roof!
   const fwd = (tr.len || 4.5) * 0.56;
-  const camX = tr.x - tr.sinY * fwd;
-  const camZ = -tr.y - tr.cosY * fwd;
-  const lookX = tr.x - tr.sinY * (fwd + 34.0);
-  const lookZ = -tr.y - tr.cosY * (fwd + 34.0);
-  view.camera.position.set(camX, 1.85, camZ);
-  view.controls.target.set(lookX, 1.35, lookZ);
-  view.camera.lookAt(lookX, 1.35, lookZ);
+  const camX = tr.x - tr.sinY * fwd, camZ = -tr.y - tr.cosY * fwd;
+  const lookX = tr.x - tr.sinY * (fwd + 34.0), lookZ = -tr.y - tr.cosY * (fwd + 34.0);
+  view.camera.position.set(camX, 1.85, camZ); view.controls.target.set(lookX, 1.35, lookZ); view.camera.lookAt(lookX, 1.35, lookZ);
 }
-
 function renderAt(tSec, nowMs) {
   if (!curMeta || !leftData || !rightData) return;
-  const maxT = (curMeta.total_frames - 1) / curMeta.hz;
-  playTimeSec = Math.max(0, Math.min(maxT, tSec));
-  const fFloat = playTimeSec * curMeta.hz;
-  const fIdx = Math.min(curMeta.total_frames - 1, Math.floor(fFloat));
-  const alpha = fFloat - fIdx;
-  const blinkOn = Math.floor(nowMs / 320) % 2 === 0;
-  const rideIdx = curMeta.ride_along_car.veh_idx;
-
+  playTimeSec = Math.max(0, Math.min((curMeta.total_frames - 1) / curMeta.hz, tSec));
+  const fFloat = playTimeSec * curMeta.hz, fIdx = Math.min(curMeta.total_frames - 1, Math.floor(fFloat)), alpha = fFloat - fIdx;
+  const blinkOn = Math.floor(nowMs / 320) % 2 === 0, rideIdx = curMeta.ride_along_car.veh_idx;
   const rl = left.updateInterpolated(leftData, fIdx, alpha, blinkOn, rideIdx);
   const rr = right.updateInterpolated(rightData, fIdx, alpha, blinkOn, rideIdx);
-
   if (camMode === 'drone') {
-    const b = left.getBounds();
-    const r = b.span * 0.62;
+    const b = left.getBounds(), r = b.span * 0.62;
     left.camera.position.set(b.cx + Math.cos(droneAngle) * r, b.span * 0.32 + Math.sin(droneAngle * 2) * 120, b.cz + Math.sin(droneAngle) * r);
     left.controls.target.set(b.cx + Math.sin(droneAngle * 0.7) * 220, 0, b.cz + Math.cos(droneAngle * 0.7) * 180);
-    left.controls.update();
-    syncCam(left, right);
+    left.controls.update(); syncCam(left, right);
   } else if (camMode === 'ride') {
-    applyRideCam(left, rl.tracked);
-    applyRideCam(right, rr.tracked);
+    applyRideCam(left, rl.tracked); applyRideCam(right, rr.tracked);
     const rc = curMeta.ride_along_car;
     const ls = rl.tracked ? `${(rl.tracked.spd * 3.6).toFixed(0)} km/h` : 'finished/waiting';
     const rs = rr.tracked ? `${(rr.tracked.spd * 3.6).toFixed(0)} km/h` : 'finished/waiting';
-    document.getElementById('ride-hud').textContent =
-      `Same Car (${rc.veh_id}, median diff) · L: ${ls} (${rc.left_trip_s}s) | R: ${rs} (${rc.right_trip_s}s, Δ=${rc.diff_s > 0 ? '+' : ''}${rc.diff_s}s)`;
+    document.getElementById('ride-hud').textContent = `Same Car (${rc.veh_id}, median diff) · L: ${ls} (${rc.left_trip_s}s) | R: ${rs} (${rc.right_trip_s}s, Δ=${rc.diff_s > 0 ? '+' : ''}${rc.diff_s}s)`;
   }
-
   document.getElementById('l-aw').textContent = `${rl.frame.aw.toFixed(1)}s`;
   document.getElementById('l-cw').textContent = rl.frame.cw;
   document.getElementById('l-th').textContent = rl.frame.thru;
@@ -795,39 +739,29 @@ function renderAt(tSec, nowMs) {
   document.getElementById('scrubber').value = fIdx;
   document.getElementById('clock').textContent = `${fmtTime(playTimeSec)} / ${fmtTime(curMeta.total_s)}`;
 }
-
 function animate(ts) {
   requestAnimationFrame(animate);
   const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
   if (dt > 0.001) fpsEst = fpsEst * 0.92 + (1.0 / dt) * 0.08;
   lastTs = ts;
-  if (ts - lastFpsPaint > 400) {
-    lastFpsPaint = ts;
-    document.getElementById('fps-badge').textContent = `${Math.round(fpsEst)} FPS`;
-  }
+  if (ts - lastFpsPaint > 400) { lastFpsPaint = ts; document.getElementById('fps-badge').textContent = `${Math.round(fpsEst)} FPS`; }
   if (playing && curMeta) {
     playTimeSec += dt * speed;
     if (camMode === 'drone') droneAngle += dt * 0.14;
-    if (playTimeSec >= curMeta.total_s - 0.1) {
-      playTimeSec = curMeta.total_s - 0.1;
-      playing = false;
-      document.getElementById('btn-play').textContent = 'Play';
-    }
-  } else if (camMode === 'drone') {
-    droneAngle += dt * 0.08;
-  }
-  renderAt(playTimeSec, ts);
-  left.renderer.render(left.scene, left.camera);
-  right.renderer.render(right.scene, right.camera);
+    if (playTimeSec >= curMeta.total_s - 0.1) { playTimeSec = curMeta.total_s - 0.1; playing = false; document.getElementById('btn-play').textContent = 'Play'; }
+  } else if (camMode === 'drone') droneAngle += dt * 0.08;
+  renderAt(playTimeSec, ts); left.renderer.render(left.scene, left.camera); right.renderer.render(right.scene, right.camera);
 }
 
 await switchView('crossings', 'morning');
-const startBtn = document.getElementById('start-btn');
-startBtn.disabled = false;
-startBtn.textContent = 'Start 3D Replay';
+left.setQuality('medium'); right.setQuality('medium');
+const startBtn = document.getElementById('start-btn'); startBtn.disabled = false; startBtn.textContent = 'Start 3D Replay';
 animate(0);
 
 startBtn.onclick = () => { document.getElementById('opening').style.display = 'none'; playing = true; document.getElementById('btn-play').textContent = 'Pause'; };
+document.getElementById('open-help-btn').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
+document.getElementById('btn-help').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
+document.getElementById('btn-close-help').onclick = () => { document.getElementById('help-modal').style.display = 'none'; };
 document.getElementById('tab-crossings').onclick = () => switchView('crossings', activeSc);
 document.getElementById('tab-roundabouts').onclick = () => switchView('roundabouts');
 document.querySelectorAll('.sc-btn').forEach(b => b.onclick = () => switchView('crossings', b.dataset.sc));
@@ -836,26 +770,34 @@ document.getElementById('btn-close-results').onclick = () => { document.getEleme
 document.getElementById('btn-play').onclick = () => { playing = !playing; document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play'; };
 document.getElementById('btn-restart').onclick = () => { playTimeSec = 0; playing = true; document.getElementById('btn-play').textContent = 'Pause'; };
 document.getElementById('scrubber').oninput = (e) => { playTimeSec = Number(e.target.value) / curMeta.hz; };
-document.querySelectorAll('.spd').forEach(b => b.onclick = () => {
-  speed = Number(b.dataset.spd);
-  document.querySelectorAll('.spd').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
-});
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => { speed = Number(b.dataset.spd); document.querySelectorAll('.spd').forEach(x => x.classList.remove('active')); b.classList.add('active'); });
 document.querySelectorAll('.cam').forEach(b => b.onclick = () => setCam(b.dataset.cam));
 document.getElementById('sel-rb').onchange = (e) => { if (e.target.value) setCam('rb', e.target.value); };
+document.getElementById('sel-qual').onchange = (e) => { left.setQuality(e.target.value); right.setQuality(e.target.value); };
 document.getElementById('btn-ride').onclick = () => setCam('ride');
-document.querySelectorAll('.jump').forEach(b => b.onclick = () => {
-  const f = curMeta.key_moments[b.dataset.jump] || 0;
-  playTimeSec = f / curMeta.hz;
-});
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => { playTimeSec = (curMeta.key_moments[b.dataset.jump] || 0) / curMeta.hz; });
 window.addEventListener('resize', () => { left.resize(); right.resize(); });
 
-window.__V6_DEMO__ = {
-  isReady: true,
-  switchView, setCam,
-  openResults: (open) => { document.getElementById('results-modal').style.display = open ? 'flex' : 'none'; },
-  getFps: () => Math.round(fpsEst),
-};
+// Keyboard shortcuts (Phase 7)
+const camCycle = ['tilt', 'top', 'drone'];
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('btn-play').click(); }
+  else if (e.key.toLowerCase() === 'r') document.getElementById('btn-restart').click();
+  else if (e.key === '1') document.querySelector('[data-spd="1"]').click();
+  else if (e.key === '2') document.querySelector('[data-spd="2"]').click();
+  else if (e.key === '3') document.querySelector('[data-spd="5"]').click();
+  else if (e.key === '4') document.querySelector('[data-spd="10"]').click();
+  else if (e.key.toLowerCase() === 'c') setCam(camCycle[(camCycle.indexOf(camMode) + 1) % camCycle.length]);
+  else if (e.key.toLowerCase() === 'm') setCam('ride');
+  else if (e.key === '?') { const el = document.getElementById('help-modal'); el.style.display = el.style.display === 'flex' ? 'none' : 'flex'; }
+  else if (e.key === 'Escape') {
+    document.getElementById('results-modal').style.display = 'none';
+    document.getElementById('help-modal').style.display = 'none';
+  }
+});
+
+window.__V6_DEMO__ = { isReady: true, switchView, setCam, getFps: () => Math.round(fpsEst) };
 </script>
 </body>
 </html>

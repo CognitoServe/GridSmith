@@ -1,15 +1,17 @@
-# Chandigarh-Style Traffic Signal Control — Simulation & 3D Comparison (`v6-public`)
+# Chandigarh-Style Traffic Signal Control — Simulation & 3D Comparison (`v6`)
 
-> **CLAIM LABEL:** *Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data.*
+> **CLAIM LABEL:** *Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.*
 
-An interactive, zero-CDN **side-by-side Three.js 3D replay** (`docs/`) comparing fixed-time and adaptive traffic signal controllers across two real-geometry 6-junction Chandigarh road networks (`Dakshin Marg × Udyog Path` with `Sarovar`, `Sukhna`, and `Chandi` cross paths, built from OpenStreetMap geometry):
+## TL;DR (5 Lines)
+1. Side-by-side **zero-CDN Three.js 3D replay** (`docs/`) on two real-geometry 6-junction Chandigarh road networks built from OpenStreetMap (`ODbL`).
+2. **4-phase flat crossings (`v4`):** after fixing dual-ring lead-lag phase parity, **optimised adaptive control** (`optA_m6_180`) beats dual-ring fixed-time by **`−23.16%`** over 24 h (`3/3` wins, `0` bad events).
+3. **Signalised roundabouts (`v5`):** honest counter-example — **well-tuned fixed-time wins or ties** over 24 h (`28.52 s` vs `31.06 s`) because there are no right-turn phases to skip.
+4. Winner is named **optimised adaptive control** (NOT "AI"), because a non-AI black-box optimiser outperformed 3-seed PPO by `~22–24%` over 24 h.
+5. Every claim number below is generated programmatically from `docs/data/claims.json` (`agents/v6_build_claims.py`) so prose can never outrun data.
 
-1. **Hero tab — 4-Phase Flat Crossings (`v4`, `GATE X2 PASS`):**
-   - `LEFT`: Dual-Ring Fixed-Time (`dr_ft`, full lead-lag phase parity, equal `324`-eval tuning budget, `ASSUMPTION`)
-   - `RIGHT`: **Optimised Adaptive Control** (`bb_opt_coord_actuated`, max-safety mode `optA_m6_180`)
-   - Named *optimised adaptive control*, **NOT "AI"**, because the black-box optimiser beat 3-seed parameter-shared PPO (`43.06 s` vs `52.69 s` over 24 h in Round 4, `0/3` PPO wins).
-2. **Second tab — "Where adaptive does not help" (`v5` 6 Signalised Roundabouts, Round 3):**
-   - Honest counter-example showing why **well-tuned fixed-time beats adaptive on 2-phase signalised roundabouts** (`28.52 s` vs `31.06 s` over 24 h): roundabouts have no separate right-turn phases to skip.
+![20-second side-by-side preview (Morning Peak, Seed 2231203)](docs/preview.gif)
+
+*[MP4 version](docs/preview.mp4) · [Social preview card](docs/social_preview.png) · [Demand sweep chart](docs/data/demand_sweep.svg)*
 
 ## Run the 3D Page Locally (One Command)
 
@@ -17,7 +19,7 @@ An interactive, zero-CDN **side-by-side Three.js 3D replay** (`docs/`) comparing
 python -m http.server 8090 --directory docs --bind 127.0.0.1
 ```
 
-Then open `http://127.0.0.1:8090/` in a modern browser. Everything in `docs/` (`~41 MB`, zero external CDN) runs completely offline with bundled `Three.js` (`MIT`) and compressed `10 Hz` replays (`docs/data/SHA256SUMS.txt`).
+Then open `http://127.0.0.1:8090/` in a modern browser. Everything in `docs/` (`~43 MB`, zero external CDN) runs completely offline with bundled `Three.js` (`MIT`) and checksum-verified `10 Hz` replays (`docs/data/SHA256SUMS.txt`).
 
 ### Enable GitHub Pages
 In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, Folder: `/docs` → Save.**
@@ -26,55 +28,83 @@ In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from
 
 > Strict wording rule: **`way better`** is used **ONLY** where the paired 95% CI excludes `0`, delay reduction on backlog-inclusive delay (`bl_delay_s`) is **`>= 10%`**, and `teleports = collisions = safety_violations = 0`.
 
-### 1. 4-Phase Crossings (`v4` vs True Dual-Ring Fixed-Time, `GATE X2`, Brand-New Seeds `2210113..2274319`)
+<!-- CLAIMS:START -->
+**Decision B (Path 1)** — generated directly from `docs/data/claims.json` (`agents/v6_build_claims.py`).
 
-Adding dual-ring lead-lag phase parity to fixed-time dropped its 24 h delay from **`91.99 s → 63.23 s`** (`81.2%` of the legacy gap came from `6` peak/collapse hours). After fixing parity, **optimised adaptive control** still wins every scenario:
+### 4-Phase Crossings (`v4` vs True Dual-Ring FT Phase Parity, `GATE X2`, `0` Bad Events)
 
-| Condition (`n` fresh seeds) | Legacy 4p FT | Dual-Ring FT (`dr_ft`) | Adaptive (`optA_m6_180`) | Δ % vs `dr_ft` | Paired 95% CI (s) | Wins | Verdict |
+| Condition | Legacy 4p FT | Dual-Ring FT (`dr_ft`) | Adaptive (`bb_opt`) | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---:|---|
-| 24 h headline (`optA_only` default, `n=3`) | 91.99 s | 63.23 s | **42.02 s*** | **−33.55%** | [−22.18, −19.95] | 3/3 | `way better` |
-| 24 h headline (`optA_m6_180` max-safety, `n=3`) | 91.99 s | 63.23 s | **48.58 s** | **−23.16%** | [−15.82, −12.42] | 3/3 | `way better` |
-| Normal Morning (`m6_180`, `n=15`) | 97.51 s | 72.89 s | **64.86 s** | **−11.02%** | [−9.64, −6.37] | 15/15 | `way better` |
-| Normal Evening (`m6_180`, `n=15`) | 94.08 s | 81.55 s | **60.55 s** | **−25.75%** | [−23.13, −18.91] | 15/15 | `way better` |
-| Normal Off-Peak (`m6_180`, `n=15`) | 41.62 s | 39.59 s | **33.47 s** | **−15.47%** | [−6.76, −5.51] | 15/15 | `way better` |
-| Random ±25% Morning (`m6_180`, `n=10`) | — | 71.91 s | **61.04 s** | **−15.11%** | [−13.27, −8.10] | 10/10 | `way better` |
-| Random ±25% Evening (`m6_180`, `n=10`) | — | 91.35 s | **62.21 s** | **−31.90%** | [−39.85, −20.46] | 10/10 | `way better` |
-| 10-min Outage (`dr_ft` fallback, `n=10`) | — | — | **65.71 s** | — | `0` tel / `0` col | — | clean fallback |
+| 24 h headline (optA_only default, n=3) | 91.99 s | 63.23 s | **42.02 s** | **-33.55%** | [-22.18, -19.95] | 3/3 | `way better` |
+| 24 h headline (optA_m6_180 max-safety, n=3) | 91.99 s | 63.23 s | **48.58 s** | **-23.16%** | [-15.82, -12.42] | 3/3 | `way better` |
+| Normal Morning (m6_180, n=15) | 97.51 s | 72.89 s | **64.86 s** | **-11.02%** | [-9.64, -6.37] | 15/15 | `way better` |
+| Normal Evening (m6_180, n=15) | 94.08 s | 81.55 s | **60.55 s** | **-25.75%** | [-23.13, -18.91] | 15/15 | `way better` |
+| Normal Off-Peak (m6_180, n=15) | 41.62 s | 39.59 s | **33.47 s** | **-15.47%** | [-6.75, -5.51] | 15/15 | `way better` |
+| Random ±25% Morning (m6_180, n=10) | — | 71.91 s | **61.04 s** | **-15.11%** | [-13.27, -8.10] | 10/10 | `way better` |
+| Random ±25% Evening (m6_180, n=10) | — | 91.35 s | **62.21 s** | **-31.90%** | [-39.84, -20.45] | 10/10 | `way better` |
 
-*Under **correlated 10% sensor failure** (both stop-bar and upstream detector blind), `optA_only` suffers teleports (`42` vs `0` FT in Round 4), while `optA_m6_180` drops correlated-failure teleports to **`0`**. Round 4 PPO reference (`shared_stage_d_3seed`): `52.69 s` (`optA_only`) / `60.85 s` (`optA_m6_180`) over 24 h (`0/3` vs `bb_opt`).*
+- **Max-safety cost (`optA_m6_180` vs `optA_only`, 24 h):** `42.02 s` → `48.58 s` (`+6.56 s`, `+15.61%`).
+- **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `0`, `bb_opt` `42`, PPO `97`, untuned `default_actuated` `39`; **`optA_m6_180` = `0 / 0 / 0 / 0`**.
+- **Untuned / PPO 24 h references:** Crossings Round 4 untuned `default_actuated` = `57.32 s`, PPO (3-seed) = `52.69 s` (`optA_only`) / `60.85 s` (`optA_m6_180`). Roundabouts untuned `default_actuated` = `321.13 s`, PPO (3-seed) = `31.79 s`.
+- **One-junction Webster hand check:** sim **`29.89 s`** vs Webster **`26.39 s`** (ratio **`1.13`**, `1076` trips).
+- **Phase parity note:** adding lead-lag pairs cut FT 24 h delay from `91.99 s` → `63.23 s` (`81.2%` of the legacy gap came from collapse hours `[8, 9, 17, 18, 19, 20]`).
 
-- **One-junction Webster hand check:** simulated single-crossing wait **`29.89 s`** vs Webster textbook **`26.39 s`** (ratio **`1.13`**, within `[0.70, 1.40]`).
-- **Demand sweep (`results/v6_round5/demand_sweep.png`, `docs/data/demand_sweep.svg`, morning, `10` fresh seeds/scale, `dr_ft` re-tuned per scale):**
-  - `scale = 0.50` (`68 s` FT): `65.04 s` vs `46.33 s` (**`−28.76%`**, `10/10`)
-  - `scale = 0.65` (`130 s` FT): `67.15 s` vs `55.58 s` (**`−17.23%`**, `10/10`)
-  - `scale = 0.75` (`140 s` FT): `74.06 s` vs `62.19 s` (**`−16.02%`**, `10/10`)
-  - `scale = 0.90` (`140 s` FT): `87.62 s` vs `79.33 s` (**`−9.46%`**, `10/10` — **under 10%** as queues saturate!)
+### Demand Sweep — Crossings Morning (`10` fresh seeds/scale, `dr_ft` re-tuned per scale)
 
-### 2. 6 Signalised Roundabouts (`v5` Round 3: "Where adaptive does not help")
+| Scale | `dr_ft` Cycle | `dr_ft` Delay | Adaptive (`m6_180`) | Δ % | 95% CI (s) | Wins | Verdict |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 0.50 | 68 s | 65.04 s | **46.33 s** | **-28.76%** | [-26.04, -12.57] | 10/10 | `way better` |
+| 0.65 | 130 s | 67.15 s | **55.58 s** | **-17.23%** | [-12.91, -10.28] | 10/10 | `way better` |
+| 0.75 | 140 s | 74.06 s | **62.19 s** | **-16.02%** | [-13.48, -10.08] | 10/10 | `way better` |
+| 0.90 | 140 s | 87.62 s | **79.33 s** | **-9.46%** | [-11.06, -5.78] | 10/10 | `under 10%` |
 
-| Condition (`n` fresh seeds) | Fixed-Time (`30–120 s`) | Adaptive (`bb_opt_widened`) | Δ % | Paired 95% CI (s) | Wins | Verdict |
+### 6 Signalised Roundabouts (`v5` Round 3: *"Where adaptive does not help"*)
+
+| Condition | Fixed-Time | Adaptive (`bb_opt_widened`) | Δ % | 95% CI (s) | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h vs `ft_best_val` (`n=3`) | **28.52 s** | 31.06 s | +8.88% | — | 0/3 | **FT wins** |
-| 24 h vs `ft_retuned_30_120` (`n=3`) | 31.04 s | 31.06 s | +0.05% | [−0.30, +0.50] | 2/3 | dead tie |
-| Normal Morning (`n=15`) | 39.21 s | 38.54 s | −1.70% | [−1.71, +0.42] | 8/15 | within noise |
-| Normal Evening (`n=15`) | 40.85 s | **33.66 s** | **−17.58%** | [−8.01, −6.37] | 15/15 | `way better` |
-| Normal Off-Peak (`n=15`) | **14.68 s** | 19.45 s | +32.50% | [+4.52, +5.02] | 0/15 | **FT wins** |
-| Random ±25% Evening (`n=10`) | 49.24 s | **39.96 s** | **−18.84%** | [−12.43, −6.80] | 10/10 | `way better` |
+| 24 h vs ft_best_val (n=3) | 28.52 s | 31.06 s | +8.88% | — | 0/3 | `FT wins` |
+| 24 h vs ft_retuned_30_120 (n=3) | 31.04 s | 31.06 s | +0.05% | [-0.30, +0.50] | 2/3 | `within noise / tie` |
+| Normal Morning (n=15) | 39.21 s | 38.54 s | -1.70% | [-1.71, +0.42] | 8/15 | `within noise / tie` |
+| Normal Evening (n=15) | 40.85 s | 33.66 s | -17.58% | [-8.01, -6.37] | 15/15 | `way better` |
+| Normal Off-Peak (n=15) | 14.68 s | 19.45 s | +32.50% | [+4.52, +5.02] | 0/15 | `FT wins` |
+| 10-min Outage (FT fallback) (n=10) | 40.14 s | 41.40 s | +3.14% | [-0.67, +3.42] | 5/10 | `within noise / tie` |
+| Random ±25% Morning (n=10) | 56.51 s | 52.95 s | -6.29% | [-6.94, -0.56] | 7/10 | `under 10%` |
+| Random ±25% Evening (n=10) | 49.24 s | 39.96 s | -18.84% | [-12.43, -6.80] | 10/10 | `way better` |
 
-*24 h reference baselines: `residual_ppo_3seed = 31.79 s`, `default_actuated = 321.13 s` (`0` bad events on FT/widened/PPO). Independent raw-SUMO audit: `0 / 32,085` violations across `9` 1 h runs.*
+*Independent raw-SUMO timing audit (Roundabouts): **`0 / 32,079`** violations.*
+<!-- CLAIMS:END -->
 
-## Hard Safety Rules (Never Learned, Enforced Every 1 s Tick)
+## Method & Safety Rules (Never Learned, Enforced Every 1 s Tick)
 
-- **Crossings (`v4`):** `8` dual-ring safe pairs (left-hand traffic; right turn never green with oncoming straight), `yellow = 4 s`, `all-red = 2 s`, `min_green = 8 s`, `max_green = 60 s`, skip empty movements, `80%` downstream spillback gate, Option A vehicle-accounting recall (`optA_only` default; `optA_m6_180` max-safety mode adds a `180 s` probe green for minor/right-turn lanes).
+- **Crossings (`v4`, `envs/grid_3x2_env.py`):** `8` dual-ring safe pairs (left-hand traffic; right turn never green with oncoming straight), `yellow = 4 s`, `all-red = 2 s`, `min_green = 8 s`, `max_green = 60 s`, skip empty movements, `80%` downstream spillback gate, Option A vehicle-accounting recall (`optA_only` default; `optA_m6_180` max-safety mode adds a `180 s` probe green for minor/right-turn lanes).
 - **Roundabouts (`v5`, `envs/roundabout_rules.md`):** signals on entries only (one entry or opposite pair), circulating lanes never red, give-way to circulating traffic, `80%` ring-full gate, Rule 12 cross-road fairness guard (`60 s`), identical `4 s` yellow / `2 s` all-red / `8–60 s` green rules.
+- **Baselines evaluated:** `dr_ft` (dual-ring fixed-time with full lead-lag parity, equal `324`-eval budget, `ASSUMPTION`), legacy `4-pair` fixed-time, **`default_actuated` (untuned reference)**, `bb_opt` (**optimised adaptive control**), and 3-seed parameter-shared PPO.
 
 ## Honest Limitations
 
 1. **No pedestrians:** zebra crossings are painted only; pedestrian crossing times are not simulated.
 2. **Not validated against real counts:** demand levels, vehicle mix, and directional peaks are simulation settings/assumptions, not measured Chandigarh traffic counts.
 3. **Lane-based traffic:** SUMO lane discipline is used (no sublane filtering for two-wheelers or autos).
-4. **Correlated sensor failure:** Option A vehicle accounting cannot detect cars missed by *both* stop-bar and upstream detectors; max-safety mode (`optA_m6_180`) eliminates teleports at a clean-traffic wait cost.
+4. **Sensor failure / correlated failure:** Option A vehicle accounting cannot detect cars missed by *both* stop-bar and upstream detectors; max-safety mode (`optA_m6_180`) eliminates teleports at a clean-traffic wait cost.
 5. **Adaptive depends on working detectors:** if detectors fail completely, adaptive control must fall back to fixed-time plans.
+
+## What I Would NOT Claim
+
+- Real-world Chandigarh travel-time savings or field readiness.
+- That AI/RL beat simple parameter optimisation (the black-box optimiser won).
+- That adaptive beats fixed-time everywhere (it loses/ties on 2-phase signalised roundabouts over 24 h, and drops under 10% at `scale = 0.90` on crossings).
+- Safe operation without sensor redundancy or fallback timing plans.
+
+## FAQ: Is this better than real Chandigarh?
+
+**No — we cannot claim that.** This project proves the method inside a Chandigarh-style simulation using real OpenStreetMap road geometry, synthetic demand assumptions, lane-based driving, and no pedestrians. Evaluating real Chandigarh requires measured traffic counts, mixed lane-less calibration, pedestrian timing, and real signal timing logs.
+
+## Credits & License
+
+- **License:** [MIT License](LICENSE)
+- **Map Geometry:** `© OpenStreetMap contributors` ([ODbL](https://opendatabasecommons.org/licenses/odbl/))
+- **3D Rendering:** `Three.js` (MIT License, bundled locally in `docs/vendor/`)
+- **Traffic Simulator:** Eclipse `SUMO` (EPL-2.0)
 
 ---
 
