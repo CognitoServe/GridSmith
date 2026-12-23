@@ -1,0 +1,108 @@
+{
+  "ft_best_val_mean_s": 106.059,
+  "ft_best_val_sd_s": 7.012,
+  "optA_only": {
+    "bb_vs_ft": {
+      "n": 3,
+      "mean_a": 43.059,
+      "mean_b": 106.059,
+      "delta_s": -63.0,
+      "pct_change": -59.4,
+      "ci95_lo_s": -69.538,
+      "ci95_hi_s": -58.74,
+      "ci95_lo_pct": -65.57,
+      "ci95_hi_pct": -55.38,
+      "wins_a": 3,
+      "ties": 0,
+      "wins_b": 0
+    },
+    "ppo3_vs_ft": {
+      "n": 3,
+      "mean_a": 52.69,
+      "mean_b": 106.059,
+      "delta_s": -53.369,
+      "pct_change": -50.32,
+      "ci95_lo_s": -61.246,
+      "ci95_hi_s": -49.164,
+      "ci95_lo_pct": -57.75,
+      "ci95_hi_pct": -46.36,
+      "wins_a": 3,
+      "ties": 0,
+      "wins_b": 0
+    },
+    "ppo3_vs_bb": {
+      "n": 3,
+      "mean_a": 52.69,
+      "mean_b": 43.059,
+      "delta_s": 9.631,
+      "pct_change": 22.37,
+      "ci95_lo_s": 8.292,
+      "ci95_hi_s": 11.026,
+      "ci95_lo_pct": 19.26,
+      "ci95_hi_pct": 25.61,
+      "wins_a": 0,
+      "ties": 0,
+      "wins_b": 3
+    },
+    "means": {
+      "bb_opt_coord_actuated": 43.059,
+      "default_actuated": 57.319,
+      "ft_best_val": 106.059,
+      "shared_stage_d_s720000": 57.445,
+      "shared_stage_d_s730000": 52.33,
+      "shared_stage_d_s740000": 48.295,
+      "ppo3": 52.69
+    }
+  },
+  "optA_m6_180": {
+    "bb_vs_ft": {
+      "n": 3,
+      "mean_a": 49.254,
+      "mean_b": 106.059,
+      "delta_s": -56.805,
+      "pct_change": -53.56,
+      "ci95_lo_s": -65.049,
+      "ci95_hi_s": -51.577,
+      "ci95_lo_pct": -61.33,
+      "ci95_hi_pct": -48.63,
+      "wins_a": 3,
+      "ties": 0,
+      "wins_b": 0
+    },
+    "ppo3_vs_ft": {
+      "n": 3,
+      "mean_a": 60.854,
+      "mean_b": 106.059,
+      "delta_s": -45.205,
+      "pct_change": -42.62,
+      "ci95_lo_s": -51.719,
+      "ci95_hi_s": -41.691,
+      "ci95_lo_pct": -48.76,
+      "ci95_hi_pct": -39.31,
+      "wins_a": 3,
+      "ties": 0,
+      "wins_b": 0
+    },
+    "ppo3_vs_bb": {
+      "n": 3,
+      "mean_a": 60.854,
+      "mean_b": 49.254,
+      "delta_s": 11.6,
+      "pct_change": 23.55,
+      "ci95_lo_s": 9.886,
+      "ci95_hi_s": 13.33,
+      "ci95_lo_pct": 20.07,
+      "ci95_hi_pct": 27.06,
+      "wins_a": 0,
+      "ties": 0,
+      "wins_b": 3
+    },
+    "means": {
+      "bb_opt_coord_actuated": 49.254,
+      "shared_stage_d_s720000": 67.368,
+      "shared_stage_d_s730000": 59.137,
+      "shared_stage_d_s740000": 56.059,
+      "ppo3": 60.854
+    }
+  }
+}
