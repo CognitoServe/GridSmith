@@ -1,0 +1,17 @@
+{
+  "morning": {
+    "bb_opt_evals": 308,
+    "ft_search_evals": 308,
+    "ft_total_incl_webster_and_old_ref": 318
+  },
+  "evening": {
+    "bb_opt_evals": 308,
+    "ft_search_evals": 308,
+    "ft_total_incl_webster_and_old_ref": 318
+  },
+  "offpeak": {
+    "bb_opt_evals": 308,
+    "ft_search_evals": 308,
+    "ft_total_incl_webster_and_old_ref": 318
+  }
+}
