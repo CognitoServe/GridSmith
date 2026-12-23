@@ -104,3 +104,20 @@
   - **Correlated `10%` failure (`optA_only` & `optA_180`):** **`0` tel / `0` col / `0` viol** on all `10` seeds (unlike v4's 4-phase crossings, 2-phase roundabouts have no isolated low-volume right-turn phases).
   - **Non-zero bad events in extreme stress:** `current_style_ft`: `1` tel (`stress_lane_block_15m` `s=1414319`); `residual_ppo_s1150000`: `1` tel + `2` col (`stress_plus35` `s=1416429`) and `1` tel (`stress_lane_block_15m` `s=1426979`); **`bb_opt_widened`: `0` bad events across ALL `165` runs (`45` normal + `120` surprise/robustness)!**
 - Full CSVs/JSONs saved in `results/v5_roundabouts/partC_gate_c2/`. **STOPPED at Gate C2 as requested; `docs/` untouched.**
+
+---
+
+## ROUND 3 — FINAL FAIRNESS CHECK — **STOPPED AT GATE C3 (`docs/` UNTOUCHED)**
+
+- **Part 1 (Independent RAW-SUMO audit, `60eb9e3`):** **`0` violations across `32,085` phase changes** (`9` full 1 h runs across `current_style_ft`, `bb_opt_widened`, `residual_ppo_s1150000`). `12/12` tests pass (shared `RoundaboutKernel` proof). `current_style_ft` before vs after fix identical (`|Δ| ≤ 0.0005 s`).
+- **Part 2 (Fair FT `30–120 s`, `128` evals/scenario on `v5_val_5`, `b5c578e`):** **`offpeak` discovered `cyc = 34 s`, `D=(12,10), U=(12,10)` → `14.59 s`**, completely erasing `bb_opt_widened`'s off-peak advantage (`19.16 s`)! `morning`: `cyc=93 s D=(60,21) U=(60,21)` (`42.88 s`, `1/5` col); `evening`: `cyc=101 s D=(60,29) U=(60,29)` (`40.86 s`, `0/5` col).
+- **Part 3 (Outage fallback fix):** Switched outage fallback to `ft_retuned_30_120`: **`41.40 s` (`0/10` col, `0` bad)** vs old `default_actuated` fallback **`111.45 s` (`10/10` col)** — `-70.05 s` improvement!
+- **Part 4 (Fresh seeds `v5_r3_test_15`, `v5_r3_out_10`, `v5_r3_24h_3` — `525` episodes + `21` 24 h runs, `73.3 min`):**
+  - **ZERO teleports, ZERO collisions, ZERO safety violations across ALL `525` episodes AND ALL `21` 24-hour runs!**
+  - **HEADLINE 24-HOUR (`bl_delay_s`, 3 seeds):**
+    - `ft_retuned_30_120`: **`31.041 ± 0.983 s`**
+    - `bb_opt_widened` *(frozen `"optimised adaptive control"`)*: **`31.056 ± 0.840 s`** (`+0.05%`, `CI=[-0.298, +0.498] s`, `2/3` wins — **dead tie!**)
+    - `residual_ppo_3seed`: `31.793 ± 1.167 s` (`+2.42%` vs FT, `+2.37%` vs `bb_opt`, `0/3` wins)
+    - `ft_best_val` *(ref: best `v5_val_5` FT per scenario)*: **`28.524 ± 2.034 s`** (beats `bb_opt` by `-2.53 s / -8.9%`, `3/3` wins, and beats `bb_opt` in EVERY tested scenario!)
+    - `default_actuated` *(ref)*: `321.134 ± 4.953 s`.
+- **Part 5 (Freeze):** `bb_opt_widened` frozen as `"optimised adaptive control"`; SHA-256 recorded in `results/v5_roundabouts/round3/SHA256SUMS.txt`. **STOPPED at Gate C3; `docs/` untouched.**
