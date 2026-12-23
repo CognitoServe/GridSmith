@@ -1,0 +1,4 @@
+scenario,saved_before_bl_s,rerun_after_bl_s,diff_bl_s,saved_before_wait_s,rerun_after_wait_s,diff_wait_s
+morning,36.778,36.778,-0.0005,36.574,36.574,0.0004
+evening,32.225,32.225,-0.0001,32.46,32.46,0.0004
+offpeak,26.054,26.054,-0.0004,26.087,26.087,0.0002

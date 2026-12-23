@@ -152,6 +152,17 @@ class TestRoundaboutRules(unittest.TestCase):
         self.assertFalse(ctrl._coord_yield_cross(_MockSumo(95.0), "D2", {}))
         self.assertEqual(ctrl.fairness_overrides, 1)
 
+    def test_fixed_time_and_adaptive_share_identical_transition_kernel(self) -> None:
+        ft = FixedTimeRoundaboutController(self.specs, {"D2": (20, 12)})
+        ad = ActuatedRoundaboutController(self.specs)
+        self.assertIs(type(ft.kernels["D2"]), type(ad.kernels["D2"]))
+        self.assertIs(type(ft.kernels["D2"]), RoundaboutKernel)
+        self.assertEqual(ft.kernels["D2"].yellow_time, ad.kernels["D2"].yellow_time)
+        self.assertEqual(ft.kernels["D2"].all_red_time, ad.kernels["D2"].all_red_time)
+        self.assertEqual(ft.kernels["D2"].min_green, ad.kernels["D2"].min_green)
+        self.assertEqual(ft.kernels["D2"].max_green, ad.kernels["D2"].max_green)
+        self.assertEqual(ft.kernels["D2"].ring_full_threshold, ad.kernels["D2"].ring_full_threshold)
+
     def test_d2_pilot_live_zero_violations_collisions_teleports(self) -> None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             rp = Path(td) / "pilot_live.rou.xml"

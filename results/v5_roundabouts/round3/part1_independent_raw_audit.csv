@@ -1,0 +1,10 @@
+controller,scenario,seed,tel,col,yellow_not_4s,own_allred_lt2s,adj_foe_allred_lt2s,allred_extra_gt2s_active_switch,green_lt_8s,green_gt_60s,adjacent_conflict,ring_full_viol,fairness_coord_viol,phase_changes_checked
+current_style_ft,morning,1120113,0,0,0,0,0,0,0,0,0,0,0,3108
+current_style_ft,evening,1120113,0,0,0,0,0,0,0,0,0,0,0,3108
+current_style_ft,offpeak,1120113,0,0,0,0,0,0,0,0,0,0,0,3108
+bb_opt_widened,morning,1120113,0,0,0,0,0,18,0,0,0,0,0,3284
+bb_opt_widened,evening,1120113,0,0,0,0,0,4,0,0,0,0,0,3323
+bb_opt_widened,offpeak,1120113,0,0,0,0,0,56,0,0,0,0,0,4796
+residual_ppo_s1150000,morning,1120113,0,0,0,0,0,12,0,0,0,0,0,3222
+residual_ppo_s1150000,evening,1120113,0,0,0,0,0,7,0,0,0,0,0,3330
+residual_ppo_s1150000,offpeak,1120113,0,0,0,0,0,54,0,0,0,0,0,4800
