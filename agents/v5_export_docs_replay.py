@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agents.v5_part2_tune_baselines import apply_bb_rb6_params
+from agents.v5_part2b_tune_widened import apply_widened_params
 from demand.generate_rb6 import ENTRY_STUBS, VTYPES, _trace_route
 from envs.rb6_shared_env import _RBTracker, _pending_by_rb, decode_rb6_residual
 from envs.roundabout_env import (
@@ -54,6 +55,7 @@ PART2_DIR = ROOT / "results" / "v5_roundabouts" / "part2"
 PART3_DIR = ROOT / "results" / "v5_roundabouts" / "part3"
 FT_PATH = PART2_DIR / "current_style_ft_plans.json"
 BB_PATH = PART2_DIR / "bb_opt_rb6_params.json"
+BBW_PATH = ROOT / "results" / "v5_roundabouts" / "part2b" / "bb_opt_widened_params.json"
 PPO_DIR = PART2_DIR / "residual_ppo"
 DOCS_DATA = ROOT / "docs" / "data"
 
@@ -73,8 +75,33 @@ def _sha256(path: Path) -> str:
 def export_geometry(out_path: Path) -> dict[str, Any]:
     meta = json.loads(META.read_text(encoding="utf-8"))
     root = ET.parse(NET).getroot()
-    xs = [float(rb["center"][0]) for rb in meta["roundabouts"].values()]
-    ys = [float(rb["center"][1]) for rb in meta["roundabouts"].values()]
+
+    # Compute every roundabout center DIRECTLY from its 4 *_r_* junctions inside the
+    # netconvert-shifted .net.xml so islands, rings, roads, stop lines and poles all share
+    # the exact same coordinate frame (fixes netOffset shift bug!).
+    j_xy: dict[str, tuple[float, float]] = {}
+    j_shapes_raw: dict[str, list[tuple[float, float]]] = {}
+    for j in root.findall("junction"):
+        jid = j.attrib["id"]
+        if jid.startswith(":"):
+            continue
+        if "x" in j.attrib and "y" in j.attrib:
+            j_xy[jid] = (float(j.attrib["x"]), float(j.attrib["y"]))
+        if "shape" in j.attrib and j.attrib["shape"].strip():
+            j_shapes_raw[jid] = [
+                (float(tok.split(",")[0]), float(tok.split(",")[1]))
+                for tok in j.attrib["shape"].split()
+            ]
+
+    rb_centers_raw: dict[str, tuple[float, float]] = {}
+    for jid in J_IDS:
+        pts_r = [j_xy[f"{jid}_r_{arm}"] for arm in ENTRY_ORDER if f"{jid}_r_{arm}" in j_xy]
+        rb_centers_raw[jid] = (
+            sum(p[0] for p in pts_r) / len(pts_r),
+            sum(p[1] for p in pts_r) / len(pts_r),
+        )
+    xs = [c[0] for c in rb_centers_raw.values()]
+    ys = [c[1] for c in rb_centers_raw.values()]
     cx = 0.5 * (min(xs) + max(xs))
     cy = 0.5 * (min(ys) + max(ys))
 
@@ -88,12 +115,14 @@ def export_geometry(out_path: Path) -> dict[str, Any]:
     # Road lanes + grouped edge ribbons for kerbs/markings
     lanes = []
     edges: dict[str, Any] = {}
+    ring_inner_dists: dict[str, list[float]] = {j: [] for j in J_IDS}
     for e in root.findall("edge"):
         eid = e.attrib["id"]
         if eid.startswith(":"):
             continue
         elanes = e.findall("lane")
-        edges[eid] = {"n_lanes": len(elanes), "is_ring": "_ring_" in eid, "is_in": "_in_" in eid}
+        is_ring = "_ring_" in eid
+        edges[eid] = {"n_lanes": len(elanes), "is_ring": is_ring, "is_in": "_in_" in eid}
         for li, ln in enumerate(elanes):
             pts = norm_pts(ln.attrib["shape"])
             lanes.append({
@@ -102,42 +131,44 @@ def export_geometry(out_path: Path) -> dict[str, Any]:
                 "idx": li,
                 "n": len(elanes),
                 "w": round(float(ln.attrib.get("width", 3.2)), 2),
-                "is_ring": "_ring_" in eid,
+                "is_ring": is_ring,
                 "pts": pts,
             })
+            # Track innermost circulating lane radius to size grass island cleanly
+            if is_ring and li == len(elanes) - 1:
+                jid_prefix = eid.split("_ring_")[0]
+                if jid_prefix in rb_centers_raw:
+                    rcx, rcy = rb_centers_raw[jid_prefix]
+                    for p in pts:
+                        ring_inner_dists[jid_prefix].append(math.hypot((p[0] + cx) - rcx, (p[1] + cy) - rcy))
 
-    # Roundabout grass central islands (exact real OSM radius minus ring width!)
+    # Roundabout grass central islands (derived directly from shifted .net.xml!)
     rbs: dict[str, Any] = {}
     signal_poles: list[dict[str, Any]] = []
     stop_lines: list[dict[str, Any]] = []
     zebras: list[dict[str, Any]] = []
 
-    edge_lane_els: dict[str, list[ET.Element]] = {}
-    for e in root.findall("edge"):
-        eid = e.attrib["id"]
-        if not eid.startswith(":"):
-            edge_lane_els[eid] = e.findall("lane")
-
-    j_shapes: dict[str, list[list[float]]] = {}
-    for j in root.findall("junction"):
-        jid = j.attrib["id"]
-        if jid.startswith(":"):
-            continue
-        if "shape" in j.attrib and j.attrib["shape"].strip():
-            j_shapes[jid] = norm_pts(j.attrib["shape"])
+    j_shapes: dict[str, list[list[float]]] = {
+        jid: [[round(p[0] - cx, 2), round(p[1] - cy, 2)] for p in pts]
+        for jid, pts in j_shapes_raw.items()
+    }
 
     for jid in J_IDS:
         rb = meta["roundabouts"][jid]
-        rx, ry = float(rb["center"][0]) - cx, float(rb["center"][1]) - cy
+        rcx, rcy = rb_centers_raw[jid]
+        rx, ry = rcx - cx, rcy - cy
         rad = float(rb["radius_m"])
         rl = int(rb["ring_lanes"])
+        if ring_inner_dists[jid]:
+            island_r = max(7.0, min(ring_inner_dists[jid]) - 2.2)
+        else:
+            island_r = max(8.0, rad - rl * 3.25 - 1.2)
         rbs[jid] = {
             "x": round(rx, 2),
             "y": round(ry, 2),
             "radius_m": rad,
             "ring_lanes": rl,
-            # Inner grass island edge stops cleanly inside the innermost circulating lane
-            "island_r": round(max(8.0, rad - rl * 3.25 - 1.2), 2),
+            "island_r": round(island_r, 2),
             "outer_r": round(rad + 1.8, 2),
         }
         # Exact stop-line, painted zebra crossing, and signal pole for each of the 4 entries
@@ -286,6 +317,10 @@ def record_10hz_side(
     elif ctrl_name == "bb_opt_coord_actuated":
         ctrl = ActuatedRoundaboutController(specs)
         apply_bb_rb6_params(ctrl, bb_p)
+    elif ctrl_name == "bb_opt_widened":
+        bw_p = json.loads(BBW_PATH.read_text(encoding="utf-8"))["morning"]
+        ctrl = ActuatedRoundaboutController(specs, cross_fairness_wait_s=60.0)
+        apply_widened_params(ctrl, bw_p)
     else:
         ts = int(ctrl_name.split("_s")[-1])
         model = PPO.load(str(PPO_DIR / f"seed_{ts}" / "best_rb6_residual.zip"), device="cpu")

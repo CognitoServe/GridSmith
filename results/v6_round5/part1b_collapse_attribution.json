@@ -1,0 +1,16 @@
+{
+  "seed": 2010113,
+  "ft_24h_bl_s": 102.81,
+  "bb_m6_180_24h_bl_s": 50.16,
+  "collapse_hours_count": 6,
+  "pct_of_24h_gap_from_collapse_hours": 81.2,
+  "pct_of_24h_gap_from_non_collapse_hours": 18.8,
+  "collapse_hours": [
+    8,
+    9,
+    17,
+    18,
+    19,
+    20
+  ]
+}

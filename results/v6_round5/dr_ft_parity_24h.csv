@@ -1,0 +1,13 @@
+controller,safety_mode,seed,bl_delay_s,avg_wait_s,teleports,collisions,safety_violations
+dr_ft,optA_only,2270113,64.136,63.682,0,0,0
+old_ft,optA_only,2270113,73.485,71.103,0,0,0
+bb_opt,optA_only,2270113,41.952,41.483,0,0,0
+bb_opt,optA_m6_180,2270113,48.439,47.973,0,0,0
+dr_ft,optA_only,2272217,63.754,63.272,0,0,0
+old_ft,optA_only,2272217,114.118,76.606,0,0,0
+bb_opt,optA_only,2272217,42.254,41.765,0,0,0
+bb_opt,optA_m6_180,2272217,47.933,47.446,0,0,0
+dr_ft,optA_only,2274319,61.793,61.312,0,0,0
+old_ft,optA_only,2274319,88.353,72.753,0,0,0
+bb_opt,optA_only,2274319,41.846,41.359,0,0,0
+bb_opt,optA_m6_180,2274319,49.375,48.89,0,0,0

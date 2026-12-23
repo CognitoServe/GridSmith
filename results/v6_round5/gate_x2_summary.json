@@ -1,0 +1,184 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; demand level is a simulation setting, not measured in Chandigarh; traffic and the current-style signal plan NOT validated against real data.",
+  "runtime_min": 7.62,
+  "phase_parity_fixed": true,
+  "equal_budget_evals_dr_ft": 324,
+  "equal_budget_evals_bb_opt": 308,
+  "gate_x2_pass_24h_m6_180": true,
+  "gate_x2_pass_morning_m6_180": true,
+  "h24_summary": {
+    "optA_only": {
+      "old_4p_ft_24h_s": 91.99,
+      "dr_ft_24h_s": 63.23,
+      "bb_24h_s": 42.02,
+      "pct_vs_dr_ft": -33.55,
+      "ci95_s": [
+        -22.184,
+        -19.947
+      ],
+      "wins_bb": "3/3",
+      "bad": 0
+    },
+    "optA_m6_180": {
+      "old_4p_ft_24h_s": 91.99,
+      "dr_ft_24h_s": 63.23,
+      "bb_24h_s": 48.58,
+      "pct_vs_dr_ft": -23.16,
+      "ci95_s": [
+        -15.821,
+        -12.418
+      ],
+      "wins_bb": "3/3",
+      "bad": 0
+    }
+  },
+  "per_scenario": [
+    {
+      "cond": "normal_morning",
+      "mode": "optA_only",
+      "n": 15,
+      "old_4p_ft_s": 97.51,
+      "dr_ft_s": 72.89,
+      "bb_s": 59.18,
+      "pct_vs_dr_ft": -18.8,
+      "ci95_s": [
+        -15.434,
+        -12.055
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "normal_morning",
+      "mode": "optA_m6_180",
+      "n": 15,
+      "old_4p_ft_s": 97.51,
+      "dr_ft_s": 72.89,
+      "bb_s": 64.86,
+      "pct_vs_dr_ft": -11.02,
+      "ci95_s": [
+        -9.638,
+        -6.373
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "normal_evening",
+      "mode": "optA_only",
+      "n": 15,
+      "old_4p_ft_s": 94.08,
+      "dr_ft_s": 81.55,
+      "bb_s": 56.62,
+      "pct_vs_dr_ft": -30.57,
+      "ci95_s": [
+        -27.412,
+        -22.472
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "normal_evening",
+      "mode": "optA_m6_180",
+      "n": 15,
+      "old_4p_ft_s": 94.08,
+      "dr_ft_s": 81.55,
+      "bb_s": 60.55,
+      "pct_vs_dr_ft": -25.75,
+      "ci95_s": [
+        -23.133,
+        -18.911
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "normal_offpeak",
+      "mode": "optA_only",
+      "n": 15,
+      "old_4p_ft_s": 41.62,
+      "dr_ft_s": 39.59,
+      "bb_s": 25.28,
+      "pct_vs_dr_ft": -36.15,
+      "ci95_s": [
+        -15.201,
+        -13.359
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "normal_offpeak",
+      "mode": "optA_m6_180",
+      "n": 15,
+      "old_4p_ft_s": 41.62,
+      "dr_ft_s": 39.59,
+      "bb_s": 33.47,
+      "pct_vs_dr_ft": -15.47,
+      "ci95_s": [
+        -6.755,
+        -5.506
+      ],
+      "wins_bb_vs_dr": "15/15",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "mm_rand25_morning",
+      "mode": "optA_m6_180",
+      "n": 10,
+      "old_4p_ft_s": null,
+      "dr_ft_s": 71.91,
+      "bb_s": 61.04,
+      "pct_vs_dr_ft": -15.11,
+      "ci95_s": [
+        -13.27,
+        -8.104
+      ],
+      "wins_bb_vs_dr": "10/10",
+      "dr_col": 0,
+      "bb_col": 0,
+      "bad": 0,
+      "way_better": true
+    },
+    {
+      "cond": "mm_rand25_evening",
+      "mode": "optA_m6_180",
+      "n": 10,
+      "old_4p_ft_s": null,
+      "dr_ft_s": 91.35,
+      "bb_s": 62.21,
+      "pct_vs_dr_ft": -31.9,
+      "ci95_s": [
+        -39.845,
+        -20.455
+      ],
+      "wins_bb_vs_dr": "10/10",
+      "dr_col": 2,
+      "bb_col": 1,
+      "bad": 0,
+      "way_better": true
+    }
+  ],
+  "outage_drft_fb_mean_s": 65.71,
+  "outage_drft_fb_bad": 0,
+  "sweep_075_pct_vs_dr_ft": -16.02
+}

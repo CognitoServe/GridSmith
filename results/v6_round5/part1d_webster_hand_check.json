@@ -1,0 +1,45 @@
+{
+  "cycle_s": 80.0,
+  "greens": [
+    24,
+    8,
+    16,
+    8
+  ],
+  "sat_flow_veh_h_lane": 1809,
+  "webster_movements": [
+    {
+      "mov": "MAIN_SL (3L)",
+      "g": 24.0,
+      "X": 0.188,
+      "d_unif_s": 20.77,
+      "d_webster_s": 21.54
+    },
+    {
+      "mov": "MAIN_R  (1L)",
+      "g": 8.0,
+      "X": 0.299,
+      "d_unif_s": 33.4,
+      "d_webster_s": 37.63
+    },
+    {
+      "mov": "CROSS_SL (2L)",
+      "g": 16.0,
+      "X": 0.282,
+      "d_unif_s": 27.13,
+      "d_webster_s": 29.08
+    },
+    {
+      "mov": "CROSS_R  (1L)",
+      "g": 8.0,
+      "X": 0.199,
+      "d_unif_s": 33.06,
+      "d_webster_s": 35.53
+    }
+  ],
+  "webster_weighted_delay_s": 26.39,
+  "sim_single_junction_mean_wait_s": 29.89,
+  "sim_n_trips": 1076,
+  "sim_to_webster_ratio": 1.13,
+  "believable_range_0_7_to_1_4": true
+}
