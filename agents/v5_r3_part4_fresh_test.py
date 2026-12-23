@@ -64,6 +64,7 @@ META = ROOT / "network" / "chandigarh_rb6" / "chandigarh_rb6_meta.json"
 CFG_PATH = ROOT / "config" / "chandigarh_rb6.toml"
 OUT_DIR = ROOT / "results" / "v5_roundabouts" / "round3"
 FT_NEW_PATH = OUT_DIR / "ft_retuned_30_120_plans.json"
+FT_OLD_PATH = ROOT / "results" / "v5_roundabouts" / "part2" / "current_style_ft_plans.json"
 BB_PATH = ROOT / "results" / "v5_roundabouts" / "part2b" / "bb_opt_widened_params.json"
 PPO_DIR = ROOT / "results" / "v5_roundabouts" / "part2b" / "residual_ppo_widened"
 DEM_DIR = ROOT / "demand" / "v5_rb6" / "round3"
@@ -212,8 +213,11 @@ def _wk(task: dict[str, Any]) -> dict[str, Any]:
     ti = OUT_DIR / "tmp_xml" / f"{os.getpid()}_{cond}_{ctrl_name}_{seed}.xml"
     om = task.get("outage_mode", "none")
 
-    if ctrl_name == "ft_retuned_30_120":
-        fp = ft_all[sc]
+    if ctrl_name in ("ft_retuned_30_120", "ft_best_val"):
+        if ctrl_name == "ft_best_val" and sc in ("morning", "evening"):
+            fp = json.loads(FT_OLD_PATH.read_text(encoding="utf-8"))[sc]
+        else:
+            fp = ft_all[sc]
         c_ft = FixedTimeRoundaboutController(
             specs, {j: (int(v[0]), int(v[1])) for j, v in fp["greens_by_j"].items()},
             {j: int(v) for j, v in fp["offsets_by_j"].items()},
@@ -237,9 +241,12 @@ def _run_24h_wk(args: tuple[str, int]) -> dict[str, Any]:
     bb_all = json.loads(BB_PATH.read_text(encoding="utf-8"))
     rp = DEM_DIR / f"r3_24h_s{seed}.rou.xml"
     ti = OUT_DIR / "tmp_xml" / f"24h_{ctrl_name}_s{seed}.xml"
-    if ctrl_name == "ft_retuned_30_120":
+    if ctrl_name in ("ft_retuned_30_120", "ft_best_val"):
         import traci
-        fp = ft_all["morning"]
+        ft_old_all = json.loads(FT_OLD_PATH.read_text(encoding="utf-8"))
+        def _pick_fp(sc_n: str):
+            return ft_old_all[sc_n] if (ctrl_name == "ft_best_val" and sc_n in ("morning", "evening")) else ft_all[sc_n]
+        fp = _pick_fp("morning")
         ctrl = FixedTimeRoundaboutController(
             specs, {j: (int(v[0]), int(v[1])) for j, v in fp["greens_by_j"].items()},
             {j: int(v) for j, v in fp["offsets_by_j"].items()},
@@ -253,7 +260,7 @@ def _run_24h_wk(args: tuple[str, int]) -> dict[str, Any]:
                 if t % 3600 == 0:
                     hr = t // 3600
                     sc_n = "morning" if 6 <= hr < 10 else ("evening" if 16 <= hr < 20 else "offpeak")
-                    fp = ft_all[sc_n]
+                    fp = _pick_fp(sc_n)
                     ctrl.greens = {j: (int(v[0]), int(v[1])) for j, v in fp["greens_by_j"].items()}
                     ctrl.offsets = {j: int(v) for j, v in fp["offsets_by_j"].items()}
                 tm = ctrl.step_all(traci, vsc)
@@ -326,7 +333,7 @@ def main() -> None:
     cfg = tomllib.loads(CFG_PATH.read_text(encoding="utf-8"))
 
     ppo_names = [f"residual_ppo_s{ts}" for ts in TRAIN_SEEDS]
-    all_ctrls = ["ft_retuned_30_120", "bb_opt_widened"] + ppo_names + ["default_actuated"]
+    all_ctrls = ["ft_retuned_30_120", "ft_best_val", "bb_opt_widened"] + ppo_names + ["default_actuated"]
     tasks: list[dict[str, Any]] = []
 
     # 1. Normal 15 seeds x 3 scenarios
