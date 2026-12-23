@@ -1,0 +1,348 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+  "decision": "B",
+  "path_taken": "Path 1",
+  "winner_name": "optimised adaptive control",
+  "winner_note": "Named 'optimised adaptive control', NOT 'AI', because the non-AI black-box optimiser beat 3-seed parameter-shared PPO over 24 h (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s optA_m6_180; 0/3 PPO wins).",
+  "way_better_rule": "paired 95% CI excludes 0, delay reduction >= 10% on backlog-inclusive delay, and 0 teleports/collisions/violations",
+  "phase_parity": {
+    "equal_budget_evals_dr_ft": 324,
+    "equal_budget_evals_bb_opt": 308,
+    "legacy_ft_24h_s": 91.99,
+    "dual_ring_ft_24h_s": 63.23,
+    "collapse_gap_pct": 81.2,
+    "collapse_hours": [
+      8,
+      9,
+      17,
+      18,
+      19,
+      20
+    ]
+  },
+  "webster_check": {
+    "sim_wait_s": 29.89,
+    "webster_delay_s": 26.39,
+    "ratio": 1.13,
+    "believable": true,
+    "n_trips": 1076
+  },
+  "max_safety_cost": {
+    "optA_only_24h_s": 42.02,
+    "optA_m6_180_24h_s": 48.58,
+    "extra_wait_s": 6.56,
+    "extra_wait_pct": 15.61
+  },
+  "correlated_failure_10pct": {
+    "note": "Round 4 (10 fresh seeds): both stop-bar and upstream counters miss the same 10% of vehicles.",
+    "optA_only_teleports": {
+      "ft": 0,
+      "bb_opt": 42,
+      "ppo3": 97,
+      "default_actuated_untuned": 39
+    },
+    "optA_m6_180_teleports": {
+      "ft": 0,
+      "bb_opt": 0,
+      "ppo3": 0,
+      "default_actuated_untuned": 0
+    }
+  },
+  "outage_10m_crossings": {
+    "fallback": "dr_ft (dual-ring fixed-time)",
+    "mean_bl_delay_s": 65.71,
+    "bad_events": 0
+  },
+  "baselines_24h_ref": {
+    "crossings_r4_legacy_ft_s": 106.06,
+    "crossings_r4_default_actuated_untuned_s": 57.32,
+    "crossings_r4_ppo3_optA_only_s": 52.69,
+    "crossings_r4_ppo3_m6_180_s": 60.85,
+    "roundabouts_default_actuated_untuned_s": 321.13,
+    "roundabouts_ppo3_s": 31.79
+  },
+  "roundabout_raw_audit": {
+    "phase_changes_checked": 32079,
+    "violations": 0
+  },
+  "crossings_table": [
+    {
+      "label": "24 h headline (optA_only default, n=3)",
+      "legacy_ft_s": 91.99,
+      "dr_ft_s": 63.23,
+      "adaptive_s": 42.02,
+      "pct_change": -33.55,
+      "ci95_s": [
+        -22.184,
+        -19.947
+      ],
+      "wins": "3/3",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "24 h headline (optA_m6_180 max-safety, n=3)",
+      "legacy_ft_s": 91.99,
+      "dr_ft_s": 63.23,
+      "adaptive_s": 48.58,
+      "pct_change": -23.16,
+      "ci95_s": [
+        -15.821,
+        -12.418
+      ],
+      "wins": "3/3",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Normal Morning (m6_180, n=15)",
+      "legacy_ft_s": 97.51,
+      "dr_ft_s": 72.89,
+      "adaptive_s": 64.86,
+      "pct_change": -11.02,
+      "ci95_s": [
+        -9.638,
+        -6.373
+      ],
+      "wins": "15/15",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Normal Evening (m6_180, n=15)",
+      "legacy_ft_s": 94.08,
+      "dr_ft_s": 81.55,
+      "adaptive_s": 60.55,
+      "pct_change": -25.75,
+      "ci95_s": [
+        -23.133,
+        -18.911
+      ],
+      "wins": "15/15",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Normal Off-Peak (m6_180, n=15)",
+      "legacy_ft_s": 41.62,
+      "dr_ft_s": 39.59,
+      "adaptive_s": 33.47,
+      "pct_change": -15.47,
+      "ci95_s": [
+        -6.755,
+        -5.506
+      ],
+      "wins": "15/15",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Random \u00b125% Morning (m6_180, n=10)",
+      "legacy_ft_s": null,
+      "dr_ft_s": 71.91,
+      "adaptive_s": 61.04,
+      "pct_change": -15.11,
+      "ci95_s": [
+        -13.27,
+        -8.104
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Random \u00b125% Evening (m6_180, n=10)",
+      "legacy_ft_s": null,
+      "dr_ft_s": 91.35,
+      "adaptive_s": 62.21,
+      "pct_change": -31.9,
+      "ci95_s": [
+        -39.845,
+        -20.455
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    }
+  ],
+  "demand_sweep": [
+    {
+      "scale": 0.5,
+      "dr_ft_cyc_s": 68,
+      "dr_ft_bl_s": 65.04,
+      "adaptive_m6_180_bl_s": 46.33,
+      "pct_change": -28.76,
+      "ci95_s": [
+        -26.04,
+        -12.57
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "scale": 0.65,
+      "dr_ft_cyc_s": 130,
+      "dr_ft_bl_s": 67.15,
+      "adaptive_m6_180_bl_s": 55.58,
+      "pct_change": -17.23,
+      "ci95_s": [
+        -12.908,
+        -10.282
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "scale": 0.75,
+      "dr_ft_cyc_s": 140,
+      "dr_ft_bl_s": 74.06,
+      "adaptive_m6_180_bl_s": 62.19,
+      "pct_change": -16.02,
+      "ci95_s": [
+        -13.484,
+        -10.076
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "scale": 0.9,
+      "dr_ft_cyc_s": 140,
+      "dr_ft_bl_s": 87.62,
+      "adaptive_m6_180_bl_s": 79.33,
+      "pct_change": -9.46,
+      "ci95_s": [
+        -11.059,
+        -5.78
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "under 10%"
+    }
+  ],
+  "roundabouts_table": [
+    {
+      "label": "24 h vs ft_best_val (n=3)",
+      "ft_s": 28.524,
+      "adaptive_s": 31.056,
+      "pct_change": 8.88,
+      "ci95_s": null,
+      "wins": "0/3",
+      "bad": 0,
+      "verdict": "FT wins"
+    },
+    {
+      "label": "24 h vs ft_retuned_30_120 (n=3)",
+      "ft_s": 31.041,
+      "adaptive_s": 31.056,
+      "pct_change": 0.05,
+      "ci95_s": [
+        -0.298,
+        0.498
+      ],
+      "wins": "2/3",
+      "bad": 0,
+      "verdict": "within noise / tie"
+    },
+    {
+      "label": "Normal Morning (n=15)",
+      "ft_s": 39.21,
+      "adaptive_s": 38.54,
+      "pct_change": -1.7,
+      "ci95_s": [
+        -1.71,
+        0.42
+      ],
+      "wins": "8/15",
+      "bad": 0,
+      "verdict": "within noise / tie"
+    },
+    {
+      "label": "Normal Evening (n=15)",
+      "ft_s": 40.85,
+      "adaptive_s": 33.66,
+      "pct_change": -17.58,
+      "ci95_s": [
+        -8.01,
+        -6.37
+      ],
+      "wins": "15/15",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Normal Off-Peak (n=15)",
+      "ft_s": 14.68,
+      "adaptive_s": 19.45,
+      "pct_change": 32.5,
+      "ci95_s": [
+        4.52,
+        5.02
+      ],
+      "wins": "0/15",
+      "bad": 0,
+      "verdict": "FT wins"
+    },
+    {
+      "label": "10-min Outage (FT fallback) (n=10)",
+      "ft_s": 40.14,
+      "adaptive_s": 41.4,
+      "pct_change": 3.14,
+      "ci95_s": [
+        -0.67,
+        3.42
+      ],
+      "wins": "5/10",
+      "bad": 0,
+      "verdict": "within noise / tie"
+    },
+    {
+      "label": "Random \u00b125% Morning (n=10)",
+      "ft_s": 56.51,
+      "adaptive_s": 52.95,
+      "pct_change": -6.29,
+      "ci95_s": [
+        -6.94,
+        -0.56
+      ],
+      "wins": "7/10",
+      "bad": 0,
+      "verdict": "under 10%"
+    },
+    {
+      "label": "Random \u00b125% Evening (n=10)",
+      "ft_s": 49.24,
+      "adaptive_s": 39.96,
+      "pct_change": -18.84,
+      "ci95_s": [
+        -12.43,
+        -6.8
+      ],
+      "wins": "10/10",
+      "bad": 0,
+      "verdict": "way better"
+    }
+  ],
+  "does_not_show": [
+    "Real-world Chandigarh performance (no measured traffic counts, queue lengths, or travel times).",
+    "Pedestrian delays or crossing safety (zebra crossings are painted only; no pedestrians simulated).",
+    "Two-wheeler and auto-rickshaw sublane filtering (SUMO lane-based mode is used).",
+    "AI beating simple parameter optimisation (the black-box optimiser outperformed 3-seed PPO).",
+    "Gain on 2-phase signalised roundabouts overall (tuned fixed-time wins or ties over 24 h).",
+    "Immunity to sensor failure without redundancy (correlated failure requires optA_m6_180 probe green)."
+  ],
+  "limitations": [
+    "No pedestrians: zebra crossings are painted only; pedestrian crossing times are not simulated.",
+    "Not validated against real counts: demand levels, vehicle mix, and directional peaks are simulation settings/assumptions.",
+    "Lane-based traffic: SUMO lane discipline is used (no sublane filtering for two-wheelers or autos).",
+    "Correlated sensor failure: Option A vehicle accounting cannot detect vehicles missed by BOTH stop-bar and upstream detectors.",
+    "Adaptive depends on working detectors: total detector failure requires falling back to fixed-time plans."
+  ],
+  "faq": {
+    "q": "Is this better than real Chandigarh?",
+    "a": "No \u2014 we cannot claim that. This project proves the method inside a Chandigarh-style simulation using real OpenStreetMap road geometry, synthetic demand assumptions, lane-based driving, and no pedestrians. To know whether it helps real Chandigarh, you would first need real traffic counts (morning/evening/off-peak), mixed lane-less calibration, pedestrian timing, and real signal timing logs."
+  }
+}
