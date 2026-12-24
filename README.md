@@ -1,5 +1,7 @@
 # Chandigarh-Style Traffic Signal Control — Simulation & 3D Comparison (`v6`)
 
+**Live demo:** https://cognitoserve.github.io/Traffic_Management/
+
 > **CLAIM LABEL:** *Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.*
 
 ## TL;DR (5 Lines)
