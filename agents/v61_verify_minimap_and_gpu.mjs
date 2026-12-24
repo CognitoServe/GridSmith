@@ -93,7 +93,7 @@ try {
   if (!ready) throw new Error('App never became ready');
 
   const gpuInfo = await evalJs(`(() => {
-    const cv = document.querySelector('canvas');
+    const cv = document.querySelector('#pane-left > canvas');
     const gl = cv.getContext('webgl2') || cv.getContext('webgl');
     const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return { renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : 'NO_WEBGL') };

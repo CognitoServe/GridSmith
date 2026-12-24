@@ -88,7 +88,8 @@
   .kb-item { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 5px 8px; }
   kbd { background: #0f172a; border: 1px solid #64748b; border-radius: 4px; padding: 1px 5px; font-size: 10.5px; font-weight: 700; color: #7dd3fc; }
   .loading-bar { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); display: none; align-items: center; justify-content: center; z-index: 20; font-size: 14px; font-weight: 700; color: #7dd3fc; }
-  .mm-wrap { position: absolute; bottom: 10px; left: 10px; z-index: 7; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148,163,184,0.38); border-radius: 9px; backdrop-filter: blur(5px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); user-select: none; }
+  .mm-wrap { position: absolute; bottom: 40px; left: 10px; z-index: 7; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148,163,184,0.38); border-radius: 9px; backdrop-filter: blur(5px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); user-select: none; }
+  #mm-wrap-right { left: auto; right: 10px; }
   .mm-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 7px; border-bottom: 1px solid rgba(148,163,184,0.22); }
   .mm-title { font-size: 9.5px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
   .mm-tgl { background: rgba(51,65,85,0.8); color: #f8fafc; border: 1px solid #475569; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; line-height: 1.2; cursor: pointer; }
@@ -96,7 +97,7 @@
   .mm-canvas { display: block; width: 196px; height: 156px; border-radius: 5px; cursor: pointer; }
   .mm-leg { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 8.5px; color: #cbd5e1; margin-top: 3px; white-space: nowrap; }
   .mm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 2px; vertical-align: middle; }
-  .mm-tip { position: absolute; display: none; pointer-events: none; background: rgba(2,6,23,0.94); border: 1px solid #38bdf8; color: #f8fafc; border-radius: 6px; padding: 3px 7px; font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 9; }
+  .mm-tip { position: absolute; display: none; pointer-events: none; background: rgba(2,6,23,0.95); border: 1px solid #38bdf8; color: #f8fafc; border-radius: 6px; padding: 3px 6px; font-size: 9.5px; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 9; top: 3px; left: 4px; right: 4px; text-align: center; }
   .mm-wrap.collapsed .mm-body, .mm-wrap.collapsed .mm-title { display: none; }
   .mm-wrap.collapsed .mm-hdr { border-bottom: none; padding: 4px 6px; }
   .mm-wrap.collapsed .mm-tgl::after { content: ' Map'; }
@@ -787,8 +788,6 @@ function drawMinimapSide(side, view, stream, fIdx) {
     const nd = st.nodes[hJ];
     tip.textContent = `${hJ} · Waiting: ${nd.qWait} · Avg wait: ${nd.avgWaitS.toFixed(1)}s`;
     tip.style.display = 'block';
-    tip.style.left = `${Math.max(4, Math.min(cw - 140, nd.px - 50))}px`;
-    tip.style.top = `${Math.max(4, nd.py - 28)}px`;
   } else {
     tip.style.display = 'none';
   }

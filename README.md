@@ -13,6 +13,8 @@
 
 ![20-second side-by-side preview (Morning Peak, Seed 2231203)](docs/preview.gif)
 
+*Interactive 2D minimaps (`v6.1`, toggle with **`N`**) show live approach signals, real SUMO queue rings (`0–5` / `6–14` / `15+`), hover metrics, and click-to-fly across both tabs — [Minimap screenshot](notes/v61_minimap_crossings.png).*
+
 *[MP4 version](docs/preview.mp4) · [Social preview card](docs/social_preview.png) · [Demand sweep chart](docs/data/demand_sweep.svg)*
 
 ## Run the 3D Page Locally (One Command)
@@ -32,11 +34,11 @@ Then open `http://127.0.0.1:8090/` in a modern browser. Everything in `docs/` (`
 ### Real Hardware GPU Performance (Hero Crossing Tab, Both Panels, `1280×800`)
 Measured in **Headless Chrome `159.0.0.0` (Direct3D 11 ANGLE hardware WebGL — NOT SwiftShader)**. Windows Optimus routed Chrome to the laptop's integrated **`Intel(R) UHD Graphics`** GPU (the discrete RTX 3050 is faster still):
 
-| Quality Preset | Avg FPS | p95 FPS | JS Heap Memory |
+| Quality Preset | Avg FPS (`v6.1` w/ minimaps) | p95 FPS | JS Heap Memory |
 |---|---:|---:|---:|
-| **Low** | **47.0 FPS** | 35.8 FPS | 35.7 MB |
-| **Medium** *(default)* | **46.8 FPS** | 36.0 FPS | 44.6 MB |
-| **High** | **53.1 FPS** | 36.0 FPS | 48.8 MB |
+| **Low** | **32.4 FPS** | 24.0 FPS | 41.3 MB |
+| **Medium** *(default)* | **33.3 FPS** | 28.7 FPS | 42.2 MB |
+| **High** | **39.1 FPS** | 28.6 FPS | 35.6 MB |
 
 ## Verified Results Summary (`backlog-inclusive delay`, `0` bad events)
 
