@@ -22,7 +22,19 @@ python -m http.server 8090 --directory docs --bind 127.0.0.1
 Then open `http://127.0.0.1:8090/` in a modern browser. Everything in `docs/` (`~43 MB`, zero external CDN) runs completely offline with bundled `Three.js` (`MIT`) and checksum-verified `10 Hz` replays (`docs/data/SHA256SUMS.txt`).
 
 ### Enable GitHub Pages
-In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, Folder: `/docs` → Save.**
+- **Note on visibility:** On GitHub's free plan, **the repository must be Public** to enable GitHub Pages (private repos require GitHub Pro/Team).
+- In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, Folder: `/docs` → Save.**
+- Live URL pattern once enabled: `https://cognitoserve.github.io/Traffic_Management/`
+- All asset paths are strictly relative (`./data/...`, `./vendor/...`) and verified from a fresh `git clone` served under `/Traffic_Management/` (`17/17` OK, `0` console errors, `0` failed requests).
+
+### Real Hardware GPU Performance (Hero Crossing Tab, Both Panels, `1280×800`)
+Measured in **Headless Chrome `159.0.0.0` (Direct3D 11 ANGLE hardware WebGL — NOT SwiftShader)**. Windows Optimus routed Chrome to the laptop's integrated **`Intel(R) UHD Graphics`** GPU (the discrete RTX 3050 is faster still):
+
+| Quality Preset | Avg FPS | p95 FPS | JS Heap Memory |
+|---|---:|---:|---:|
+| **Low** | **47.0 FPS** | 35.8 FPS | 35.7 MB |
+| **Medium** *(default)* | **46.8 FPS** | 36.0 FPS | 44.6 MB |
+| **High** | **53.1 FPS** | 36.0 FPS | 48.8 MB |
 
 ## Verified Results Summary (`backlog-inclusive delay`, `0` bad events)
 

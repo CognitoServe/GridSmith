@@ -1,0 +1,55 @@
+{
+  "url": "http://127.0.0.1:8091/Traffic_Management/",
+  "chrome_bin": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "gpu": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009A60) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (Intel)"
+  },
+  "perf": {
+    "low": {
+      "frames": 141,
+      "avg_fps": 47,
+      "p95_fps": 35.8,
+      "heap_mb": 35.7
+    },
+    "medium": {
+      "frames": 141,
+      "avg_fps": 46.8,
+      "p95_fps": 36,
+      "heap_mb": 44.6
+    },
+    "high": {
+      "frames": 160,
+      "avg_fps": 53.1,
+      "p95_fps": 36,
+      "heap_mb": 48.8
+    }
+  },
+  "rb_banner": "Roundabouts (v5, vs ft_best_val): FT wins 4/6 scenarios (24 h: 28.5 s vs 31.1 s, +8.9%, 0/3 wins) and ties 2/6 (±25% mismatch) — 0 'way better' rows.",
+  "rb_badges": [
+    "FT wins",
+    "FT wins",
+    "FT wins",
+    "FT wins",
+    "within noise / tie",
+    "within noise / tie"
+  ],
+  "ref_badge_count_must_be_0": 0,
+  "sweep_svg": {
+    "complete": true,
+    "natW": 1008,
+    "natH": 403
+  },
+  "total_requests": 17,
+  "console_errors": [],
+  "failed_requests": [
+    {
+      "requestId": "912075409253A197CF6DA578BD102401",
+      "timestamp": 74834.866486,
+      "type": "Document",
+      "errorText": "net::ERR_ABORTED",
+      "canceled": true
+    }
+  ]
+}
