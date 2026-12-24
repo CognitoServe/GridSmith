@@ -15,6 +15,7 @@ fs.mkdirSync(PROFILE, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const TARGET_HOST = new URL(URL_BASE).host;
 const proc = spawn(CHROME, [
   '--headless=new',
   `--remote-debugging-port=${PORT}`,
@@ -35,7 +36,7 @@ async function getWsUrl() {
     try {
       const r = await fetch(`http://127.0.0.1:${PORT}/json/list`);
       const list = await r.json();
-      const page = list.find((t) => t.type === 'page' && t.url.includes('127.0.0.1'));
+      const page = list.find((t) => t.type === 'page' && t.url.includes(TARGET_HOST));
       if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
     } catch {}
     await sleep(250);
@@ -111,7 +112,7 @@ try {
 
   // Inspect GPU renderer string
   const gpuInfo = await evalJs(`(() => {
-    const cv = document.querySelector('canvas');
+    const cv = document.querySelector('#pane-left > canvas') || document.querySelector('canvas');
     const gl = cv.getContext('webgl2') || cv.getContext('webgl');
     const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return {
