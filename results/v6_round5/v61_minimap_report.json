@@ -1,26 +1,26 @@
 {
-  "url": "http://127.0.0.1:8092/Traffic_Management/",
+  "url": "http://127.0.0.1:8093/Traffic_Management/",
   "gpu": {
     "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009A60) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
   "perf": {
     "low": {
-      "frames": 98,
-      "avg_fps": 32.4,
-      "p95_fps": 24,
-      "heap_mb": 41.3
+      "frames": 168,
+      "avg_fps": 56,
+      "p95_fps": 36,
+      "heap_mb": 45.9
     },
     "medium": {
-      "frames": 100,
-      "avg_fps": 33.3,
-      "p95_fps": 28.7,
-      "heap_mb": 42.2
+      "frames": 131,
+      "avg_fps": 43.7,
+      "p95_fps": 22.7,
+      "heap_mb": 50.9
     },
     "high": {
-      "frames": 118,
-      "avg_fps": 39.1,
-      "p95_fps": 28.6,
-      "heap_mb": 35.6
+      "frames": 113,
+      "avg_fps": 37.5,
+      "p95_fps": 20.6,
+      "heap_mb": 47.7
     }
   },
   "sig_checks": 48,
@@ -28,7 +28,7 @@
   "mismatches": [],
   "n_shortcut_ok": true,
   "nearest_after_fly_u3": "U3",
-  "total_requests": 14,
+  "total_requests": 15,
   "console_errors": [],
   "failed_requests": []
 }
