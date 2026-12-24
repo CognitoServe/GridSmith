@@ -28,7 +28,9 @@
 </p>
 
 ## Table of Contents
+- [Project at a Glance](#project-at-a-glance)
 - [Key Results](#key-results)
+- [RL Deep Dive (v7)](#rl-deep-dive-v7)
 - [How It Works](#how-it-works)
 - [Where It Does Not Help](#where-it-does-not-help)
 - [Method and Fairness](#method-and-fairness)
@@ -40,6 +42,24 @@
 - [Roadmap](#roadmap)
 - [Credits & Licence](#credits--licence)
 - [Appendix: Display Name → Internal ID Mapping](#appendix-display-name--internal-id-mapping)
+
+---
+
+## Project at a Glance
+
+<!-- V7_AT_A_GLANCE:START -->
+*(Computed directly from repo files, CSVs, XMLs, and git history via `agents/v7_e1_e2_extract.py`.)*
+
+| Metric | Value |
+|---|---:|
+| Simulation runs logged | **28,203** (across `156` CSVs) |
+| Raw SUMO `tripinfo.xml` files | **5,876** |
+| Distinct seeds recorded | **1,758** |
+| Timed RL training runs / hours | **21** runs (**`9.01 h`**) |
+| Saved model checkpoints | **374** `.zip` archives |
+| Raw-audited phase changes | **4,548,483** (`0` violations) |
+| Unit tests · Git commits · Tags | **96** tests · **77** commits · **8** tags |
+<!-- V7_AT_A_GLANCE:END -->
 
 ---
 
@@ -123,6 +143,26 @@
 <!-- CLAIMS:END -->
 
 > **Strict badge rule:** Verdict badges (`way better`, `FT wins`, `within noise / tie`, `under 10%`) compare strictly against the **best fixed-time plan on validation** (`dr_ft` for crossings; `ft_best_val` for roundabouts). Other baselines appear only as unbadged reference rows. **`GridSmith OAC`** is a **non-AI** black-box-optimised controller (never called "AI").
+
+---
+
+## RL Deep Dive (v7)
+
+<!-- V7_RL_DEEP_DIVE:START -->
+Full formulation, training curves, ablations, unseen-demand generalisation, and interview walkthrough live in the **`RL study`** tab on the live page and in [notes/RL_EXPLAINER.md](notes/RL_EXPLAINER.md).
+
+![GridSmith-RL Training Loop](docs/data/rl_loop.svg)
+
+![RL Training Evidence across existing seeds](docs/data/rl_training_curves.svg)
+
+- **Shared vs joint (burned Gate A test, 15×3):** shared PPO **`49.44 ± 1.39 s`** (`0` collapses, `43/45` vs actuated) vs monolithic joint PPO `65.99 ± 8.61 s` (`[3, 0, 3]` collapses).
+- **E3 Equal-budget ablations (`12,800` cycles, `s2b_val_5`):** `direct_queue_rew` **`51.94 ± 0.92 s`** (3/3 qual) · `residual_bbopt` **`46.46 ± 0.11 s`** (3/3 qual) · `direct_delay_rew` **`52.85 ± 2.78 s`** (3/3 qual) · static `bb_opt` ref `46.40 s`.
+
+![E4 Generalisation under unseen held-out demand](docs/data/e4_generalisation.svg)
+
+- **E4 Unseen demand (Safe mode, 60×1 h runs):** `rl_randmix` (3-seed mean) **`77.47 s`** vs `bb_opt_mix` **`64.81 s`** (**`+19.52%`**, 95% CI `[+10.30, +14.84] s`, `4/60`, **`bb_opt_mix wins`**). Unseen 24 h day: `123.00 s` vs `64.26 s` (`+91.41%`, `bb_opt_mix wins`).
+- **E4 Raw safety audit (1 Hz lamp-state changes):** `0 / 4,516,404` violations (`0` collisions, `0` teleports across `504` runs).
+<!-- V7_RL_DEEP_DIVE:END -->
 
 ---
 

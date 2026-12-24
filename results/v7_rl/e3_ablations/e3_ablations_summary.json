@@ -1,0 +1,190 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+  "budget_sim_cycles_per_seed": 12800,
+  "budget_sb3_steps_per_seed": 76800,
+  "val_seeds": [
+    710113,
+    712217,
+    714319,
+    716429,
+    718531
+  ],
+  "bb_opt_val_mean_ref_s": 46.403,
+  "variants": [
+    {
+      "mode": "direct_queue_rew",
+      "n_seeds": 3,
+      "sim_cycles": 12800,
+      "sb3_steps": 76800,
+      "reused": true,
+      "source_note": "Reused existing stage_d_shared checkpoints at 76,800 SB3 steps (12,800 sim cycles); zero rerun.",
+      "n_qualified": 3,
+      "mean_val_bl_s": 51.938,
+      "sd_val_bl_s": 0.915,
+      "total_train_minutes": 0.0,
+      "seeds": [
+        {
+          "mode": "direct_queue_rew",
+          "train_seed": 720000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "stage_d_shared_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 52.459,
+          "val_wait_s": 53.267,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 0.0
+        },
+        {
+          "mode": "direct_queue_rew",
+          "train_seed": 730000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "stage_d_shared_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 52.474,
+          "val_wait_s": 53.257,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 0.0
+        },
+        {
+          "mode": "direct_queue_rew",
+          "train_seed": 740000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "stage_d_shared_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 50.881,
+          "val_wait_s": 51.562,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 0.0
+        }
+      ]
+    },
+    {
+      "mode": "residual_bbopt",
+      "n_seeds": 3,
+      "sim_cycles": 12800,
+      "sb3_steps": 76800,
+      "reused": false,
+      "n_qualified": 3,
+      "mean_val_bl_s": 46.464,
+      "sd_val_bl_s": 0.112,
+      "total_train_minutes": 71.8,
+      "seeds": [
+        {
+          "mode": "residual_bbopt",
+          "train_seed": 3410000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_residual_bbopt_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 46.59,
+          "val_wait_s": 47.036,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 28.62
+        },
+        {
+          "mode": "residual_bbopt",
+          "train_seed": 3420000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_residual_bbopt_38400_steps",
+          "qualified": true,
+          "val_bl_delay_s": 46.376,
+          "val_wait_s": 46.95,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 24.1
+        },
+        {
+          "mode": "residual_bbopt",
+          "train_seed": 3430000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_residual_bbopt_38400_steps",
+          "qualified": true,
+          "val_bl_delay_s": 46.427,
+          "val_wait_s": 47.034,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 19.08
+        }
+      ]
+    },
+    {
+      "mode": "direct_delay_rew",
+      "n_seeds": 3,
+      "sim_cycles": 12800,
+      "sb3_steps": 76800,
+      "reused": false,
+      "n_qualified": 3,
+      "mean_val_bl_s": 52.847,
+      "sd_val_bl_s": 2.779,
+      "total_train_minutes": 98.84,
+      "seeds": [
+        {
+          "mode": "direct_delay_rew",
+          "train_seed": 3510000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_direct_delay_rew_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 50.277,
+          "val_wait_s": 51.073,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 25.41
+        },
+        {
+          "mode": "direct_delay_rew",
+          "train_seed": 3520000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_direct_delay_rew_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 55.796,
+          "val_wait_s": 56.435,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 38.72
+        },
+        {
+          "mode": "direct_delay_rew",
+          "train_seed": 3530000,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "best_ckpt": "e3_direct_delay_rew_76800_steps",
+          "qualified": true,
+          "val_bl_delay_s": 52.469,
+          "val_wait_s": 53.029,
+          "val_tel": 0,
+          "val_col": 0,
+          "val_viol": 0,
+          "val_collapsed": 0,
+          "train_minutes": 34.71
+        }
+      ]
+    }
+  ]
+}

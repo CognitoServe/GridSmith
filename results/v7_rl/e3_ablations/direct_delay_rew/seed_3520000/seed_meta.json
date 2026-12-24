@@ -1,0 +1,15 @@
+{
+  "mode": "direct_delay_rew",
+  "train_seed": 3520000,
+  "sim_cycles": 12800,
+  "sb3_steps": 76800,
+  "best_ckpt": "e3_direct_delay_rew_76800_steps",
+  "qualified": true,
+  "val_bl_delay_s": 55.796,
+  "val_wait_s": 56.435,
+  "val_tel": 0,
+  "val_col": 0,
+  "val_viol": 0,
+  "val_collapsed": 0,
+  "train_minutes": 38.72
+}

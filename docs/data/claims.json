@@ -387,5 +387,1806 @@
   "faq": {
     "q": "Is this better than real Chandigarh?",
     "a": "No \u2014 we cannot claim that. This project proves the method inside a Chandigarh-style simulation using real OpenStreetMap road geometry, synthetic demand assumptions, lane-based driving, and no pedestrians. To know whether it helps real Chandigarh, you would first need real traffic counts (morning/evening/off-peak), mixed lane-less calibration, pedestrian timing, and real signal timing logs."
+  },
+  "rl_study": {
+    "e1_formulation": {
+      "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+      "crossings_shared_ppo": {
+        "source_env": "envs/stage_d_shared_env.py",
+        "source_train": "agents/train_stage_d_shared.py",
+        "obs_dim": 104,
+        "obs_breakdown": {
+          "own_8_movements_x6_stats": 48,
+          "junction_type_id": 3,
+          "neighbours_4_slots_x11_masked": 44,
+          "cycle_plan_backlog_context": 9
+        },
+        "act_dim": 16,
+        "act_breakdown": {
+          "movement_max_green_caps": 8,
+          "junction_gap_time": 1,
+          "ring_pair_orders": 4,
+          "cycle_delta_suggestion": 1,
+          "offset_trim_vs_base": 1,
+          "coord_strength_delta": 1
+        },
+        "parameter_sharing": "Single MlpPolicy shared across all 6 junctions (D1-D3 Dakshin 3-lane, U1-U3 Udyog 2-lane) with road-type ID + 4 masked neighbour slots",
+        "param_counts": {
+          "actor_params": 32032,
+          "critic_params": 30081,
+          "total_params": 62113
+        },
+        "reward_coefficients": {
+          "halted_weight": 1.0,
+          "excess_wait_weight": 0.08,
+          "backlog_weight": 0.35,
+          "backlog_level_weight": 0.2,
+          "residual_queue_weight": 5.0,
+          "residual_queue_threshold": 1.5,
+          "bad_event_penalty": 50.0,
+          "coop_own_weight": 0.7,
+          "coop_nbr_weight": 0.3,
+          "global_scale": -0.05
+        },
+        "ppo_hyperparams": {
+          "n_steps": 64,
+          "batch_size": 256,
+          "n_epochs": 6,
+          "learning_rate": 0.0003,
+          "gamma": 0.9,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "ent_coef": 0.0,
+          "vf_coef": 1.0,
+          "policy_kwargs": {
+            "net_arch": [
+              128,
+              128
+            ],
+            "log_std_init": -1.1
+          },
+          "device": "cpu",
+          "verbose": 0
+        },
+        "sim_cycles_per_seed": 25600,
+        "sb3_steps_per_seed": 153600,
+        "workers": 10,
+        "train_seeds": [
+          720000,
+          730000,
+          740000
+        ],
+        "wall_clock_min_per_seed": [
+          45.82,
+          34.85,
+          42.22
+        ],
+        "wall_clock_total_hours": 2.05
+      },
+      "crossings_joint_ppo": {
+        "source_env": "envs/stage_d_grid_env.py",
+        "source_train": "agents/train_stage_d_grid.py",
+        "obs_dim": 357,
+        "act_dim": 85,
+        "parameter_sharing": "None (one monolithic policy outputs all 6 junctions simultaneously)",
+        "param_counts": {
+          "actor_params": 179370,
+          "critic_params": 157697,
+          "total_params": 337067
+        },
+        "ppo_hyperparams": {
+          "n_steps": 64,
+          "batch_size": 128,
+          "n_epochs": 6,
+          "learning_rate": 0.0003,
+          "gamma": 0.9,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "ent_coef": 0.0,
+          "vf_coef": 1.0,
+          "policy_kwargs": {
+            "net_arch": [
+              256,
+              256
+            ],
+            "log_std_init": -1.1
+          },
+          "device": "cpu",
+          "verbose": 0
+        },
+        "train_seeds": [
+          620000,
+          630000,
+          640000
+        ],
+        "wall_clock_min_per_seed": [
+          34.63,
+          35.08,
+          33.82
+        ],
+        "wall_clock_total_hours": 1.73
+      },
+      "roundabouts_residual_widened_ppo": {
+        "source_env": "envs/rb6_shared_env.py",
+        "source_train": "agents/v5_part2b_train_widened_ppo.py",
+        "obs_dim": 62,
+        "act_dim": 12,
+        "parameter_sharing": "Single MlpPolicy shared across all 6 roundabouts, outputting residuals around bb_opt_widened_params.json",
+        "param_counts": {
+          "actor_params": 16536,
+          "critic_params": 15457,
+          "total_params": 31993
+        },
+        "ppo_hyperparams": {
+          "n_steps": 64,
+          "batch_size": 256,
+          "n_epochs": 6,
+          "learning_rate": 0.0002,
+          "gamma": 0.9,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "ent_coef": 0.0,
+          "vf_coef": 1.0,
+          "policy_kwargs": {
+            "net_arch": [
+              96,
+              96
+            ],
+            "log_std_init": -1.4
+          },
+          "device": "cpu",
+          "verbose": 0
+        },
+        "sim_cycles_per_seed": 9600,
+        "sb3_steps_per_seed": 57600,
+        "workers": 10,
+        "train_seeds": [
+          1130000,
+          1140000,
+          1150000
+        ],
+        "wall_clock_min_per_seed": [
+          11.48,
+          11.42,
+          11.45
+        ],
+        "wall_clock_total_hours": 0.57,
+        "initial_v5_wall_clock_total_hours": 0.76
+      },
+      "safety_shield": {
+        "crossings_config": "config/chandigarh_3x2.toml",
+        "roundabouts_config": "config/chandigarh_rb6.toml",
+        "yellow_s": 4,
+        "all_red_s": 2,
+        "min_green_s": 8,
+        "max_green_s": 60,
+        "spillback_threshold": 0.8,
+        "ring_full_threshold": 0.8,
+        "recall_mode_default": "accounting",
+        "accounting_timeout_s": 60,
+        "accounting_zone_m": 100.0,
+        "safe_mode_backstop": "optA_m6_180 (Option A + 180 s minor-6 probe green respecting 8 s min_green)",
+        "cross_fairness_wait_s_roundabouts": 60,
+        "time_to_teleport_s": 300,
+        "enforcement_hz": 1
+      }
+    },
+    "e2_training_evidence": {
+      "checkpoint_selection_rule": "Strictly on validation seeds: 0 teleports, 0 collisions, 0 safety violations, 0 collapses -> lowest backlog-inclusive delay.",
+      "logging_note": "Existing v4/v5 Stage D & roundabout runs saved per-checkpoint validation delay curves (shown below); new v7 E3/E4 runs additionally log per-rollout training episode reward vs steps.",
+      "groups": [
+        {
+          "id": "crossings_shared_ppo",
+          "title": "Crossings \u2014 Shared PPO (104-D \u2192 16-D)",
+          "metric": "bl_delay_s",
+          "n_seeds": 3,
+          "n_qualified": 3,
+          "mean_best_val_s": 49.694,
+          "sd_best_val_s": 1.431,
+          "min_best_val_s": 48.056,
+          "max_best_val_s": 50.705,
+          "total_train_minutes": 122.89,
+          "seeds": [
+            {
+              "train_seed": 720000,
+              "best_ckpt": "stage_d_shared_153600_steps",
+              "best_val_s": 50.705,
+              "qualified": true,
+              "train_minutes": 45.82,
+              "curve": [
+                {
+                  "ckpt": "stage_d_shared_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 63.439,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 2,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "stage_d_shared_76800_steps",
+                  "steps": 76800,
+                  "val_delay_s": 52.459,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_115200_steps",
+                  "steps": 115200,
+                  "val_delay_s": 53.114,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_153600_steps",
+                  "steps": 153600,
+                  "val_delay_s": 50.705,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            },
+            {
+              "train_seed": 730000,
+              "best_ckpt": "stage_d_shared_153600_steps",
+              "best_val_s": 50.321,
+              "qualified": true,
+              "train_minutes": 34.85,
+              "curve": [
+                {
+                  "ckpt": "stage_d_shared_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 63.676,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 2,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "stage_d_shared_76800_steps",
+                  "steps": 76800,
+                  "val_delay_s": 52.474,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_115200_steps",
+                  "steps": 115200,
+                  "val_delay_s": 50.604,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_153600_steps",
+                  "steps": 153600,
+                  "val_delay_s": 50.321,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            },
+            {
+              "train_seed": 740000,
+              "best_ckpt": "stage_d_shared_153600_steps",
+              "best_val_s": 48.056,
+              "qualified": true,
+              "train_minutes": 42.22,
+              "curve": [
+                {
+                  "ckpt": "stage_d_shared_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 57.344,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_76800_steps",
+                  "steps": 76800,
+                  "val_delay_s": 50.881,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_115200_steps",
+                  "steps": 115200,
+                  "val_delay_s": 49.761,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_shared_153600_steps",
+                  "steps": 153600,
+                  "val_delay_s": 48.056,
+                  "metric": "val_bl_delay_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "crossings_joint_ppo",
+          "title": "Crossings \u2014 Joint Separate-Outputs PPO (357-D \u2192 85-D)",
+          "metric": "avg_waiting_time_s (pre-s2b val)",
+          "n_seeds": 3,
+          "n_qualified": 3,
+          "mean_best_val_s": 60.559,
+          "sd_best_val_s": 2.647,
+          "min_best_val_s": 57.717,
+          "max_best_val_s": 62.955,
+          "total_train_minutes": 103.53,
+          "seeds": [
+            {
+              "train_seed": 620000,
+              "best_ckpt": "stage_d_grid_12800_steps",
+              "best_val_s": 62.955,
+              "qualified": true,
+              "train_minutes": 34.63,
+              "curve": [
+                {
+                  "ckpt": "stage_d_grid_12800_steps",
+                  "steps": 12800,
+                  "val_delay_s": 62.955,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "stage_d_grid_25600_steps",
+                  "steps": 25600,
+                  "val_delay_s": 65.688,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 3,
+                  "qualified": false
+                }
+              ]
+            },
+            {
+              "train_seed": 630000,
+              "best_ckpt": "stage_d_grid_25600_steps",
+              "best_val_s": 57.717,
+              "qualified": true,
+              "train_minutes": 35.08,
+              "curve": [
+                {
+                  "ckpt": "stage_d_grid_12800_steps",
+                  "steps": 12800,
+                  "val_delay_s": 74.459,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 5,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "stage_d_grid_25600_steps",
+                  "steps": 25600,
+                  "val_delay_s": 57.717,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            },
+            {
+              "train_seed": 640000,
+              "best_ckpt": "stage_d_grid_25600_steps",
+              "best_val_s": 61.004,
+              "qualified": true,
+              "train_minutes": 33.82,
+              "curve": [
+                {
+                  "ckpt": "stage_d_grid_12800_steps",
+                  "steps": 12800,
+                  "val_delay_s": 56.527,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "stage_d_grid_25600_steps",
+                  "steps": 25600,
+                  "val_delay_s": 61.004,
+                  "metric": "val_wait_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "roundabouts_residual_v1",
+          "title": "Roundabouts \u2014 Residual PPO (59-D \u2192 9-D)",
+          "metric": "bl_delay_s",
+          "n_seeds": 3,
+          "n_qualified": 2,
+          "mean_best_val_s": 37.109,
+          "sd_best_val_s": 0.526,
+          "min_best_val_s": 36.572,
+          "max_best_val_s": 37.623,
+          "total_train_minutes": 45.72,
+          "seeds": [
+            {
+              "train_seed": 1130000,
+              "best_ckpt": "rb6_res_57600_steps",
+              "best_val_s": 37.131,
+              "qualified": true,
+              "train_minutes": 12.79,
+              "curve": [
+                {
+                  "ckpt": "rb6_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 38.924,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 38.047,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 37.131,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            },
+            {
+              "train_seed": 1140000,
+              "best_ckpt": "rb6_res_19200_steps",
+              "best_val_s": 37.623,
+              "qualified": false,
+              "train_minutes": 12.91,
+              "curve": [
+                {
+                  "ckpt": "rb6_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 37.623,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 39.118,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 38.879,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 2,
+                  "qualified": false
+                }
+              ]
+            },
+            {
+              "train_seed": 1150000,
+              "best_ckpt": "rb6_res_57600_steps",
+              "best_val_s": 36.572,
+              "qualified": true,
+              "train_minutes": 20.02,
+              "curve": [
+                {
+                  "ckpt": "rb6_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 37.814,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 37.929,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "rb6_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 36.572,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "roundabouts_residual_widened",
+          "title": "Roundabouts \u2014 Widened Residual PPO (62-D \u2192 12-D)",
+          "metric": "bl_delay_s",
+          "n_seeds": 3,
+          "n_qualified": 1,
+          "mean_best_val_s": 30.939,
+          "sd_best_val_s": 0.777,
+          "min_best_val_s": 30.079,
+          "max_best_val_s": 31.592,
+          "total_train_minutes": 34.35,
+          "seeds": [
+            {
+              "train_seed": 1130000,
+              "best_ckpt": "rb6w_res_19200_steps",
+              "best_val_s": 31.146,
+              "qualified": false,
+              "train_minutes": 11.48,
+              "curve": [
+                {
+                  "ckpt": "rb6w_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 31.146,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6w_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 32.015,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 2,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6w_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 32.361,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                }
+              ]
+            },
+            {
+              "train_seed": 1140000,
+              "best_ckpt": "rb6w_res_38400_steps",
+              "best_val_s": 31.592,
+              "qualified": false,
+              "train_minutes": 11.42,
+              "curve": [
+                {
+                  "ckpt": "rb6w_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 31.654,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6w_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 31.592,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6w_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 31.508,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 2,
+                  "qualified": false
+                }
+              ]
+            },
+            {
+              "train_seed": 1150000,
+              "best_ckpt": "rb6w_res_57600_steps",
+              "best_val_s": 30.079,
+              "qualified": true,
+              "train_minutes": 11.45,
+              "curve": [
+                {
+                  "ckpt": "rb6w_res_19200_steps",
+                  "steps": 19200,
+                  "val_delay_s": 31.734,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 1,
+                  "qualified": false
+                },
+                {
+                  "ckpt": "rb6w_res_38400_steps",
+                  "steps": 38400,
+                  "val_delay_s": 31.417,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                },
+                {
+                  "ckpt": "rb6w_res_57600_steps",
+                  "steps": 57600,
+                  "val_delay_s": 30.079,
+                  "metric": "bl_s",
+                  "tel": 0,
+                  "col": 0,
+                  "viol": 0,
+                  "collapsed": 0,
+                  "qualified": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shared_vs_joint_comparison": {
+        "source": "results/chandigarh_3x2/stage2b/stage2b_test_group_summary_gate_a.csv",
+        "test_set": "s2b_test_15 (15 seeds x 3 scenarios = 45 paired runs)",
+        "actuated_bl_s": 62.34,
+        "joint_bl_mean_s": 65.99,
+        "joint_bl_sd_s": 8.61,
+        "joint_collapses_list": "[3, 0, 3]",
+        "joint_vs_act_pct": 5.86,
+        "shared_bl_mean_s": 49.44,
+        "shared_bl_sd_s": 1.39,
+        "shared_collapses_list": "[0, 0, 0]",
+        "shared_vs_act_pct": -20.7,
+        "shared_wins_paired": "43/45"
+      },
+      "legacy_stages_indexed": [
+        {
+          "stage": "Stage A (v1 independent PPO)",
+          "source": "results/stage_a/long_train_checkpoints.csv",
+          "rows": 8
+        },
+        {
+          "stage": "Stage D v1 (3j synthetic)",
+          "source": "results/stage_d/stage_d_seed_selection.csv",
+          "rows": 24
+        },
+        {
+          "stage": "Stage D v2 (3j synthetic, frozen)",
+          "source": "results/stage_d_v2/stage_d_v2_seed_selection.csv",
+          "rows": 24
+        },
+        {
+          "stage": "Stage C1 dual-ring (negative result)",
+          "source": "results/stage_c1_dual_ring/c1_seed_selection_summary.csv",
+          "rows": 3
+        }
+      ],
+      "legacy_stage_a_reward_bins": []
+    },
+    "e3_ablations": {
+      "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+      "budget_sim_cycles_per_seed": 12800,
+      "budget_sb3_steps_per_seed": 76800,
+      "val_seeds": [
+        710113,
+        712217,
+        714319,
+        716429,
+        718531
+      ],
+      "bb_opt_val_mean_ref_s": 46.403,
+      "variants": [
+        {
+          "mode": "direct_queue_rew",
+          "n_seeds": 3,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "reused": true,
+          "source_note": "Reused existing stage_d_shared checkpoints at 76,800 SB3 steps (12,800 sim cycles); zero rerun.",
+          "n_qualified": 3,
+          "mean_val_bl_s": 51.938,
+          "sd_val_bl_s": 0.915,
+          "total_train_minutes": 0.0,
+          "seeds": [
+            {
+              "mode": "direct_queue_rew",
+              "train_seed": 720000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "stage_d_shared_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 52.459,
+              "val_wait_s": 53.267,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 0.0
+            },
+            {
+              "mode": "direct_queue_rew",
+              "train_seed": 730000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "stage_d_shared_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 52.474,
+              "val_wait_s": 53.257,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 0.0
+            },
+            {
+              "mode": "direct_queue_rew",
+              "train_seed": 740000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "stage_d_shared_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 50.881,
+              "val_wait_s": 51.562,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 0.0
+            }
+          ]
+        },
+        {
+          "mode": "residual_bbopt",
+          "n_seeds": 3,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "reused": false,
+          "n_qualified": 3,
+          "mean_val_bl_s": 46.464,
+          "sd_val_bl_s": 0.112,
+          "total_train_minutes": 71.8,
+          "seeds": [
+            {
+              "mode": "residual_bbopt",
+              "train_seed": 3410000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_residual_bbopt_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 46.59,
+              "val_wait_s": 47.036,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 28.62
+            },
+            {
+              "mode": "residual_bbopt",
+              "train_seed": 3420000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_residual_bbopt_38400_steps",
+              "qualified": true,
+              "val_bl_delay_s": 46.376,
+              "val_wait_s": 46.95,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 24.1
+            },
+            {
+              "mode": "residual_bbopt",
+              "train_seed": 3430000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_residual_bbopt_38400_steps",
+              "qualified": true,
+              "val_bl_delay_s": 46.427,
+              "val_wait_s": 47.034,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 19.08
+            }
+          ]
+        },
+        {
+          "mode": "direct_delay_rew",
+          "n_seeds": 3,
+          "sim_cycles": 12800,
+          "sb3_steps": 76800,
+          "reused": false,
+          "n_qualified": 3,
+          "mean_val_bl_s": 52.847,
+          "sd_val_bl_s": 2.779,
+          "total_train_minutes": 98.84,
+          "seeds": [
+            {
+              "mode": "direct_delay_rew",
+              "train_seed": 3510000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_direct_delay_rew_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 50.277,
+              "val_wait_s": 51.073,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 25.41
+            },
+            {
+              "mode": "direct_delay_rew",
+              "train_seed": 3520000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_direct_delay_rew_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 55.796,
+              "val_wait_s": 56.435,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 38.72
+            },
+            {
+              "mode": "direct_delay_rew",
+              "train_seed": 3530000,
+              "sim_cycles": 12800,
+              "sb3_steps": 76800,
+              "best_ckpt": "e3_direct_delay_rew_76800_steps",
+              "qualified": true,
+              "val_bl_delay_s": 52.469,
+              "val_wait_s": 53.029,
+              "val_tel": 0,
+              "val_col": 0,
+              "val_viol": 0,
+              "val_collapsed": 0,
+              "train_minutes": 34.71
+            }
+          ]
+        }
+      ]
+    },
+    "e4_generalisation": {
+      "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+      "safety_mode": "optA_m6_180 (Safe mode, same as demo)",
+      "nom_pattern_mapping": {
+        "heldout_reverse_skew": "evening",
+        "heldout_midday": "offpeak",
+        "heldout_school_run": "morning",
+        "heldout_event_surge": "morning"
+      },
+      "compute_budgets": {
+        "dr_ft_mix": {
+          "evals": 366,
+          "sim_hours": 396.5,
+          "wall_clock_min": 18.27
+        },
+        "bb_opt_mix": {
+          "evals": 366,
+          "sim_hours": 396.5,
+          "wall_clock_min": 23.84
+        }
+      },
+      "patterns": [
+        {
+          "pattern": "heldout_reverse_skew",
+          "n_seeds": 15,
+          "means": {
+            "dr_ft_nom": {
+              "bl_s": 107.45,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "dr_ft_mix": {
+              "bl_s": 111.53,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_nom": {
+              "bl_s": 60.11,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_mix": {
+              "bl_s": 77.18,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "default_actuated": {
+              "bl_s": 77.93,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "rl_randmix_3seed": {
+              "bl_s": 80.41,
+              "sd_s": 1.7,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            }
+          },
+          "rl_vs_bb_opt_mix": {
+            "baseline": "bb_opt_mix",
+            "n": 15,
+            "rl_mean_s": 80.41,
+            "ref_mean_s": 77.18,
+            "delta_s": 3.23,
+            "pct_change": 4.19,
+            "ci95_s": [
+              -2.34,
+              8.12
+            ],
+            "wins_rl": "4/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "within noise / tie"
+          },
+          "rl_vs_dr_ft_mix": {
+            "baseline": "dr_ft_mix",
+            "n": 15,
+            "rl_mean_s": 80.41,
+            "ref_mean_s": 111.53,
+            "delta_s": -31.12,
+            "pct_change": -27.9,
+            "ci95_s": [
+              -39.0,
+              -24.38
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          },
+          "rl_vs_bb_opt_nom": {
+            "baseline": "bb_opt_nom",
+            "n": 15,
+            "rl_mean_s": 80.41,
+            "ref_mean_s": 60.11,
+            "delta_s": 20.31,
+            "pct_change": 33.79,
+            "ci95_s": [
+              17.13,
+              23.49
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_nom wins"
+          },
+          "rl_vs_dr_ft_nom": {
+            "baseline": "dr_ft_nom",
+            "n": 15,
+            "rl_mean_s": 80.41,
+            "ref_mean_s": 107.44,
+            "delta_s": -27.03,
+            "pct_change": -25.16,
+            "ci95_s": [
+              -30.73,
+              -23.33
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          }
+        },
+        {
+          "pattern": "heldout_midday",
+          "n_seeds": 15,
+          "means": {
+            "dr_ft_nom": {
+              "bl_s": 69.27,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "dr_ft_mix": {
+              "bl_s": 76.23,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_nom": {
+              "bl_s": 77.22,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_mix": {
+              "bl_s": 55.91,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "default_actuated": {
+              "bl_s": 66.75,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "rl_randmix_3seed": {
+              "bl_s": 67.5,
+              "sd_s": 1.31,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            }
+          },
+          "rl_vs_bb_opt_mix": {
+            "baseline": "bb_opt_mix",
+            "n": 15,
+            "rl_mean_s": 67.5,
+            "ref_mean_s": 55.91,
+            "delta_s": 11.58,
+            "pct_change": 20.72,
+            "ci95_s": [
+              9.98,
+              13.26
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_mix wins"
+          },
+          "rl_vs_dr_ft_mix": {
+            "baseline": "dr_ft_mix",
+            "n": 15,
+            "rl_mean_s": 67.5,
+            "ref_mean_s": 76.23,
+            "delta_s": -8.73,
+            "pct_change": -11.45,
+            "ci95_s": [
+              -9.74,
+              -7.69
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          },
+          "rl_vs_bb_opt_nom": {
+            "baseline": "bb_opt_nom",
+            "n": 15,
+            "rl_mean_s": 67.5,
+            "ref_mean_s": 77.22,
+            "delta_s": -9.73,
+            "pct_change": -12.59,
+            "ci95_s": [
+              -12.3,
+              -7.41
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          },
+          "rl_vs_dr_ft_nom": {
+            "baseline": "dr_ft_nom",
+            "n": 15,
+            "rl_mean_s": 67.5,
+            "ref_mean_s": 69.27,
+            "delta_s": -1.77,
+            "pct_change": -2.55,
+            "ci95_s": [
+              -4.13,
+              0.45
+            ],
+            "wins_rl": "8/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "within noise / tie"
+          }
+        },
+        {
+          "pattern": "heldout_school_run",
+          "n_seeds": 15,
+          "means": {
+            "dr_ft_nom": {
+              "bl_s": 117.43,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "dr_ft_mix": {
+              "bl_s": 94.14,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_nom": {
+              "bl_s": 73.43,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_mix": {
+              "bl_s": 70.95,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "default_actuated": {
+              "bl_s": 81.39,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "rl_randmix_3seed": {
+              "bl_s": 90.06,
+              "sd_s": 2.43,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            }
+          },
+          "rl_vs_bb_opt_mix": {
+            "baseline": "bb_opt_mix",
+            "n": 15,
+            "rl_mean_s": 90.06,
+            "ref_mean_s": 70.95,
+            "delta_s": 19.11,
+            "pct_change": 26.94,
+            "ci95_s": [
+              17.39,
+              20.89
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_mix wins"
+          },
+          "rl_vs_dr_ft_mix": {
+            "baseline": "dr_ft_mix",
+            "n": 15,
+            "rl_mean_s": 90.06,
+            "ref_mean_s": 94.14,
+            "delta_s": -4.07,
+            "pct_change": -4.33,
+            "ci95_s": [
+              -5.72,
+              -2.44
+            ],
+            "wins_rl": "13/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          },
+          "rl_vs_bb_opt_nom": {
+            "baseline": "bb_opt_nom",
+            "n": 15,
+            "rl_mean_s": 90.06,
+            "ref_mean_s": 73.43,
+            "delta_s": 16.63,
+            "pct_change": 22.65,
+            "ci95_s": [
+              14.11,
+              18.95
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_nom wins"
+          },
+          "rl_vs_dr_ft_nom": {
+            "baseline": "dr_ft_nom",
+            "n": 15,
+            "rl_mean_s": 90.06,
+            "ref_mean_s": 117.43,
+            "delta_s": -27.37,
+            "pct_change": -23.31,
+            "ci95_s": [
+              -29.7,
+              -25.03
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          }
+        },
+        {
+          "pattern": "heldout_event_surge",
+          "n_seeds": 15,
+          "means": {
+            "dr_ft_nom": {
+              "bl_s": 84.59,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "dr_ft_mix": {
+              "bl_s": 90.74,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_nom": {
+              "bl_s": 53.77,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_mix": {
+              "bl_s": 55.21,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "default_actuated": {
+              "bl_s": 58.88,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "rl_randmix_3seed": {
+              "bl_s": 71.9,
+              "sd_s": 0.48,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            }
+          },
+          "rl_vs_bb_opt_mix": {
+            "baseline": "bb_opt_mix",
+            "n": 15,
+            "rl_mean_s": 71.89,
+            "ref_mean_s": 55.21,
+            "delta_s": 16.68,
+            "pct_change": 30.22,
+            "ci95_s": [
+              13.58,
+              20.48
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_mix wins"
+          },
+          "rl_vs_dr_ft_mix": {
+            "baseline": "dr_ft_mix",
+            "n": 15,
+            "rl_mean_s": 71.89,
+            "ref_mean_s": 90.74,
+            "delta_s": -18.84,
+            "pct_change": -20.77,
+            "ci95_s": [
+              -20.65,
+              -16.82
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          },
+          "rl_vs_bb_opt_nom": {
+            "baseline": "bb_opt_nom",
+            "n": 15,
+            "rl_mean_s": 71.89,
+            "ref_mean_s": 53.77,
+            "delta_s": 18.12,
+            "pct_change": 33.71,
+            "ci95_s": [
+              14.9,
+              21.6
+            ],
+            "wins_rl": "0/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_nom wins"
+          },
+          "rl_vs_dr_ft_nom": {
+            "baseline": "dr_ft_nom",
+            "n": 15,
+            "rl_mean_s": 71.89,
+            "ref_mean_s": 84.59,
+            "delta_s": -12.69,
+            "pct_change": -15.0,
+            "ci95_s": [
+              -15.92,
+              -9.48
+            ],
+            "wins_rl": "15/15",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "RL wins"
+          }
+        },
+        {
+          "pattern": "heldout_24h_unseen",
+          "n_seeds": 3,
+          "means": {
+            "dr_ft_nom": {
+              "bl_s": 113.38,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "dr_ft_mix": {
+              "bl_s": 108.09,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_nom": {
+              "bl_s": 75.92,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "bb_opt_mix": {
+              "bl_s": 64.26,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "default_actuated": {
+              "bl_s": 70.36,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            },
+            "rl_randmix_3seed": {
+              "bl_s": 123.0,
+              "sd_s": 48.9,
+              "collapsed": 0,
+              "tel": 0,
+              "col": 0,
+              "viol": 0
+            }
+          },
+          "rl_vs_bb_opt_mix": {
+            "baseline": "bb_opt_mix",
+            "n": 3,
+            "rl_mean_s": 123.0,
+            "ref_mean_s": 64.26,
+            "delta_s": 58.74,
+            "pct_change": 91.41,
+            "ci95_s": [
+              47.32,
+              65.27
+            ],
+            "wins_rl": "0/3",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_mix wins"
+          },
+          "rl_vs_dr_ft_mix": {
+            "baseline": "dr_ft_mix",
+            "n": 3,
+            "rl_mean_s": 123.0,
+            "ref_mean_s": 108.09,
+            "delta_s": 14.92,
+            "pct_change": 13.8,
+            "ci95_s": [
+              8.91,
+              25.6
+            ],
+            "wins_rl": "0/3",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "dr_ft_mix wins"
+          },
+          "rl_vs_bb_opt_nom": {
+            "baseline": "bb_opt_nom",
+            "n": 3,
+            "rl_mean_s": 123.0,
+            "ref_mean_s": 75.92,
+            "delta_s": 47.08,
+            "pct_change": 62.01,
+            "ci95_s": [
+              37.25,
+              55.11
+            ],
+            "wins_rl": "0/3",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "bb_opt_nom wins"
+          },
+          "rl_vs_dr_ft_nom": {
+            "baseline": "dr_ft_nom",
+            "n": 3,
+            "rl_mean_s": 123.0,
+            "ref_mean_s": 113.38,
+            "delta_s": 9.63,
+            "pct_change": 8.49,
+            "ci95_s": [
+              -1.3,
+              15.39
+            ],
+            "wins_rl": "1/3",
+            "bad_rl": 0,
+            "bad_ref": 0,
+            "verdict": "within noise / tie"
+          }
+        }
+      ],
+      "overall_60_1h_rl_vs": {
+        "bb_opt_mix": {
+          "baseline": "bb_opt_mix",
+          "n": 60,
+          "rl_mean_s": 77.47,
+          "ref_mean_s": 64.81,
+          "delta_s": 12.65,
+          "pct_change": 19.52,
+          "ci95_s": [
+            10.3,
+            14.84
+          ],
+          "wins_rl": "4/60",
+          "bad_rl": 0,
+          "bad_ref": 0,
+          "verdict": "bb_opt_mix wins"
+        },
+        "dr_ft_mix": {
+          "baseline": "dr_ft_mix",
+          "n": 60,
+          "rl_mean_s": 77.47,
+          "ref_mean_s": 93.16,
+          "delta_s": -15.69,
+          "pct_change": -16.84,
+          "ci95_s": [
+            -19.18,
+            -12.61
+          ],
+          "wins_rl": "58/60",
+          "bad_rl": 0,
+          "bad_ref": 0,
+          "verdict": "RL wins"
+        },
+        "bb_opt_nom": {
+          "baseline": "bb_opt_nom",
+          "n": 60,
+          "rl_mean_s": 77.47,
+          "ref_mean_s": 66.13,
+          "delta_s": 11.33,
+          "pct_change": 17.14,
+          "ci95_s": [
+            7.83,
+            14.65
+          ],
+          "wins_rl": "15/60",
+          "bad_rl": 0,
+          "bad_ref": 0,
+          "verdict": "bb_opt_nom wins"
+        },
+        "dr_ft_nom": {
+          "baseline": "dr_ft_nom",
+          "n": 60,
+          "rl_mean_s": 77.47,
+          "ref_mean_s": 94.68,
+          "delta_s": -17.21,
+          "pct_change": -18.18,
+          "ci95_s": [
+            -20.28,
+            -14.09
+          ],
+          "wins_rl": "53/60",
+          "bad_rl": 0,
+          "bad_ref": 0,
+          "verdict": "RL wins"
+        }
+      },
+      "raw_audit_totals": {
+        "total_runs_audited": 504,
+        "total_phase_changes_checked": 4516404,
+        "total_safety_violations": 0,
+        "total_collisions": 0,
+        "total_teleports": 0
+      }
+    },
+    "e5_stretch": {
+      "status": "skipped",
+      "reason": "E3+E4 consumed 6.59 h of the ~10 h compute budget; skipped E5 cleanly to prioritise full verification and live GitHub Pages publishing."
+    },
+    "by_the_numbers": {
+      "total_sim_run_rows_logged": 28203,
+      "result_csv_files_counted": 156,
+      "raw_tripinfo_xml_files_saved": 5876,
+      "distinct_seeds_in_results": 1758,
+      "rl_training_runs_timed": 21,
+      "rl_training_hours_timed": 9.01,
+      "rl_training_minutes_timed": 540.7,
+      "saved_checkpoint_zips": 374,
+      "phase_changes_raw_audited": 4548483,
+      "phase_changes_raw_audited_roundabouts": 32079,
+      "phase_changes_raw_audited_v7_e4": 4516404,
+      "unit_tests_defined": 96,
+      "git_commits": 77,
+      "git_tags": 8,
+      "git_tag_names": [
+        "v2-calibrated",
+        "v3-final-candidate",
+        "v4-chandigarh-final",
+        "v6-public",
+        "v6-public-final",
+        "v6-public-final2",
+        "v6.1",
+        "v6.2"
+      ],
+      "python_files_core": 87,
+      "python_loc_core": 34549
+    },
+    "mistakes_timeline": [
+      {
+        "version": "v2",
+        "title": "Unrealistic instant-start drivers (L1 \u2248 0.66 s \u2192 4.21 s)",
+        "what_happened": "Default SUMO drivers accelerated immediately (accel=2.6, startupDelay=0.0), making 8 s greens look artificially strong. Applying startupDelay=2\u20133 s globally doubled every headway and halved capacity.",
+        "how_caught": "Single-approach queue calibration test measured start-up lost time L1 and saturation headway h; re-calibrated to L1 \u2248 4.21 s and h \u2248 1.99 s (~1,809 veh/h/lane).",
+        "fix": "Tagged v2-calibrated and kept earlier v1 results strictly as historical context.",
+        "evidence": {
+          "hash": "42b9bcd",
+          "date": "2026-12-14",
+          "subject": "Calibrate driver start-up lost time (4.2s) & headway (2.0s), add Bangkok countdown (2.9s), collapse checks & val baselines"
+        }
+      },
+      {
+        "version": "v2/v3",
+        "title": "Per-step discrete RL chopped greens & lost to actuated",
+        "what_happened": "Stage C1 dual-ring PPO chose pairs every 2 s, chopping greens to ~9.6 s average against calibrated start-up lost time (scoring ~27\u201332 s worse than actuated in peaks, 1/3 seeds collapsed).",
+        "how_caught": "Strict checkpoint qualification rule + paired seed evaluation against tuned actuated dual-ring.",
+        "fix": "Recorded C1 dual-ring as a negative result and moved PPO outside the 1 Hz loop to cycle-level tuning (Stage D).",
+        "evidence": {
+          "hash": "d3d3bf5",
+          "date": "2026-12-14",
+          "subject": "Robustness: Stage C1 training seeds 2000 and 3000"
+        }
+      },
+      {
+        "version": "v3",
+        "title": "Correlated 10% sensor failure stranded right-turn vehicles",
+        "what_happened": "Option A vehicle-accounting recall fixed independent stop-bar misses (0 teleports, 0% cost), but when BOTH stop-bar and upstream detectors missed the same vehicle, Option A fired 0/h and teleports spiked (120/150 on 3j; 42/97 on 3\u00d72).",
+        "how_caught": "Explicit correlated-failure test (making both counters miss the same 10% of vehicles) instead of assuming independent sensors.",
+        "fix": "Added documented Safe mode (optA_m6_180: 180 s probe green on minor-6 lanes, respecting 8 s min_green), cutting correlated-failure teleports to 0/0/0/0.",
+        "evidence": {
+          "hash": "4653e07",
+          "date": "2026-12-20",
+          "subject": "Complete Goal 1 final-final evaluation on 15 fresh seeds, correlated failure test, and v3-final-candidate freeze"
+        }
+      },
+      {
+        "version": "v4",
+        "title": "Monolithic joint PPO had huge variance (6 collapses, \u00b18.6 s spread)",
+        "what_happened": "A single 357-D \u2192 85-D policy (337,067 params) controlling all 6 junctions simultaneously collapsed 6/135 times and trailed actuated (+5.86%).",
+        "how_caught": "3-seed evaluation with backlog-inclusive delay instead of reporting only best seed s630000.",
+        "fix": "Switched to parameter-shared PPO (104-D \u2192 16-D, 62,113 params, 6\u00d7 transitions/cycle), dropping delay to 49.44 \u00b1 1.39 s with 0 collapses.",
+        "evidence": {
+          "hash": "6e5efa5",
+          "date": "2026-12-21",
+          "subject": "Stage 3b/4 + 3D Demo: final verification (Gate C PASS), BB-opt honest catch, zero-CDN Three.js demo, 78/78 tests OK"
+        }
+      },
+      {
+        "version": "v4",
+        "title": "Non-AI black-box optimiser beat 3-seed RL",
+        "what_happened": "Once given the exact same tuning freedom on validation seeds, static per-scenario black-box optimisation (GridSmith OAC) beat 3-seed PPO (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
+        "how_caught": "Added equal-freedom non-AI baseline instead of comparing RL only against weak defaults.",
+        "fix": "Renamed winning controller honestly to GridSmith OAC (optimised adaptive control) \u2014 never 'AI'.",
+        "evidence": {
+          "hash": "6e5efa5",
+          "date": "2026-12-21",
+          "subject": "Stage 3b/4 + 3D Demo: final verification (Gate C PASS), BB-opt honest catch, zero-CDN Three.js demo, 78/78 tests OK"
+        }
+      },
+      {
+        "version": "v5",
+        "title": "Timing dead-tick bug & roundabout fairness starvation",
+        "what_happened": "Roundabout transition code had a dead-tick / cap-exit synchronization issue, and coordination starved a D1 morning cross-road approach.",
+        "how_caught": "Independent raw-SUMO timing audit (32,079 phase changes checked) + per-approach worst-wait breakdown.",
+        "fix": "Synchronized cap-exit transitions (0/32,079 violations) and added Rule 12 cross-road fairness guard (60 s).",
+        "evidence": {
+          "hash": "852fbd8",
+          "date": "2026-12-23",
+          "subject": "v5 Part 2b-B: 3-seed widened residual PPO trained (val 30.94+-0.78s vs bb_opt 30.02s)"
+        }
+      },
+      {
+        "version": "v6",
+        "title": "Unfair fixed-time baseline lacked lead-lag parity (34% \u2192 23%)",
+        "what_happened": "Legacy 4-phase FT could not use the same concurrent lead-lag pairs as dual-ring adaptive, inflating FT 24 h delay to 91.99 s (81.2% of the gap came from collapse hours [8,9,17,18,19,20]).",
+        "how_caught": "Gate X2 phase-parity sanity check before publishing.",
+        "fix": "Built DualRingFixedTimeGridController with equal tuning budget (324 evals/sc \u2265 bb_opt's 308): FT dropped 91.99 s \u2192 63.23 s, tightening the honest Safe mode headline gain to \u221223.16%.",
+        "evidence": {
+          "hash": "0528712",
+          "date": "2026-12-23",
+          "subject": "v6-public: dual-tab GitHub Pages 3D replay, verified counters, README, 90/90 tests"
+        }
+      },
+      {
+        "version": "v6-fix",
+        "title": "Misleading roundabout badges vs non-best FT baseline",
+        "what_happened": "Round 3's unified CSV compared roundabouts against ft_retuned_30_120 (31.04 s) instead of best validation FT ft_best_val (28.52 s), producing false 'way better' badges.",
+        "how_caught": "v6 Fix Round audit of badge baseline references.",
+        "fix": "Rebuilt claims.json strictly vs ft_best_val (0 roundabout 'way better' rows; FT wins 4/6, ties 2/6) and added tests/test_claims_badges.py to block regressions.",
+        "evidence": {
+          "hash": "c2a6c27",
+          "date": "2026-12-24",
+          "subject": "v6-fix: real GPU FPS table, sub-path proof, visibility note, decisions log"
+        }
+      },
+      {
+        "version": "v6.1",
+        "title": "Live sub-path /favicon.ico 404 & GPU canvas selector mismatch",
+        "what_happened": "Sub-path hosting requested /favicon.ico (404), rb24Best selector crashed on label text, and the minimap's 2D canvas shadowed querySelector('canvas') during WebGL checks.",
+        "how_caught": "Automated headless Chrome D3D11 check against fresh clone served at /Traffic_Management/.",
+        "fix": "Added inline SVG data-URI favicon, resilient label matching, and explicit #pane-left > canvas selector.",
+        "evidence": {
+          "hash": "e611238",
+          "date": "2026-12-24",
+          "subject": "Merge v6-minimap: v6.1 collapsible 2D minimap verified on GPU + subpath"
+        }
+      },
+      {
+        "version": "v7",
+        "title": "Missing training reward logs in v4/v5 Stage D runs",
+        "what_happened": "v4/v5 Stage D & roundabout runs saved per-checkpoint validation delay curves, but not SB3 per-episode training reward CSVs.",
+        "how_caught": "v7 E2 audit of existing training archives.",
+        "fix": "Documented honestly in E2 and added RewardLogCallback to all new v7 E3/E4 runs to record both training reward and validation delay vs steps.",
+        "evidence": {
+          "hash": "v7-rl",
+          "date": "2026-12-24",
+          "subject": "v7 RL Study & Project Showcase"
+        }
+      }
+    ],
+    "what_we_learned": [
+      "Parameter sharing was the single biggest RL win in the project: cutting the network from 357-D\u219285-D (337k params, 6 collapses, 65.99 \u00b1 8.61 s) to 104-D\u219216-D shared across all 6 junctions (62k params, 0 collapses, 49.44 \u00b1 1.39 s) gave 6\u00d7 more transitions per cycle.",
+      "On fixed nominal demand, the static black-box optimiser (GridSmith OAC) beat 3-seed PPO because BOTH search the exact same cycle-level parameter space (caps, gap, order, cycle, offsets) \u2014 and on a stationary pattern, a deterministic optimiser has zero policy variance and direct delay feedback.",
+      "Per-step discrete green/red switching (Stage C1 dual-ring) failed because calibrated drivers take ~4.2 s start-up lost time, making ~9.6 s greens deeply inefficient.",
+      "Equal-budget E3 ablations (12,800 cycles, s2b_val_5): direct+queue=51.94\u00b10.92s, residual-bb_opt=46.46\u00b10.11s, direct+delay=52.85\u00b12.78s (static bb_opt ref=46.40s).",
+      "Under unseen held-out demand (E4, 60 \u00d7 1 h runs in Safe mode): rl_randmix (3-seed mean) beat both fixed-time baselines (\u221216.84% vs dr_ft_mix, 58/60; \u221218.18% vs dr_ft_nom, 53/60), yet lost to bb_opt_mix: 77.47 s vs 64.81 s (+19.52%, 95% CI [+10.30, +14.84] s, wins 4/60, verdict: bb_opt_mix wins). Why? The 1 Hz actuated loop already absorbs surges, and bb_opt_mix also tunes green_extension_s (1.5 s, gap 2.0 s, coord_strength 0.041), which stage_d_shared PPO does not expose. On the 24 h unseen day, bb_opt_mix scored 64.26 s vs rl_randmix 123.00 s (seed 3620000 suffered long-horizon entry-backlog build-up: avg_wait \u2248 92 s but bl_delay \u2248 179 s; bb_opt_mix wins)."
+    ],
+    "strict_rule": "RL 'wins' ONLY where paired 95% CI excludes 0 against the best equal-budget baseline (no weak-baseline badges)."
   }
 }

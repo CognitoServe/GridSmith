@@ -60,6 +60,25 @@ class TestClaimsBadges(unittest.TestCase):
         self.assertIn(f"FT wins {ft_wins}/{len(rb)}", banner)
         self.assertIn(f"ties {ties}/{len(rb)}", banner)
 
+    def test_rl_study_badges_strict_when_present(self) -> None:
+        rs = self.claims.get("rl_study")
+        if not rs:
+            return
+        e4 = rs.get("e4_generalisation")
+        if e4:
+            for p in e4["patterns"]:
+                vs = p["rl_vs_bb_opt_mix"]
+                # RL may only claim 'RL wins' when CI excludes 0 AND 0 bad events
+                if vs["verdict"] == "RL wins":
+                    self.assertLess(vs["ci95_s"][1], 0.0, f"RL wins badge without CI<0 in {p['pattern']}")
+                    self.assertEqual(vs["bad_rl"], 0)
+                    self.assertEqual(vs["bad_ref"], 0)
+        # Ensure exact required claim label stays preserved
+        self.assertEqual(
+            self.claims["claim_label"],
+            "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

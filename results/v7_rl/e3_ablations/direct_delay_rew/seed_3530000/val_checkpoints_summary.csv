@@ -1,0 +1,3 @@
+ckpt,val_wait_s,val_bl_delay_s,val_tel,val_col,val_viol,val_collapsed,qualified
+e3_direct_delay_rew_76800_steps,53.02913333333334,52.46886666666666,0,0,0,0,True
+e3_direct_delay_rew_38400_steps,63.846733333333326,65.95353333333334,0,0,0,1,False

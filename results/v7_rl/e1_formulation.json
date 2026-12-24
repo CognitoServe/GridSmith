@@ -1,0 +1,182 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+  "crossings_shared_ppo": {
+    "source_env": "envs/stage_d_shared_env.py",
+    "source_train": "agents/train_stage_d_shared.py",
+    "obs_dim": 104,
+    "obs_breakdown": {
+      "own_8_movements_x6_stats": 48,
+      "junction_type_id": 3,
+      "neighbours_4_slots_x11_masked": 44,
+      "cycle_plan_backlog_context": 9
+    },
+    "act_dim": 16,
+    "act_breakdown": {
+      "movement_max_green_caps": 8,
+      "junction_gap_time": 1,
+      "ring_pair_orders": 4,
+      "cycle_delta_suggestion": 1,
+      "offset_trim_vs_base": 1,
+      "coord_strength_delta": 1
+    },
+    "parameter_sharing": "Single MlpPolicy shared across all 6 junctions (D1-D3 Dakshin 3-lane, U1-U3 Udyog 2-lane) with road-type ID + 4 masked neighbour slots",
+    "param_counts": {
+      "actor_params": 32032,
+      "critic_params": 30081,
+      "total_params": 62113
+    },
+    "reward_coefficients": {
+      "halted_weight": 1.0,
+      "excess_wait_weight": 0.08,
+      "backlog_weight": 0.35,
+      "backlog_level_weight": 0.2,
+      "residual_queue_weight": 5.0,
+      "residual_queue_threshold": 1.5,
+      "bad_event_penalty": 50.0,
+      "coop_own_weight": 0.7,
+      "coop_nbr_weight": 0.3,
+      "global_scale": -0.05
+    },
+    "ppo_hyperparams": {
+      "n_steps": 64,
+      "batch_size": 256,
+      "n_epochs": 6,
+      "learning_rate": 0.0003,
+      "gamma": 0.9,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 1.0,
+      "policy_kwargs": {
+        "net_arch": [
+          128,
+          128
+        ],
+        "log_std_init": -1.1
+      },
+      "device": "cpu",
+      "verbose": 0
+    },
+    "sim_cycles_per_seed": 25600,
+    "sb3_steps_per_seed": 153600,
+    "workers": 10,
+    "train_seeds": [
+      720000,
+      730000,
+      740000
+    ],
+    "wall_clock_min_per_seed": [
+      45.82,
+      34.85,
+      42.22
+    ],
+    "wall_clock_total_hours": 2.05
+  },
+  "crossings_joint_ppo": {
+    "source_env": "envs/stage_d_grid_env.py",
+    "source_train": "agents/train_stage_d_grid.py",
+    "obs_dim": 357,
+    "act_dim": 85,
+    "parameter_sharing": "None (one monolithic policy outputs all 6 junctions simultaneously)",
+    "param_counts": {
+      "actor_params": 179370,
+      "critic_params": 157697,
+      "total_params": 337067
+    },
+    "ppo_hyperparams": {
+      "n_steps": 64,
+      "batch_size": 128,
+      "n_epochs": 6,
+      "learning_rate": 0.0003,
+      "gamma": 0.9,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 1.0,
+      "policy_kwargs": {
+        "net_arch": [
+          256,
+          256
+        ],
+        "log_std_init": -1.1
+      },
+      "device": "cpu",
+      "verbose": 0
+    },
+    "train_seeds": [
+      620000,
+      630000,
+      640000
+    ],
+    "wall_clock_min_per_seed": [
+      34.63,
+      35.08,
+      33.82
+    ],
+    "wall_clock_total_hours": 1.73
+  },
+  "roundabouts_residual_widened_ppo": {
+    "source_env": "envs/rb6_shared_env.py",
+    "source_train": "agents/v5_part2b_train_widened_ppo.py",
+    "obs_dim": 62,
+    "act_dim": 12,
+    "parameter_sharing": "Single MlpPolicy shared across all 6 roundabouts, outputting residuals around bb_opt_widened_params.json",
+    "param_counts": {
+      "actor_params": 16536,
+      "critic_params": 15457,
+      "total_params": 31993
+    },
+    "ppo_hyperparams": {
+      "n_steps": 64,
+      "batch_size": 256,
+      "n_epochs": 6,
+      "learning_rate": 0.0002,
+      "gamma": 0.9,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 1.0,
+      "policy_kwargs": {
+        "net_arch": [
+          96,
+          96
+        ],
+        "log_std_init": -1.4
+      },
+      "device": "cpu",
+      "verbose": 0
+    },
+    "sim_cycles_per_seed": 9600,
+    "sb3_steps_per_seed": 57600,
+    "workers": 10,
+    "train_seeds": [
+      1130000,
+      1140000,
+      1150000
+    ],
+    "wall_clock_min_per_seed": [
+      11.48,
+      11.42,
+      11.45
+    ],
+    "wall_clock_total_hours": 0.57,
+    "initial_v5_wall_clock_total_hours": 0.76
+  },
+  "safety_shield": {
+    "crossings_config": "config/chandigarh_3x2.toml",
+    "roundabouts_config": "config/chandigarh_rb6.toml",
+    "yellow_s": 4,
+    "all_red_s": 2,
+    "min_green_s": 8,
+    "max_green_s": 60,
+    "spillback_threshold": 0.8,
+    "ring_full_threshold": 0.8,
+    "recall_mode_default": "accounting",
+    "accounting_timeout_s": 60,
+    "accounting_zone_m": 100.0,
+    "safe_mode_backstop": "optA_m6_180 (Option A + 180 s minor-6 probe green respecting 8 s min_green)",
+    "cross_fairness_wait_s_roundabouts": 60,
+    "time_to_teleport_s": 300,
+    "enforcement_hz": 1
+  }
+}
