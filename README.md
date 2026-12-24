@@ -30,26 +30,26 @@ In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from
 
 <!-- CLAIMS:START -->
 **Decision B (Path 1)** — generated directly from `docs/data/claims.json` (`agents/v6_build_claims.py`).
+Every badge compares strictly against the **best fixed-time plan on validation** (`crossings: dr_ft`, `roundabouts: ft_best_val`). Non-best baselines appear below with **no badge**.
 
-### 4-Phase Crossings (`v4` vs True Dual-Ring FT Phase Parity, `GATE X2`, `0` Bad Events)
+### 4-Phase Crossings (`v4` vs `dr_ft` Best Validation FT, `GATE X2`, `0` Bad Events)
 
-| Condition | Legacy 4p FT | Dual-Ring FT (`dr_ft`) | Adaptive (`bb_opt`) | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |
-|---|---:|---:|---:|---:|---:|---:|---|
-| 24 h headline (optA_only default, n=3) | 91.99 s | 63.23 s | **42.02 s** | **-33.55%** | [-22.18, -19.95] | 3/3 | `way better` |
-| 24 h headline (optA_m6_180 max-safety, n=3) | 91.99 s | 63.23 s | **48.58 s** | **-23.16%** | [-15.82, -12.42] | 3/3 | `way better` |
-| Normal Morning (m6_180, n=15) | 97.51 s | 72.89 s | **64.86 s** | **-11.02%** | [-9.64, -6.37] | 15/15 | `way better` |
-| Normal Evening (m6_180, n=15) | 94.08 s | 81.55 s | **60.55 s** | **-25.75%** | [-23.13, -18.91] | 15/15 | `way better` |
-| Normal Off-Peak (m6_180, n=15) | 41.62 s | 39.59 s | **33.47 s** | **-15.47%** | [-6.75, -5.51] | 15/15 | `way better` |
-| Random ±25% Morning (m6_180, n=10) | — | 71.91 s | **61.04 s** | **-15.11%** | [-13.27, -8.10] | 10/10 | `way better` |
-| Random ±25% Evening (m6_180, n=10) | — | 91.35 s | **62.21 s** | **-31.90%** | [-39.84, -20.45] | 10/10 | `way better` |
+| Condition | `dr_ft` (best FT) | Adaptive (`bb_opt`) | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| 24 h headline (optA_only default, n=3) | 63.23 s | **42.02 s** | **-33.55%** | [-22.18, -19.95] | 3/3 | `way better` |
+| 24 h headline (optA_m6_180 max-safety, n=3) | 63.23 s | **48.58 s** | **-23.16%** | [-15.82, -12.42] | 3/3 | `way better` |
+| Normal Morning (m6_180, n=15) | 72.89 s | **64.86 s** | **-11.02%** | [-9.64, -6.37] | 15/15 | `way better` |
+| Normal Evening (m6_180, n=15) | 81.55 s | **60.55 s** | **-25.75%** | [-23.13, -18.91] | 15/15 | `way better` |
+| Normal Off-Peak (m6_180, n=15) | 39.59 s | **33.47 s** | **-15.47%** | [-6.75, -5.51] | 15/15 | `way better` |
+| Random ±25% Morning (m6_180, n=10) | 71.91 s | **61.04 s** | **-15.11%** | [-13.27, -8.10] | 10/10 | `way better` |
+| Random ±25% Evening (m6_180, n=10) | 91.35 s | **62.21 s** | **-31.90%** | [-39.84, -20.45] | 10/10 | `way better` |
 
 - **Max-safety cost (`optA_m6_180` vs `optA_only`, 24 h):** `42.02 s` → `48.58 s` (`+6.56 s`, `+15.61%`).
 - **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `0`, `bb_opt` `42`, PPO `97`, untuned `default_actuated` `39`; **`optA_m6_180` = `0 / 0 / 0 / 0`**.
-- **Untuned / PPO 24 h references:** Crossings Round 4 untuned `default_actuated` = `57.32 s`, PPO (3-seed) = `52.69 s` (`optA_only`) / `60.85 s` (`optA_m6_180`). Roundabouts untuned `default_actuated` = `321.13 s`, PPO (3-seed) = `31.79 s`.
 - **One-junction Webster hand check:** sim **`29.89 s`** vs Webster **`26.39 s`** (ratio **`1.13`**, `1076` trips).
 - **Phase parity note:** adding lead-lag pairs cut FT 24 h delay from `91.99 s` → `63.23 s` (`81.2%` of the legacy gap came from collapse hours `[8, 9, 17, 18, 19, 20]`).
 
-### Demand Sweep — Crossings Morning (`10` fresh seeds/scale, `dr_ft` re-tuned per scale)
+### Demand Sweep — Crossings Morning (`10` fresh seeds/scale, vs `dr_ft` re-tuned per scale)
 
 | Scale | `dr_ft` Cycle | `dr_ft` Delay | Adaptive (`m6_180`) | Δ % | 95% CI (s) | Wins | Verdict |
 |---:|---:|---:|---:|---:|---:|---:|---|
@@ -58,18 +58,30 @@ In GitHub: **Settings → Pages → Build and deployment → Source: Deploy from
 | 0.75 | 140 s | 74.06 s | **62.19 s** | **-16.02%** | [-13.48, -10.08] | 10/10 | `way better` |
 | 0.90 | 140 s | 87.62 s | **79.33 s** | **-9.46%** | [-11.06, -5.78] | 10/10 | `under 10%` |
 
-### 6 Signalised Roundabouts (`v5` Round 3: *"Where adaptive does not help"*)
+### 6 Signalised Roundabouts (`v5` Round 3 vs `ft_best_val` Best Validation FT)
 
-| Condition | Fixed-Time | Adaptive (`bb_opt_widened`) | Δ % | 95% CI (s) | Wins | Verdict |
+> Roundabouts (v5, vs ft_best_val): FT wins 4/6 scenarios (24 h: 28.5 s vs 31.1 s, +8.9%, 0/3 wins) and ties 2/6 (±25% mismatch) — 0 'way better' rows.
+
+| Condition | `ft_best_val` (best FT) | Adaptive (`bb_opt_widened`) | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h vs ft_best_val (n=3) | 28.52 s | 31.06 s | +8.88% | — | 0/3 | `FT wins` |
-| 24 h vs ft_retuned_30_120 (n=3) | 31.04 s | 31.06 s | +0.05% | [-0.30, +0.50] | 2/3 | `within noise / tie` |
-| Normal Morning (n=15) | 39.21 s | 38.54 s | -1.70% | [-1.71, +0.42] | 8/15 | `within noise / tie` |
-| Normal Evening (n=15) | 40.85 s | 33.66 s | -17.58% | [-8.01, -6.37] | 15/15 | `way better` |
-| Normal Off-Peak (n=15) | 14.68 s | 19.45 s | +32.50% | [+4.52, +5.02] | 0/15 | `FT wins` |
-| 10-min Outage (FT fallback) (n=10) | 40.14 s | 41.40 s | +3.14% | [-0.67, +3.42] | 5/10 | `within noise / tie` |
-| Random ±25% Morning (n=10) | 56.51 s | 52.95 s | -6.29% | [-6.94, -0.56] | 7/10 | `under 10%` |
-| Random ±25% Evening (n=10) | 49.24 s | 39.96 s | -18.84% | [-12.43, -6.80] | 10/10 | `way better` |
+| 24 h headline (n=3) | **28.52 s** | 31.06 s | +8.88% | [+1.00, +3.86] | 0/3 | `FT wins` |
+| Normal Morning (n=15) | **35.16 s** | 38.54 s | +9.61% | [+2.11, +4.66] | 1/15 | `FT wins` |
+| Normal Evening (n=15) | **32.52 s** | 33.66 s | +3.50% | [+0.22, +2.09] | 4/15 | `FT wins` |
+| Normal Off-Peak (n=15) | **14.68 s** | 19.45 s | +32.50% | [+4.52, +5.02] | 0/15 | `FT wins` |
+| Random ±25% Morning (n=10) | **49.13 s** | 52.95 s | +7.78% | [-1.15, +7.56] | 1/10 | `within noise / tie` |
+| Random ±25% Evening (n=10) | **39.19 s** | 39.96 s | +1.96% | [-2.17, +3.29] | 2/10 | `within noise / tie` |
+
+### Reference Baselines (Labelled Only — NO Verdict Badge)
+
+| Network | Baseline | 24 h Delay | Note |
+|---|---|---:|---|
+| Crossings (v4, 24 h) | `Legacy 4-phase FT (no lead-lag)` | 91.99 s | pre-parity ref; NO badge |
+| Crossings (v4, 24 h) | `default_actuated (untuned)` | 57.32 s | untuned ref (Round 4); NO badge |
+| Crossings (v4, 24 h) | `PPO 3-seed (optA_only)` | 52.69 s | 0/3 vs bb_opt (Round 4); NO badge |
+| Crossings (v4, 24 h) | `PPO 3-seed (optA_m6_180)` | 60.85 s | 0/3 vs bb_opt (Round 4); NO badge |
+| Roundabouts (v5, 24 h) | `ft_retuned_30_120 (not best FT)` | 31.04 s | non-best FT ref; NO badge |
+| Roundabouts (v5, 24 h) | `default_actuated (untuned)` | 321.13 s | untuned ref; NO badge |
+| Roundabouts (v5, 24 h) | `PPO 3-seed (residual)` | 31.79 s | 0/3 vs bb_opt; NO badge |
 
 *Independent raw-SUMO timing audit (Roundabouts): **`0 / 32,079`** violations.*
 <!-- CLAIMS:END -->

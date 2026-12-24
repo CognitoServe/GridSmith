@@ -159,20 +159,24 @@
     <img class="sweep-img" src="./data/demand_sweep.svg" alt="Demand sweep chart comparing dual-ring fixed-time vs optimised adaptive control across scales 0.50 to 0.90" />
     <div class="tbl-wrap"><table id="tbl-sweep"></table></div>
 
-    <h3>2. Per-Scenario Wins &amp; Losses — 4-Phase Crossings (vs True Dual-Ring FT Phase Parity, 0 Bad Events)</h3>
+    <h3>2. Per-Scenario Wins &amp; Losses — 4-Phase Crossings (Strictly vs <code>dr_ft</code> Best FT)</h3>
     <div class="tbl-wrap"><table id="tbl-crossings"></table></div>
     <div id="res-safety-box" class="note-box"></div>
 
-    <h3>3. Counter-Example — 6 Signalised Roundabouts (v5 Round 3: "Where adaptive does not help")</h3>
+    <h3>3. Counter-Example — 6 Signalised Roundabouts (Strictly vs <code>ft_best_val</code> Best FT)</h3>
+    <div id="res-rb-banner" class="warn-box"></div>
     <div class="tbl-wrap"><table id="tbl-roundabouts"></table></div>
 
-    <h3>4. What This Does NOT Show</h3>
+    <h3>4. Reference Baselines (Labelled Only — NO Verdict Badge)</h3>
+    <div class="tbl-wrap"><table id="tbl-refs"></table></div>
+
+    <h3>5. What This Does NOT Show</h3>
     <div class="warn-box"><ul id="res-does-not-show" class="lim-list"></ul></div>
 
-    <h3>5. Honest Limitations</h3>
+    <h3>6. Honest Limitations</h3>
     <ul id="res-limitations" class="lim-list"></ul>
 
-    <h3>6. FAQ</h3>
+    <h3>7. FAQ</h3>
     <div class="note-box"><strong id="res-faq-q"></strong><br/><span id="res-faq-a"></span></div>
   </div>
 </div>
@@ -308,7 +312,8 @@ document.getElementById('open-subtitle').innerHTML =
   `<strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> (Dual-Ring FT) vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (optimised adaptive <code>optA_m6_180</code>, <strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).<br/>` +
   `<strong>Second Tab — Roundabouts (v5):</strong> honest counter-example — 24 h FT <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs adaptive <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).`;
 document.getElementById('rb-tab-sub').textContent = `(v5: FT ${rb24Best.ft_s.toFixed(1)}s vs ${rb24Best.adaptive_s.toFixed(1)}s)`;
-document.getElementById('rb-banner').textContent = `Roundabouts (v5, 24 h): Fixed-Time ${rb24Best.ft_s.toFixed(1)} s vs Adaptive ${rb24Best.adaptive_s.toFixed(1)} s — NO right-turn phases to skip, so adaptive does not help overall.`;
+document.getElementById('rb-banner').textContent = claims.roundabout_banner;
+document.getElementById('res-rb-banner').textContent = claims.roundabout_banner;
 document.getElementById('open-size').textContent =
   `Total bundle: ${(xMeta.total_data_mb + rbMeta.total_data_mb + 1.35).toFixed(1)} MB compressed (zero CDN) · Current clip: ${(xMeta.scenarios.morning.left.gz_mb + xMeta.scenarios.morning.right.gz_mb).toFixed(1)} MB`;
 
@@ -319,8 +324,8 @@ document.getElementById('tbl-sweep').innerHTML =
   claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : ''}${s.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(s.ci95_s)}</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') +
   `</tbody>`;
 document.getElementById('tbl-crossings').innerHTML =
-  `<thead><tr><th>Condition</th><th class="num">Legacy 4p FT</th><th class="num">Dual-Ring FT</th><th class="num">Adaptive</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.legacy_ft_s !== null ? r.legacy_ft_s.toFixed(2) + ' s' : '—'}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
+  `<thead><tr><th>Condition</th><th class="num">dr_ft (best FT)</th><th class="num">Adaptive</th><th class="num">Δ % vs dr_ft</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
   `</tbody>`;
 const cf = claims.correlated_failure_10pct;
 const ms = claims.max_safety_cost;
@@ -329,8 +334,12 @@ document.getElementById('res-safety-box').innerHTML =
   `<strong>Correlated 10% Sensor Failure Teleports (Round 4):</strong> <code>optA_only</code> FT=${cf.optA_only_teleports.ft}, bb_opt=${cf.optA_only_teleports.bb_opt}, PPO=${cf.optA_only_teleports.ppo3}, untuned default_actuated=${cf.optA_only_teleports.default_actuated_untuned} · <strong><code>optA_m6_180</code> = 0 / 0 / 0 / 0</strong>.<br/>` +
   `<strong>Phase Parity &amp; Hand Check:</strong> adding lead-lag pairs cut FT 24 h delay from ${claims.phase_parity.legacy_ft_24h_s.toFixed(2)} s → ${claims.phase_parity.dual_ring_ft_24h_s.toFixed(2)} s (${claims.phase_parity.collapse_gap_pct}% of legacy gap came from collapse hours). Webster check ratio = <strong>${claims.webster_check.ratio.toFixed(2)}</strong> (${claims.webster_check.sim_wait_s.toFixed(2)} s vs ${claims.webster_check.webster_delay_s.toFixed(2)} s).`;
 document.getElementById('tbl-roundabouts').innerHTML =
-  `<thead><tr><th>Condition</th><th class="num">Fixed-Time</th><th class="num">Adaptive (widened)</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  `<thead><tr><th>Condition</th><th class="num">ft_best_val (best FT)</th><th class="num">Adaptive (widened)</th><th class="num">Δ % vs ft_best_val</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
   claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
+  `</tbody>`;
+document.getElementById('tbl-refs').innerHTML =
+  `<thead><tr><th>Network</th><th>Baseline</th><th class="num">24 h Delay</th><th>Note</th></tr></thead><tbody>` +
+  claims.reference_baselines.map(r => `<tr><td>${r.network}</td><td><code>${r.baseline}</code></td><td class="num">${r.delay_s.toFixed(2)} s</td><td>${r.note}</td></tr>`).join('') +
   `</tbody>`;
 document.getElementById('res-does-not-show').innerHTML = claims.does_not_show.map(x => `<li>${x}</li>`).join('');
 document.getElementById('res-limitations').innerHTML = claims.limitations.map(x => `<li>${x}</li>`).join('');
