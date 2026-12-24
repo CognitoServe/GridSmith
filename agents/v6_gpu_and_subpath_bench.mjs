@@ -88,6 +88,7 @@ try {
   await cdp('Runtime.enable');
   await cdp('Network.enable');
   await cdp('Page.enable');
+  failedReqs.length = 0; consoleErrors.length = 0; loadedReqs.length = 0;
   await cdp('Page.reload', { ignoreCache: true });
 
   // Wait for app ready
@@ -99,7 +100,14 @@ try {
     } catch {}
     await sleep(300);
   }
-  if (!ready) throw new Error('App never became ready');
+  if (!ready) {
+    console.log('DIAG consoleErrors:', consoleErrors);
+    console.log('DIAG failedReqs:', failedReqs);
+    console.log('DIAG loadedReqs:', loadedReqs.slice(0, 25));
+    const html = await evalJs('document.body ? document.body.innerText.slice(0, 400) : "NO_BODY"').catch(e => String(e));
+    console.log('DIAG body:', html);
+    throw new Error('App never became ready');
+  }
 
   // Inspect GPU renderer string
   const gpuInfo = await evalJs(`(() => {
