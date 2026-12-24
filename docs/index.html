@@ -88,6 +88,18 @@
   .kb-item { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 5px 8px; }
   kbd { background: #0f172a; border: 1px solid #64748b; border-radius: 4px; padding: 1px 5px; font-size: 10.5px; font-weight: 700; color: #7dd3fc; }
   .loading-bar { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); display: none; align-items: center; justify-content: center; z-index: 20; font-size: 14px; font-weight: 700; color: #7dd3fc; }
+  .mm-wrap { position: absolute; bottom: 10px; left: 10px; z-index: 7; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148,163,184,0.38); border-radius: 9px; backdrop-filter: blur(5px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); user-select: none; }
+  .mm-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 7px; border-bottom: 1px solid rgba(148,163,184,0.22); }
+  .mm-title { font-size: 9.5px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+  .mm-tgl { background: rgba(51,65,85,0.8); color: #f8fafc; border: 1px solid #475569; border-radius: 4px; padding: 1px 5px; font-size: 9.5px; line-height: 1.2; cursor: pointer; }
+  .mm-body { padding: 4px 5px 5px; position: relative; }
+  .mm-canvas { display: block; width: 196px; height: 156px; border-radius: 5px; cursor: pointer; }
+  .mm-leg { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 8.5px; color: #cbd5e1; margin-top: 3px; white-space: nowrap; }
+  .mm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 2px; vertical-align: middle; }
+  .mm-tip { position: absolute; display: none; pointer-events: none; background: rgba(2,6,23,0.94); border: 1px solid #38bdf8; color: #f8fafc; border-radius: 6px; padding: 3px 7px; font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 9; }
+  .mm-wrap.collapsed .mm-body, .mm-wrap.collapsed .mm-title { display: none; }
+  .mm-wrap.collapsed .mm-hdr { border-bottom: none; padding: 4px 6px; }
+  .mm-wrap.collapsed .mm-tgl::after { content: ' Map'; }
   @media (max-width: 820px) {
     body { height: auto; min-height: 100vh; overflow-y: auto; }
     .views { grid-template-columns: 1fr; grid-template-rows: 42vh 42vh; flex: none; }
@@ -96,6 +108,7 @@
     .controls { padding: 6px; gap: 4px; }
     .stat { min-width: 42px; }
     .stat .v { font-size: 11.5px; }
+    .mm-canvas { width: 154px; height: 122px; }
   }
 </style>
 <script type="importmap">
@@ -139,6 +152,7 @@
       <div class="kb-item"><kbd>1</kbd>–<kbd>4</kbd> Speed (1×/2×/5×/10×)</div>
       <div class="kb-item"><kbd>C</kbd> Cycle camera</div>
       <div class="kb-item"><kbd>M</kbd> Same Car ride-along</div>
+      <div class="kb-item"><kbd>N</kbd> Toggle minimap</div>
       <div class="kb-item"><kbd>?</kbd> Toggle this help</div>
       <div class="kb-item"><kbd>Esc</kbd> Close dialogs</div>
     </div>
@@ -220,6 +234,14 @@
         <div class="stat"><div class="v" id="l-st">0</div><div class="k">Stuck</div></div>
       </div>
     </div>
+    <div class="mm-wrap" id="mm-wrap-left">
+      <div class="mm-hdr"><span class="mm-title">Simulated network (6 junctions)</span><button class="mm-tgl" id="mm-tgl-left" title="Toggle minimap (N)">−</button></div>
+      <div class="mm-body">
+        <canvas class="mm-canvas" id="mm-canvas-left" width="196" height="156"></canvas>
+        <div class="mm-leg" id="mm-leg-left"></div>
+        <div class="mm-tip" id="mm-tip-left"></div>
+      </div>
+    </div>
   </div>
   <div class="pane" id="pane-right">
     <div class="hud">
@@ -229,6 +251,14 @@
         <div class="stat"><div class="v" id="r-cw">0</div><div class="k">Waiting</div></div>
         <div class="stat"><div class="v" id="r-th">0</div><div class="k">Through</div></div>
         <div class="stat"><div class="v" id="r-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+    <div class="mm-wrap" id="mm-wrap-right">
+      <div class="mm-hdr"><span class="mm-title">Simulated network (6 junctions)</span><button class="mm-tgl" id="mm-tgl-right" title="Toggle minimap (N)">−</button></div>
+      <div class="mm-body">
+        <canvas class="mm-canvas" id="mm-canvas-right" width="196" height="156"></canvas>
+        <div class="mm-leg" id="mm-leg-right"></div>
+        <div class="mm-tip" id="mm-tip-right"></div>
       </div>
     </div>
   </div>
@@ -300,6 +330,18 @@ function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, 
 const claims = await (await fetch('./data/claims.json')).json();
 const xMeta = await (await fetch('./data/x_meta.json')).json();
 const rbMeta = await (await fetch('./data/meta.json')).json();
+const mmStats = await (await fetch('./data/minimap_stats.json')).json();
+const J_IDS = ['D1', 'D2', 'D3', 'U1', 'U2', 'U3'];
+const APP_DIRS = [[-1, -1], [1, 1], [-1, 1], [1, -1]]; // [NW, SE, NE, SW] offset directions on schematic canvas
+const MM_GREEN_MAX = mmStats.thresholds.green_max;
+const MM_AMBER_MAX = mmStats.thresholds.amber_max;
+for (const legId of ['mm-leg-left', 'mm-leg-right']) {
+  document.getElementById(legId).innerHTML =
+    `<span><i class="mm-dot" style="background:#22c55e"></i>0–${MM_GREEN_MAX}</span>` +
+    `<span><i class="mm-dot" style="background:#f59e0b"></i>${MM_GREEN_MAX + 1}–${MM_AMBER_MAX}</span>` +
+    `<span><i class="mm-dot" style="background:#ef4444"></i>${MM_AMBER_MAX + 1}+</span>` +
+    `<span style="color:#38bdf8">◎ cam</span>`;
+}
 
 // Populate ALL text/numbers strictly from claims.json (never hand-typed!)
 document.getElementById('open-claim').innerHTML = `${claims.claim_label}<br/><strong>Simulation, not real traffic.</strong> · © OpenStreetMap contributors (ODbL)`;
@@ -637,7 +679,150 @@ const right = createSceneView(document.getElementById('pane-right'));
 const cacheGeom = {}, cacheStream = {};
 let activeTab = 'crossings', activeSc = 'morning';
 let curGeom = null, curMeta = null, leftData = null, rightData = null;
-let camMode = 'tilt', droneAngle = 0.25, playTimeSec = 0.0, playing = false, speed = 2, lastTs = 0, fpsEst = 60, lastFpsPaint = 0;
+let camMode = 'tilt', droneAngle = 0.25, playTimeSec = 0.0, playing = false, speed = 2, lastTs = 0, fpsEst = 60, lastFpsPaint = 0, lastMmPaint = 0;
+let mmCollapsed = window.innerWidth <= 820;
+const mmState = { left: { nodes: {}, tls: {}, nearest: 'D2', secIdx: 0 }, right: { nodes: {}, tls: {}, nearest: 'D2', secIdx: 0 } };
+const mmHover = { left: null, right: null };
+
+function applyMmCollapse() {
+  for (const side of ['left', 'right']) {
+    document.getElementById(`mm-wrap-${side}`).classList.toggle('collapsed', mmCollapsed);
+    document.getElementById(`mm-tgl-${side}`).textContent = mmCollapsed ? '🗺' : '−';
+  }
+}
+applyMmCollapse();
+
+function getSideJunctionStat(side, jid, secIdx) {
+  const src = (activeTab === 'crossings') ? mmStats.crossings[activeSc][side] : mmStats.roundabouts[side];
+  const arr = src && src[jid];
+  if (!arr || !arr.length) return [0, 0];
+  const i = Math.max(0, Math.min(arr.length - 1, secIdx));
+  return arr[i]; // [cars_waiting, avg_wait_ds]
+}
+
+function drawMinimapSide(side, view, stream, fIdx) {
+  if (mmCollapsed || !curGeom || !stream) return;
+  const cv = document.getElementById(`mm-canvas-${side}`);
+  const ctx = cv.getContext('2d');
+  const cw = cv.width, ch = cv.height;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, cw, ch);
+
+  const b = view.getBounds();
+  const scale = Math.min((cw - 30) / b.span, (ch - 30) / b.span);
+  const tx = (wx) => cw * 0.5 + (wx - b.cx) * scale;
+  const ty = (wy) => ch * 0.5 - (wy + b.cz) * scale;
+
+  // Schematic road lines from real geometry
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const ln of curGeom.lanes) {
+    if (ln.idx !== 0 || ln.is_ring || ln.pts.length < 2) continue;
+    ctx.moveTo(tx(ln.pts[0][0]), ty(ln.pts[0][1]));
+    for (let i = 1; i < ln.pts.length; i++) ctx.lineTo(tx(ln.pts[i][0]), ty(ln.pts[i][1]));
+  }
+  ctx.stroke();
+
+  // Nearest junction to current camera target
+  const tgtX = view.controls.target.x, tgtY = -view.controls.target.z;
+  let nearest = 'D1', bestD = Infinity;
+  for (const jid of J_IDS) {
+    const j = curGeom.roundabouts[jid];
+    if (!j) continue;
+    const d = Math.hypot(j.x - tgtX, j.y - tgtY);
+    if (d < bestD) { bestD = d; nearest = jid; }
+  }
+
+  const f0 = stream.frames[fIdx];
+  const secIdx = Math.floor(fIdx / stream.hz);
+  const st = mmState[side];
+  st.nearest = nearest; st.secIdx = secIdx; st.nodes = {}; st.tls = {};
+
+  for (let ji = 0; ji < J_IDS.length; ji++) {
+    const jid = J_IDS[ji];
+    const j = curGeom.roundabouts[jid];
+    if (!j) continue;
+    const px = tx(j.x), py = ty(j.y);
+    const [qWait, awDs] = getSideJunctionStat(side, jid, secIdx);
+    const ringCol = qWait <= MM_GREEN_MAX ? '#22c55e' : (qWait <= MM_AMBER_MAX ? '#f59e0b' : '#ef4444');
+    st.nodes[jid] = { px, py, qWait, avgWaitS: +(awDs / 10.0).toFixed(1) };
+
+    // Highlight nearest-to-camera junction
+    if (jid === nearest) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Queue ring colour (fixed thresholds)
+    ctx.fillStyle = (j.island_r > 0) ? '#14532d' : '#1e293b';
+    ctx.strokeStyle = ringCol;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px, py, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 4 live approach signal dots — EXACT SAME tlsCodeAt(f0, ji * 4 + ei) as 3D heads!
+    const jTls = [];
+    for (let ei = 0; ei < 4; ei++) {
+      const code = tlsCodeAt(f0, ji * 4 + ei);
+      jTls.push(code);
+      const [ox, oy] = APP_DIRS[ei];
+      const dx = ox * 6.5, dy = oy * 6.5;
+      ctx.fillStyle = code === 0 ? '#ff2222' : (code === 1 ? '#ffe01b' : '#22ff66');
+      ctx.beginPath(); ctx.arc(px + dx, py - dy, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+    st.tls[jid] = jTls;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(jid, px, py);
+  }
+
+  // Update tooltip live if hovering/tapped
+  const tip = document.getElementById(`mm-tip-${side}`);
+  const hJ = mmHover[side];
+  if (hJ && st.nodes[hJ]) {
+    const nd = st.nodes[hJ];
+    tip.textContent = `${hJ} · Waiting: ${nd.qWait} · Avg wait: ${nd.avgWaitS.toFixed(1)}s`;
+    tip.style.display = 'block';
+    tip.style.left = `${Math.max(4, Math.min(cw - 140, nd.px - 50))}px`;
+    tip.style.top = `${Math.max(4, nd.py - 28)}px`;
+  } else {
+    tip.style.display = 'none';
+  }
+}
+
+function bindMinimapEvents(side) {
+  const cv = document.getElementById(`mm-canvas-${side}`);
+  const hitTest = (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (cv.width / rect.width);
+    const my = (ev.clientY - rect.top) * (cv.height / rect.height);
+    let best = null, bestD = 18;
+    for (const [jid, nd] of Object.entries(mmState[side].nodes)) {
+      const d = Math.hypot(nd.px - mx, nd.py - my);
+      if (d < bestD) { bestD = d; best = jid; }
+    }
+    return best;
+  };
+  cv.addEventListener('pointermove', (ev) => { mmHover[side] = hitTest(ev); drawMinimapSide(side, side === 'left' ? left : right, side === 'left' ? leftData : rightData, Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10)))); });
+  cv.addEventListener('pointerleave', () => { mmHover[side] = null; document.getElementById(`mm-tip-${side}`).style.display = 'none'; });
+  cv.addEventListener('click', (ev) => {
+    const jid = hitTest(ev);
+    if (jid) {
+      mmHover[side] = jid;
+      setCam('rb', jid);
+      document.getElementById('sel-rb').value = jid;
+      drawMinimapSide('left', left, leftData, Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10))));
+      drawMinimapSide('right', right, rightData, Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10))));
+    }
+  });
+  document.getElementById(`mm-tgl-${side}`).onclick = () => { mmCollapsed = !mmCollapsed; applyMmCollapse(); lastMmPaint = 0; };
+}
+bindMinimapEvents('left');
+bindMinimapEvents('right');
 
 async function getGeom(url) { if (!cacheGeom[url]) cacheGeom[url] = await (await fetch(url)).json(); return cacheGeom[url]; }
 async function getStream(url) { if (!cacheStream[url]) cacheStream[url] = await loadGzipBinary(url); return cacheStream[url]; }
@@ -748,6 +933,12 @@ function renderAt(tSec, nowMs) {
   document.getElementById('r-st').textContent = rr.frame.stuck;
   document.getElementById('scrubber').value = fIdx;
   document.getElementById('clock').textContent = `${fmtTime(playTimeSec)} / ${fmtTime(curMeta.total_s)}`;
+  // Minimap strictly throttled to <= 10 Hz (100 ms min interval)
+  if (nowMs === 0 || nowMs - lastMmPaint >= 100) {
+    lastMmPaint = nowMs;
+    drawMinimapSide('left', left, leftData, fIdx);
+    drawMinimapSide('right', right, rightData, fIdx);
+  }
 }
 function animate(ts) {
   requestAnimationFrame(animate);
@@ -800,6 +991,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '4') document.querySelector('[data-spd="10"]').click();
   else if (e.key.toLowerCase() === 'c') setCam(camCycle[(camCycle.indexOf(camMode) + 1) % camCycle.length]);
   else if (e.key.toLowerCase() === 'm') setCam('ride');
+  else if (e.key.toLowerCase() === 'n') { mmCollapsed = !mmCollapsed; applyMmCollapse(); lastMmPaint = 0; }
   else if (e.key === '?') { const el = document.getElementById('help-modal'); el.style.display = el.style.display === 'flex' ? 'none' : 'flex'; }
   else if (e.key === 'Escape') {
     document.getElementById('results-modal').style.display = 'none';
@@ -807,7 +999,33 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-window.__V6_DEMO__ = { isReady: true, switchView, setCam, getFps: () => Math.round(fpsEst) };
+window.__V6_DEMO__ = {
+  isReady: true, switchView, setCam,
+  getFps: () => Math.round(fpsEst),
+  getMinimapState: (side) => ({
+    collapsed: mmCollapsed,
+    nearest: mmState[side].nearest,
+    secIdx: mmState[side].secIdx,
+    nodes: mmState[side].nodes,
+    tls: mmState[side].tls,
+  }),
+  getTlsCodesAtCurrentFrame: (side) => {
+    const s = side === 'left' ? leftData : rightData;
+    const fIdx = Math.min(s.totalFrames - 1, Math.floor(playTimeSec * s.hz));
+    const f0 = s.frames[fIdx];
+    const out = {};
+    for (let ji = 0; ji < J_IDS.length; ji++) {
+      out[J_IDS[ji]] = [0, 1, 2, 3].map(ei => tlsCodeAt(f0, ji * 4 + ei));
+    }
+    return out;
+  },
+  setHover: (side, jid) => {
+    mmHover[side] = jid;
+    const fIdx = Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10)));
+    drawMinimapSide(side, side === 'left' ? left : right, side === 'left' ? leftData : rightData, fIdx);
+    return document.getElementById(`mm-tip-${side}`).textContent;
+  },
+};
 </script>
 </body>
 </html>
