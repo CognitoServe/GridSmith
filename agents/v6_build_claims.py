@@ -42,6 +42,7 @@ RB_ALL_CSV = ROOT / "results" / "v5_roundabouts" / "round3" / "part4_all_runs.cs
 RB_24H_CSV = ROOT / "results" / "v5_roundabouts" / "round3" / "part4_24h_runs.csv"
 RB_AUDIT_CSV = ROOT / "results" / "v5_roundabouts" / "round3" / "part1_independent_raw_audit.csv"
 DOCS_DATA = ROOT / "docs" / "data"
+BRANDING_PATH = DOCS_DATA / "branding.json"
 
 
 def _paired_bootstrap_ci(a: np.ndarray, b: np.ndarray, n_boot: int = 10000, seed: int = 42) -> dict[str, Any]:
@@ -92,6 +93,7 @@ def build_claims() -> dict[str, Any]:
     rb_all = pd.read_csv(RB_ALL_CSV)
     rb_24_df = pd.read_csv(RB_24H_CSV)
     rb_audit = pd.read_csv(RB_AUDIT_CSV)
+    brand = json.loads(BRANDING_PATH.read_text(encoding="utf-8"))
 
     # Programmatic decision (A / B / C)
     main_ok = bool(x2["gate_x2_pass_24h_m6_180"] and x2["gate_x2_pass_morning_m6_180"] and webster["believable_range_0_7_to_1_4"])
@@ -227,11 +229,11 @@ def build_claims() -> dict[str, Any]:
     reference_baselines = [
         {"network": "Crossings (v4, 24 h)", "baseline": "Legacy 4-phase FT (no lead-lag)", "delay_s": round(h24_optA["old_4p_ft_24h_s"], 2), "note": "pre-parity ref; NO badge", "verdict": None},
         {"network": "Crossings (v4, 24 h)", "baseline": "default_actuated (untuned)", "delay_s": round(r4_24_opt["default_actuated"], 2), "note": "untuned ref (Round 4); NO badge", "verdict": None},
-        {"network": "Crossings (v4, 24 h)", "baseline": "PPO 3-seed (optA_only)", "delay_s": round(r4_24_opt["ppo3"], 2), "note": "0/3 vs bb_opt (Round 4); NO badge", "verdict": None},
-        {"network": "Crossings (v4, 24 h)", "baseline": "PPO 3-seed (optA_m6_180)", "delay_s": round(r4_24_m6["ppo3"], 2), "note": "0/3 vs bb_opt (Round 4); NO badge", "verdict": None},
+        {"network": "Crossings (v4, 24 h)", "baseline": f"{brand['learned_policy']} (optA_only)", "delay_s": round(r4_24_opt["ppo3"], 2), "note": "0/3 vs OAC (Round 4); NO badge", "verdict": None},
+        {"network": "Crossings (v4, 24 h)", "baseline": f"{brand['learned_policy']} ({brand['safe_mode']})", "delay_s": round(r4_24_m6["ppo3"], 2), "note": "0/3 vs OAC (Round 4); NO badge", "verdict": None},
         {"network": "Roundabouts (v5, 24 h)", "baseline": "ft_retuned_30_120 (not best FT)", "delay_s": round(rb_24_means["ft_retuned_30_120"], 2), "note": "non-best FT ref; NO badge", "verdict": None},
         {"network": "Roundabouts (v5, 24 h)", "baseline": "default_actuated (untuned)", "delay_s": round(rb_24_means["default_actuated"], 2), "note": "untuned ref; NO badge", "verdict": None},
-        {"network": "Roundabouts (v5, 24 h)", "baseline": "PPO 3-seed (residual)", "delay_s": round(rb_ppo3_24h, 2), "note": "0/3 vs bb_opt; NO badge", "verdict": None},
+        {"network": "Roundabouts (v5, 24 h)", "baseline": f"{brand['learned_policy']} (residual)", "delay_s": round(rb_ppo3_24h, 2), "note": "0/3 vs OAC; NO badge", "verdict": None},
     ]
 
     # Roundabouts banner summary computed directly from rb_rows
@@ -251,16 +253,17 @@ def build_claims() -> dict[str, Any]:
     rb_audit_changes = int(rb_audit["phase_changes_checked"].sum())
 
     claims: dict[str, Any] = {
+        "branding": {k: brand[k] for k in ("project", "controller", "controller_short", "safe_mode", "learned_policy", "fixed_time_baseline")},
         "claim_label": CLAIM_LABEL,
         "decision": decision,
         "path_taken": path_taken,
         "best_ft_baselines": {"crossings": "dr_ft", "roundabouts": "ft_best_val"},
-        "winner_name": "optimised adaptive control",
+        "winner_name": brand["controller"],
         "winner_note": (
-            f"Named 'optimised adaptive control', NOT 'AI', because the non-AI black-box optimiser "
-            f"beat 3-seed parameter-shared PPO over 24 h ({r4_24_opt['bb_opt_coord_actuated']:.2f} s vs "
+            f"{brand['controller']} is a non-AI black-box-optimised controller (NOT called 'AI'). "
+            f"It outperformed {brand['learned_policy']} over 24 h ({r4_24_opt['bb_opt_coord_actuated']:.2f} s vs "
             f"{r4_24_opt['ppo3']:.2f} s optA_only; {r4_24_m6['bb_opt_coord_actuated']:.2f} s vs "
-            f"{r4_24_m6['ppo3']:.2f} s optA_m6_180; 0/3 PPO wins)."
+            f"{r4_24_m6['ppo3']:.2f} s {brand['safe_mode']}; 0/3 RL wins)."
         ),
         "way_better_rule": (
             "Badge comparisons are STRICTLY vs the best validation fixed-time plan "
@@ -337,14 +340,26 @@ def build_claims() -> dict[str, Any]:
 
 
 def render_readme_block(c: dict[str, Any]) -> str:
+    b = c["branding"]
+    h24 = next(r for r in c["crossings_table"] if "optA_m6_180 max-safety" in r["label"])
+    rb24 = next(r for r in c["roundabouts_table"] if "24 h" in r["label"])
+    sw90 = next(s for s in c["demand_sweep"] if abs(s["scale"] - 0.90) < 0.01)
     lines = [
         "<!-- CLAIMS:START -->",
-        f"**Decision {c['decision']} ({c['path_taken']})** — generated directly from `docs/data/claims.json` (`agents/v6_build_claims.py`).",
-        "Every badge compares strictly against the **best fixed-time plan on validation** (`crossings: dr_ft`, `roundabouts: ft_best_val`). Non-best baselines appear below with **no badge**.",
+        f"*(Auto-synced from `docs/data/claims.json` via `agents/v6_build_claims.py` — Decision {c['decision']} / {c['path_taken']}.)*",
         "",
-        "### 4-Phase Crossings (`v4` vs `dr_ft` Best Validation FT, `GATE X2`, `0` Bad Events)",
+        f"1. **4-phase crossings (24 h, {b['safe_mode']}):** **{b['controller_short']}** cuts backlog-inclusive delay from **{h24['dr_ft_s']:.1f} s → {h24['adaptive_s']:.1f} s** (**`{h24['pct_change']:+.2f}%`**, 95% CI `[{h24['ci95_s'][0]:+.2f}, {h24['ci95_s'][1]:+.2f}] s`, `{h24['wins']}` wins, `0` bad events) vs {b['fixed_time_baseline']} (`dr_ft`).",
+        f"2. **Signalised roundabouts (24 h):** **{b['fixed_time_baseline']} (`ft_best_val`) wins `{sum(1 for r in c['roundabouts_table'] if r['verdict']=='FT wins')}/{len(c['roundabouts_table'])}` scenarios** (24 h: **`{rb24['ft_s']:.1f} s` vs `{rb24['adaptive_s']:.1f} s`**, `{rb24['pct_change']:+.2f}%`, `{rb24['wins']}` wins) — **`0` `way better` rows**.",
+        f"3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`{sw90['pct_change']:+.2f}%`**, `{sw90['wins']}` wins) as queues saturate.",
         "",
-        "| Condition | `dr_ft` (best FT) | Adaptive (`bb_opt`) | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |",
+        "![Per-scenario delay reduction: Crossings vs Roundabouts](docs/data/per_scenario_gains.svg)",
+        "",
+        "![Demand sweep chart](docs/data/demand_sweep.svg)",
+        "",
+        "<details>",
+        "<summary><strong>Full 4-Phase Crossings Table (strictly vs <code>dr_ft</code> best validation FT)</strong></summary>",
+        "",
+        "| Condition | `dr_ft` (best FT) | GridSmith OAC | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |",
         "|---|---:|---:|---:|---:|---:|---|",
     ]
     for r in c["crossings_table"]:
@@ -352,14 +367,17 @@ def render_readme_block(c: dict[str, Any]) -> str:
         lines.append(f"| {r['label']} | {r['dr_ft_s']:.2f} s | **{r['adaptive_s']:.2f} s** | **{r['pct_change']:+.2f}%** | {ci} | {r['wins']} | `{r['verdict']}` |")
     lines += [
         "",
-        f"- **Max-safety cost (`optA_m6_180` vs `optA_only`, 24 h):** `{c['max_safety_cost']['optA_only_24h_s']:.2f} s` → `{c['max_safety_cost']['optA_m6_180_24h_s']:.2f} s` (`+{c['max_safety_cost']['extra_wait_s']:.2f} s`, `+{c['max_safety_cost']['extra_wait_pct']:.2f}%`).",
-        f"- **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `{c['correlated_failure_10pct']['optA_only_teleports']['ft']}`, `bb_opt` `{c['correlated_failure_10pct']['optA_only_teleports']['bb_opt']}`, PPO `{c['correlated_failure_10pct']['optA_only_teleports']['ppo3']}`, untuned `default_actuated` `{c['correlated_failure_10pct']['optA_only_teleports']['default_actuated_untuned']}`; **`optA_m6_180` = `0 / 0 / 0 / 0`**.",
+        f"- **{b['safe_mode']} cost (`optA_m6_180` vs `optA_only`, 24 h):** `{c['max_safety_cost']['optA_only_24h_s']:.2f} s` → `{c['max_safety_cost']['optA_m6_180_24h_s']:.2f} s` (`+{c['max_safety_cost']['extra_wait_s']:.2f} s`, `+{c['max_safety_cost']['extra_wait_pct']:.2f}%`).",
+        f"- **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `{c['correlated_failure_10pct']['optA_only_teleports']['ft']}`, OAC `{c['correlated_failure_10pct']['optA_only_teleports']['bb_opt']}`, RL `{c['correlated_failure_10pct']['optA_only_teleports']['ppo3']}`, untuned `default_actuated` `{c['correlated_failure_10pct']['optA_only_teleports']['default_actuated_untuned']}`; **`{b['safe_mode']}` = `0 / 0 / 0 / 0`**.",
         f"- **One-junction Webster hand check:** sim **`{c['webster_check']['sim_wait_s']:.2f} s`** vs Webster **`{c['webster_check']['webster_delay_s']:.2f} s`** (ratio **`{c['webster_check']['ratio']:.2f}`**, `{c['webster_check']['n_trips']}` trips).",
-        f"- **Phase parity note:** adding lead-lag pairs cut FT 24 h delay from `{c['phase_parity']['legacy_ft_24h_s']:.2f} s` → `{c['phase_parity']['dual_ring_ft_24h_s']:.2f} s` (`{c['phase_parity']['collapse_gap_pct']:.1f}%` of the legacy gap came from collapse hours `{c['phase_parity']['collapse_hours']}`).",
+        f"- **Phase parity note:** adding lead-lag pairs cut FT 24 h delay from `{c['phase_parity']['legacy_ft_24h_s']:.2f} s` → `{c['phase_parity']['dual_ring_ft_24h_s']:.2f} s` (`{c['phase_parity']['collapse_gap_pct']:.1f}%` of legacy gap came from collapse hours `{c['phase_parity']['collapse_hours']}`).",
         "",
-        "### Demand Sweep — Crossings Morning (`10` fresh seeds/scale, vs `dr_ft` re-tuned per scale)",
+        "</details>",
         "",
-        "| Scale | `dr_ft` Cycle | `dr_ft` Delay | Adaptive (`m6_180`) | Δ % | 95% CI (s) | Wins | Verdict |",
+        "<details>",
+        "<summary><strong>Full Demand Sweep Table (10 fresh seeds/scale, vs <code>dr_ft</code>)</strong></summary>",
+        "",
+        "| Scale | `dr_ft` Cycle | `dr_ft` Delay | GridSmith OAC | Δ % | 95% CI (s) | Wins | Verdict |",
         "|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for s in c["demand_sweep"]:
@@ -367,11 +385,14 @@ def render_readme_block(c: dict[str, Any]) -> str:
         lines.append(f"| {s['scale']:.2f} | {s['dr_ft_cyc_s']} s | {s['dr_ft_bl_s']:.2f} s | **{s['adaptive_m6_180_bl_s']:.2f} s** | **{s['pct_change']:+.2f}%** | {ci} | {s['wins']} | `{s['verdict']}` |")
     lines += [
         "",
-        "### 6 Signalised Roundabouts (`v5` Round 3 vs `ft_best_val` Best Validation FT)",
+        "</details>",
+        "",
+        "<details>",
+        "<summary><strong>Full 6 Signalised Roundabouts Table (strictly vs <code>ft_best_val</code>)</strong></summary>",
         "",
         f"> {c['roundabout_banner']}",
         "",
-        "| Condition | `ft_best_val` (best FT) | Adaptive (`bb_opt_widened`) | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |",
+        "| Condition | `ft_best_val` (best FT) | GridSmith OAC | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |",
         "|---|---:|---:|---:|---:|---:|---|",
     ]
     for r in c["roundabouts_table"]:
@@ -379,7 +400,12 @@ def render_readme_block(c: dict[str, Any]) -> str:
         lines.append(f"| {r['label']} | **{r['ft_s']:.2f} s** | {r['adaptive_s']:.2f} s | {r['pct_change']:+.2f}% | {ci} | {r['wins']} | `{r['verdict']}` |")
     lines += [
         "",
-        "### Reference Baselines (Labelled Only — NO Verdict Badge)",
+        f"*Independent raw-SUMO timing audit (Roundabouts): **`{c['roundabout_raw_audit']['violations']} / {c['roundabout_raw_audit']['phase_changes_checked']:,}`** violations.*",
+        "",
+        "</details>",
+        "",
+        "<details>",
+        "<summary><strong>Reference Baselines (Labelled Only — NO Verdict Badge)</strong></summary>",
         "",
         "| Network | Baseline | 24 h Delay | Note |",
         "|---|---|---:|---|",
@@ -388,7 +414,7 @@ def render_readme_block(c: dict[str, Any]) -> str:
         lines.append(f"| {ref['network']} | `{ref['baseline']}` | {ref['delay_s']:.2f} s | {ref['note']} |")
     lines += [
         "",
-        f"*Independent raw-SUMO timing audit (Roundabouts): **`{c['roundabout_raw_audit']['violations']} / {c['roundabout_raw_audit']['phase_changes_checked']:,}`** violations.*",
+        "</details>",
         "<!-- CLAIMS:END -->",
     ]
     return "\n".join(lines)

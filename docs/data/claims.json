@@ -1,4 +1,12 @@
 {
+  "branding": {
+    "project": "GridSmith",
+    "controller": "GridSmith OAC (Optimised Adaptive Control)",
+    "controller_short": "GridSmith OAC",
+    "safe_mode": "Safe mode",
+    "learned_policy": "GridSmith-RL (experimental, not used in the demo)",
+    "fixed_time_baseline": "Current-style fixed-time (assumed)"
+  },
   "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
   "decision": "B",
   "path_taken": "Path 1",
@@ -6,8 +14,8 @@
     "crossings": "dr_ft",
     "roundabouts": "ft_best_val"
   },
-  "winner_name": "optimised adaptive control",
-  "winner_note": "Named 'optimised adaptive control', NOT 'AI', because the non-AI black-box optimiser beat 3-seed parameter-shared PPO over 24 h (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s optA_m6_180; 0/3 PPO wins).",
+  "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
+  "winner_note": "GridSmith OAC (Optimised Adaptive Control) is a non-AI black-box-optimised controller (NOT called 'AI'). It outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
   "way_better_rule": "Badge comparisons are STRICTLY vs the best validation fixed-time plan (crossings: dr_ft; roundabouts: ft_best_val). 'way better' requires paired 95% CI excluding 0, >=10% delay reduction on backlog-inclusive delay, and 0 bad events.",
   "roundabout_banner": "Roundabouts (v5, vs ft_best_val): FT wins 4/6 scenarios (24 h: 28.5 s vs 31.1 s, +8.9%, 0/3 wins) and ties 2/6 (\u00b125% mismatch) \u2014 0 'way better' rows.",
   "phase_parity": {
@@ -327,16 +335,16 @@
     },
     {
       "network": "Crossings (v4, 24 h)",
-      "baseline": "PPO 3-seed (optA_only)",
+      "baseline": "GridSmith-RL (experimental, not used in the demo) (optA_only)",
       "delay_s": 52.69,
-      "note": "0/3 vs bb_opt (Round 4); NO badge",
+      "note": "0/3 vs OAC (Round 4); NO badge",
       "verdict": null
     },
     {
       "network": "Crossings (v4, 24 h)",
-      "baseline": "PPO 3-seed (optA_m6_180)",
+      "baseline": "GridSmith-RL (experimental, not used in the demo) (Safe mode)",
       "delay_s": 60.85,
-      "note": "0/3 vs bb_opt (Round 4); NO badge",
+      "note": "0/3 vs OAC (Round 4); NO badge",
       "verdict": null
     },
     {
@@ -355,9 +363,9 @@
     },
     {
       "network": "Roundabouts (v5, 24 h)",
-      "baseline": "PPO 3-seed (residual)",
+      "baseline": "GridSmith-RL (experimental, not used in the demo) (residual)",
       "delay_s": 31.79,
-      "note": "0/3 vs bb_opt; NO badge",
+      "note": "0/3 vs OAC; NO badge",
       "verdict": null
     }
   ],
