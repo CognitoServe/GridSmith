@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import shutil
 import struct
 import subprocess
 from pathlib import Path
@@ -17,7 +18,16 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 DATA = DOCS / "data"
-FFMPEG = r"C:\Users\rehaa\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe"
+
+
+def _find_ffmpeg() -> str:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise FileNotFoundError(
+            "ffmpeg not found on PATH. Install ffmpeg (e.g., `winget install Gyan.FFmpeg` on Windows "
+            "or `brew install ffmpeg` / `apt install ffmpeg`) and reopen your terminal."
+        )
+    return exe
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -178,15 +188,16 @@ def make_preview_video(claims: dict) -> tuple[Path, Path]:
         d.text((10, H - 22), f"Morning Peak · Seed {x_meta['scenarios']['morning']['seed']} · 4× speed · t={int(sim_s//60):02d}:{int(sim_s%60):02d} · Simulation, not real traffic · © OpenStreetMap contributors", font=f_foot, fill=(253, 230, 138))
         im.save(frame_dir / f"f_{k:03d}.png")
 
+    ffmpeg_bin = _find_ffmpeg()
     mp4_out = DOCS / "preview.mp4"
     gif_out = DOCS / "preview.gif"
     subprocess.run([
-        FFMPEG, "-y", "-framerate", "10", "-i", str(frame_dir / "f_%03d.png"),
+        ffmpeg_bin, "-y", "-framerate", "10", "-i", str(frame_dir / "f_%03d.png"),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-movflags", "+faststart", str(mp4_out),
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # High-quality palette GIF scaled cleanly to 768x384 to stay tiny (< 2 MB)
     subprocess.run([
-        FFMPEG, "-y", "-framerate", "10", "-i", str(frame_dir / "f_%03d.png"),
+        ffmpeg_bin, "-y", "-framerate", "10", "-i", str(frame_dir / "f_%03d.png"),
         "-vf", "fps=8,scale=768:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=96[p];[s1][p]paletteuse=dither=bayer",
         str(gif_out),
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
