@@ -1,0 +1,3 @@
+ckpt,val_bl_delay_s,val_wait_s,val_tel,val_col,val_viol,val_collapsed,qualified
+rl_randmix_76800_steps,51.81433333333333,52.51683333333333,0,0,0,0,True
+rl_randmix_38400_steps,58.08816666666666,57.860666666666674,0,0,0,1,False

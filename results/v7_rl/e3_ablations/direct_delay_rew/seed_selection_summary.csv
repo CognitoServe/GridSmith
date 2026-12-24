@@ -1,0 +1,4 @@
+mode,train_seed,sim_cycles,sb3_steps,best_ckpt,qualified,val_bl_delay_s,val_wait_s,val_tel,val_col,val_viol,val_collapsed,train_minutes
+direct_delay_rew,3510000,12800,76800,e3_direct_delay_rew_76800_steps,True,50.277,51.073,0,0,0,0,25.41
+direct_delay_rew,3520000,12800,76800,e3_direct_delay_rew_76800_steps,True,55.796,56.435,0,0,0,0,38.72
+direct_delay_rew,3530000,12800,76800,e3_direct_delay_rew_76800_steps,True,52.469,53.029,0,0,0,0,34.71

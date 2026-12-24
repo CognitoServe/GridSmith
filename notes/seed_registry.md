@@ -23,3 +23,16 @@ All evaluation/test sets are separated strictly from training and validation set
 - **Crossings Evening:** `2237541` (`Δ = −19.99 s` vs 15-seed mean `−21.00 s`)
 - **Crossings Off-Peak:** `2233317` (`Δ = −6.19 s` vs 15-seed mean `−6.13 s`)
 - **Roundabouts (`v5`):** `1160113` (`FT 25.61 s` vs `adaptive 28.38 s` over 18 min clip; 24 h `FT 28.52 s` vs `adaptive 31.06 s`)
+
+## `v7` RL Study Seeds (Verified unused via `git grep -wE`, `GREP_EXIT=1`)
+
+| Set | Purpose | Seeds | Status |
+|---|---|---|---|
+| `v7_val_mix_6` | E4 randomised-demand validation (`dr_ft_mix`, `bb_opt_mix`, `rl_randmix` selection) | `3110113, 3112217, 3114319, 3116429, 3118531, 3120643` | Validation only |
+| `v7_heldout_15` | E4 unseen held-out demand patterns (`4 patterns × 15 seeds`) | `3210113, 3212217, 3214319, 3216429, 3218531, 3220643, 3222757, 3224863, 3226979, 3229091, 3231203, 3233317, 3235429, 3237541, 3239657` | Reserved — use once |
+| `v7_heldout_24h_3` | E4 unseen 24 h day (3 seeds) | `3310113, 3312217, 3314319` | Reserved — use once |
+| `v7_e3_residual_train` | E3 `residual_bbopt` training (3 seeds) | `3410000, 3420000, 3430000` | Training only |
+| `v7_e3_delay_train` | E3 `direct_delay_rew` training (3 seeds) | `3510000, 3520000, 3530000` | Training only |
+| `v7_e4_rl_train` | E4 `rl_randmix` training (3 seeds) | `3610000, 3620000, 3630000` | Training only |
+| `v7_e5_stretch_train` | E5 stretch (only if time remains) | `3710000, 3720000, 3730000` | Reserved |
+| `v7_e4_tuner_rng` | RNG seeds for `dr_ft_mix` / `bb_opt_mix` | `3810000, 3820000` | Tuner RNG only |

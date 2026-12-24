@@ -1,0 +1,4 @@
+mode,train_seed,sim_cycles,sb3_steps,best_ckpt,qualified,val_bl_delay_s,val_wait_s,val_tel,val_col,val_viol,val_collapsed,train_minutes
+residual_bbopt,3410000,12800,76800,e3_residual_bbopt_76800_steps,True,46.59,47.036,0,0,0,0,28.62
+residual_bbopt,3420000,12800,76800,e3_residual_bbopt_38400_steps,True,46.376,46.95,0,0,0,0,24.1
+residual_bbopt,3430000,12800,76800,e3_residual_bbopt_38400_steps,True,46.427,47.034,0,0,0,0,19.08

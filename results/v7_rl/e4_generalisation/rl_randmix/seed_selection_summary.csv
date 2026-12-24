@@ -1,0 +1,4 @@
+train_seed,sim_cycles,sb3_steps,est_sim_hours,best_ckpt,qualified,val_bl_delay_s,val_tel,val_col,val_viol,val_collapsed,train_minutes
+3610000,12800,76800,266.7,rl_randmix_76800_steps,True,51.814,0,0,0,0,24.1
+3620000,12800,76800,266.7,rl_randmix_76800_steps,True,50.68,0,0,0,0,26.97
+3630000,12800,76800,266.7,rl_randmix_76800_steps,True,51.278,0,0,0,0,12.54

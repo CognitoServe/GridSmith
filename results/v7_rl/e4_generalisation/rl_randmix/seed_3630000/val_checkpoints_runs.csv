@@ -1,0 +1,13 @@
+bl_delay_s,avg_wait_s,max_wait_s,throughput,demand_n,tput_pct,undeparted,teleports,collisions,safety_violations,collapsed,phase_changes,controller,seed,ckpt
+43.181,43.794,239.0,1895,1911,99.16,2,0,0,0,0,4981,rl_randmix,3110113,rl_randmix_38400_steps
+47.226,47.711,246.0,1656,1657,99.94,1,0,0,0,0,5049,rl_randmix,3112217,rl_randmix_38400_steps
+80.672,72.146,536.0,2330,2423,96.16,25,0,0,0,0,5152,rl_randmix,3114319,rl_randmix_38400_steps
+38.042,38.361,205.0,1420,1435,98.95,1,0,0,0,0,4840,rl_randmix,3116429,rl_randmix_38400_steps
+130.317,115.591,519.0,2484,2600,95.54,35,0,0,0,0,5306,rl_randmix,3118531,rl_randmix_38400_steps
+32.131,32.071,160.0,1396,1463,95.42,0,0,0,0,0,4805,rl_randmix,3120643,rl_randmix_38400_steps
+42.058,42.445,203.0,1895,1911,99.16,2,0,0,0,0,4999,rl_randmix,3110113,rl_randmix_76800_steps
+44.672,45.174,216.0,1654,1657,99.82,1,0,0,0,0,5015,rl_randmix,3112217,rl_randmix_76800_steps
+61.341,62.164,331.0,2402,2423,99.13,0,0,0,0,0,4992,rl_randmix,3114319,rl_randmix_76800_steps
+36.734,37.02,191.0,1423,1435,99.16,1,0,0,0,0,4837,rl_randmix,3116429,rl_randmix_76800_steps
+90.536,91.856,560.0,2558,2600,98.38,0,0,0,0,0,5146,rl_randmix,3118531,rl_randmix_76800_steps
+32.324,32.605,168.0,1398,1463,95.56,0,0,0,0,0,4755,rl_randmix,3120643,rl_randmix_76800_steps

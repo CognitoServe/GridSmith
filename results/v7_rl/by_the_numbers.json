@@ -1,0 +1,28 @@
+{
+  "total_sim_run_rows_logged": 28203,
+  "result_csv_files_counted": 156,
+  "raw_tripinfo_xml_files_saved": 5876,
+  "distinct_seeds_in_results": 1758,
+  "rl_training_runs_timed": 21,
+  "rl_training_hours_timed": 9.01,
+  "rl_training_minutes_timed": 540.7,
+  "saved_checkpoint_zips": 374,
+  "phase_changes_raw_audited": 4548483,
+  "phase_changes_raw_audited_roundabouts": 32079,
+  "phase_changes_raw_audited_v7_e4": 4516404,
+  "unit_tests_defined": 96,
+  "git_commits": 77,
+  "git_tags": 8,
+  "git_tag_names": [
+    "v2-calibrated",
+    "v3-final-candidate",
+    "v4-chandigarh-final",
+    "v6-public",
+    "v6-public-final",
+    "v6-public-final2",
+    "v6.1",
+    "v6.2"
+  ],
+  "python_files_core": 87,
+  "python_loc_core": 34549
+}

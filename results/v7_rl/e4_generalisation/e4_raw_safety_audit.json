@@ -1,0 +1,81 @@
+{
+  "total_runs_audited": 504,
+  "total_phase_changes_checked": 4516404,
+  "total_safety_violations": 0,
+  "total_collisions": 0,
+  "total_teleports": 0,
+  "by_controller": [
+    {
+      "controller": "bb_opt_mix",
+      "runs": 63,
+      "phase_changes": 623722,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "bb_opt_nom",
+      "runs": 63,
+      "phase_changes": 625250,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "default_actuated",
+      "runs": 63,
+      "phase_changes": 592438,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "dr_ft_mix",
+      "runs": 63,
+      "phase_changes": 300828,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "dr_ft_nom",
+      "runs": 63,
+      "phase_changes": 418845,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "rl_randmix_s3610000",
+      "runs": 63,
+      "phase_changes": 652019,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "rl_randmix_s3620000",
+      "runs": 63,
+      "phase_changes": 650491,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    },
+    {
+      "controller": "rl_randmix_s3630000",
+      "runs": 63,
+      "phase_changes": 652811,
+      "safety_violations": 0,
+      "collisions": 0,
+      "teleports": 0,
+      "collapsed": 0
+    }
+  ]
+}

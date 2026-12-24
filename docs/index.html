@@ -19,6 +19,22 @@
   .tab:hover { background: #334155; color: #f8fafc; }
   .tab.active.hero { background: #166534; border-color: #4ade80; color: #f0fdf4; }
   .tab.active.warn { background: #92400e; border-color: #fbbf24; color: #fffbeb; }
+  .tab.active.rl { background: #4338ca; border-color: #818cf8; color: #eef2ff; }
+  .rl-view { flex: 1; display: none; overflow-y: auto; background: #0f172a; padding: 18px 22px 28px; min-height: 0; }
+  .rl-wrap { max-width: 1120px; margin: 0 auto; }
+  .rl-grid { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 4px; }
+  @media (max-width: 720px) { .rl-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
+  .rl-kpi { background: #1e293b; border: 1px solid #334155; border-radius: 9px; padding: 10px 12px; }
+  .rl-kpi .big { font-size: 20px; font-weight: 800; color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .rl-kpi .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+  .rl-card { background: #1e293b; border: 1px solid #334155; border-radius: 11px; padding: 14px 16px; margin-bottom: 14px; }
+  .rl-card h3 { font-size: 14px; color: #7dd3fc; margin-bottom: 8px; }
+  .rl-card img { width: 100%; border-radius: 8px; border: 1px solid #334155; background: #0f172a; }
+  .rl-tl-item { border-left: 3px solid #6366f1; padding: 6px 0 6px 12px; margin-bottom: 10px; background: rgba(15,23,42,0.45); border-radius: 0 7px 7px 0; }
+  .rl-tl-hdr { font-size: 12px; font-weight: 700; color: #f8fafc; }
+  .rl-tl-ver { display: inline-block; background: #312e81; color: #c7d2fe; border-radius: 4px; padding: 1px 6px; font-size: 10px; margin-right: 6px; }
+  .rl-tl-txt { font-size: 11.5px; color: #cbd5e1; line-height: 1.45; margin-top: 3px; }
+  .rl-tl-ref { font-size: 10px; color: #94a3b8; margin-top: 2px; font-family: ui-monospace, monospace; }
   .tab-sub { font-weight: 500; opacity: 0.88; font-size: 10px; margin-left: 4px; }
   .sc-picker { display: flex; gap: 3px; align-items: center; margin-left: 4px; }
   .sc-btn { background: #1e293b; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 4px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
@@ -206,6 +222,7 @@
       <button class="sc-btn" data-sc="offpeak">Off-Peak</button>
     </div>
     <button class="tab warn" id="tab-roundabouts">Where adaptive does not help <span class="tab-sub" id="rb-tab-sub">(v5)</span></button>
+    <button class="tab rl" id="tab-rl">RL study <span class="tab-sub">(v7)</span></button>
   </div>
   <div class="hdr-right">
     <div class="legend">
@@ -224,7 +241,45 @@
   </div>
 </div>
 
-<div class="views">
+<div class="rl-view" id="rl-view">
+  <div class="rl-wrap">
+    <div id="rl-claim" class="claim-box" style="text-align:left; margin-top:0;"></div>
+    <div class="rl-card">
+      <h3>By the Numbers (Auto-Computed from Repo, CSVs, XMLs &amp; Git History)</h3>
+      <div class="rl-grid" id="rl-kpi-grid"></div>
+    </div>
+    <div class="rl-card">
+      <h3>What We Learned (Honest Plain-Language Summary)</h3>
+      <div id="rl-learned" class="note-box"></div>
+    </div>
+    <div class="rl-card">
+      <h3>E1 · Formulation &amp; Safety-Shield Loop (Auto-Generated from Live Code &amp; Configs)</h3>
+      <img src="./data/rl_loop.svg" alt="GridSmith-RL training loop diagram" />
+      <div class="tbl-wrap"><table id="tbl-e1"></table></div>
+    </div>
+    <div class="rl-card">
+      <h3>E2 · Training Evidence &amp; Seed Variance (All Existing Runs, Zero Retraining)</h3>
+      <div id="rl-e2-note" class="note-box"></div>
+      <img src="./data/rl_training_curves.svg" alt="RL training validation curves across all seeds" />
+      <div class="tbl-wrap"><table id="tbl-e2-var"></table></div>
+      <div id="rl-shared-vs-joint" class="note-box"></div>
+    </div>
+    <div class="rl-card">
+      <h3>E3 · Equal-Budget Ablations (3 Seeds Each, 12,800 Cycles, Validation Seeds Only)</h3>
+      <div id="rl-e3-wrap"><p style="color:#94a3b8;font-size:12px;">Pending E3 run output.</p></div>
+    </div>
+    <div class="rl-card">
+      <h3>E4 · Generalisation Under Unseen Held-Out Demand (Safe Mode optA_m6_180)</h3>
+      <div id="rl-e4-wrap"><p style="color:#94a3b8;font-size:12px;">Pending E4 run output.</p></div>
+    </div>
+    <div class="rl-card">
+      <h3>Mistakes I Caught Timeline (v1 → v7, From Git History &amp; DECISIONS.md Only)</h3>
+      <div id="rl-mistakes"></div>
+    </div>
+  </div>
+</div>
+
+<div class="views" id="views-3d">
   <div class="pane" id="pane-left">
     <div class="hud">
       <div class="pane-title"><div class="lbl">Left · Baseline</div><div class="name left" id="left-name">Current-style fixed-time (assumed)</div></div>
@@ -268,7 +323,7 @@
   <div id="loading-bar" class="loading-bar">Loading scenario replay…</div>
 </div>
 
-<div class="controls">
+<div class="controls" id="controls-3d">
   <button id="btn-play">Pause</button>
   <button id="btn-restart">Restart</button>
   <button class="spd" data-spd="1">1×</button>
@@ -830,10 +885,21 @@ async function getStream(url) { if (!cacheStream[url]) cacheStream[url] = await 
 
 async function switchView(tab, scenario) {
   activeTab = tab; if (scenario) activeSc = scenario;
-  const bar = document.getElementById('loading-bar'); bar.style.display = 'flex';
   document.getElementById('tab-crossings').classList.toggle('active', tab === 'crossings');
   document.getElementById('tab-roundabouts').classList.toggle('active', tab === 'roundabouts');
+  document.getElementById('tab-rl').classList.toggle('active', tab === 'rl');
   document.getElementById('sc-picker').style.display = (tab === 'crossings') ? 'flex' : 'none';
+  const isRl = (tab === 'rl');
+  document.getElementById('rl-view').style.display = isRl ? 'block' : 'none';
+  document.getElementById('views-3d').style.display = isRl ? 'none' : 'grid';
+  document.getElementById('controls-3d').style.display = isRl ? 'none' : 'flex';
+  if (isRl) {
+    playing = false;
+    document.getElementById('btn-play').textContent = 'Play';
+    renderRlStudy();
+    return;
+  }
+  const bar = document.getElementById('loading-bar'); bar.style.display = 'flex';
   document.querySelectorAll('.sc-btn').forEach(b => b.classList.toggle('active', b.dataset.sc === activeSc));
   document.getElementById('rb-banner').style.display = (tab === 'roundabouts') ? 'block' : 'none';
   if (tab === 'crossings') {
@@ -966,8 +1032,86 @@ startBtn.onclick = () => { document.getElementById('opening').style.display = 'n
 document.getElementById('open-help-btn').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
 document.getElementById('btn-help').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
 document.getElementById('btn-close-help').onclick = () => { document.getElementById('help-modal').style.display = 'none'; };
+function rlBadge(v) {
+  if (!v) return '<span class="tag-no">ref</span>';
+  if (v === 'RL wins') return `<span class="tag-wb">${v}</span>`;
+  if (v.includes('wins') || v.includes('disqualified')) return `<span class="tag-loss">${v}</span>`;
+  return `<span class="tag-no">${v}</span>`;
+}
+let rlRendered = false;
+function renderRlStudy() {
+  if (rlRendered || !claims.rl_study) return;
+  rlRendered = true;
+  const rs = claims.rl_study;
+  document.getElementById('rl-claim').innerHTML = `<strong>CLAIM LABEL:</strong> ${claims.claim_label}<br/><strong>Strict RL Rule:</strong> ${rs.strict_rule}`;
+  const n = rs.by_the_numbers;
+  const kpis = [
+    [n.total_sim_run_rows_logged.toLocaleString(), `Sim Runs Logged (${n.result_csv_files_counted} CSVs)`],
+    [n.raw_tripinfo_xml_files_saved.toLocaleString(), 'Raw SUMO tripinfo XMLs'],
+    [n.distinct_seeds_in_results.toLocaleString(), 'Distinct Seeds Recorded'],
+    [`${n.rl_training_runs_timed} / ${n.rl_training_hours_timed.toFixed(1)}h`, 'Timed RL Runs / Hours'],
+    [n.saved_checkpoint_zips.toLocaleString(), 'Saved Checkpoint .zips'],
+    [n.phase_changes_raw_audited.toLocaleString(), 'Raw-Audited Phase Changes'],
+    [`${n.unit_tests_defined}`, 'Unit Tests Defined'],
+    [`${n.git_commits} / ${n.git_tags}`, 'Git Commits / Tags'],
+  ];
+  document.getElementById('rl-kpi-grid').innerHTML = kpis.map(([b, l]) => `<div class="rl-kpi"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
+  document.getElementById('rl-learned').innerHTML = '<ul class="lim-list">' + rs.what_we_learned.map(x => `<li>${x}</li>`).join('') + '</ul>';
+
+  const e1 = rs.e1_formulation;
+  const sh = e1.crossings_shared_ppo, jt = e1.crossings_joint_ppo, rb = e1.roundabouts_residual_widened_ppo;
+  document.getElementById('tbl-e1').innerHTML =
+    '<thead><tr><th>Controller</th><th class="num">State Dim</th><th class="num">Action Dim</th><th class="num">MLP Params</th><th class="num">Train Budget / Seed</th><th class="num">Wall-Clock</th><th>Sharing</th></tr></thead><tbody>' +
+    `<tr><td>Crossings Shared PPO</td><td class="num">${sh.obs_dim}</td><td class="num">${sh.act_dim}</td><td class="num">${sh.param_counts.total_params.toLocaleString()}</td><td class="num">${sh.sim_cycles_per_seed.toLocaleString()} cyc (${sh.sb3_steps_per_seed.toLocaleString()} steps)</td><td class="num">${sh.wall_clock_total_hours.toFixed(2)} h (3 seeds)</td><td>1 net × 6 junctions</td></tr>` +
+    `<tr><td>Crossings Joint PPO</td><td class="num">${jt.obs_dim}</td><td class="num">${jt.act_dim}</td><td class="num">${jt.param_counts.total_params.toLocaleString()}</td><td class="num">25,600 cyc (joint)</td><td class="num">${jt.wall_clock_total_hours.toFixed(2)} h (3 seeds)</td><td>None (monolithic)</td></tr>` +
+    `<tr><td>Roundabouts Widened Res.</td><td class="num">${rb.obs_dim}</td><td class="num">${rb.act_dim}</td><td class="num">${rb.param_counts.total_params.toLocaleString()}</td><td class="num">${rb.sim_cycles_per_seed.toLocaleString()} cyc (${rb.sb3_steps_per_seed.toLocaleString()} steps)</td><td class="num">${rb.wall_clock_total_hours.toFixed(2)} h (3 seeds)</td><td>1 net × 6 roundabouts (res.)</td></tr>` +
+    '</tbody>';
+
+  const e2 = rs.e2_training_evidence;
+  document.getElementById('rl-e2-note').innerHTML = `<strong>Checkpoint rule:</strong> ${e2.checkpoint_selection_rule}<br/><strong>Logging note:</strong> ${e2.logging_note}`;
+  document.getElementById('tbl-e2-var').innerHTML =
+    '<thead><tr><th>Model Group</th><th class="num">Seeds</th><th class="num">Qualified</th><th class="num">Mean ± SD (val)</th><th class="num">Min / Max</th><th class="num">Train Min</th></tr></thead><tbody>' +
+    e2.groups.map(g => `<tr><td>${g.title}</td><td class="num">${g.n_seeds}</td><td class="num">${g.n_qualified}/${g.n_seeds}</td><td class="num">${g.mean_best_val_s.toFixed(2)} ± ${g.sd_best_val_s.toFixed(2)} s</td><td class="num">${g.min_best_val_s.toFixed(2)} / ${g.max_best_val_s.toFixed(2)} s</td><td class="num">${g.total_train_minutes.toFixed(1)}</td></tr>`).join('') +
+    '</tbody>';
+  const sj = e2.shared_vs_joint_comparison;
+  document.getElementById('rl-shared-vs-joint').innerHTML =
+    `<strong>Shared vs Separate-per-Junction (Joint) on Gate A test (${sj.test_set}):</strong> ` +
+    `Actuated ref <code>${sj.actuated_bl_s.toFixed(2)} s</code> · Joint PPO <code>${sj.joint_bl_mean_s.toFixed(2)} ± ${sj.joint_bl_sd_s.toFixed(2)} s</code> (<code>${sj.joint_vs_act_pct >= 0 ? '+' : ''}${sj.joint_vs_act_pct.toFixed(2)}%</code>, collapses <code>${sj.joint_collapses_list}</code>) · ` +
+    `<strong>Shared PPO <code>${sj.shared_bl_mean_s.toFixed(2)} ± ${sj.shared_bl_sd_s.toFixed(2)} s</code></strong> (<code>${sj.shared_vs_act_pct.toFixed(2)}%</code>, collapses <code>${sj.shared_collapses_list}</code>, wins <code>${sj.shared_wins_paired}</code>).`;
+
+  if (rs.e3_ablations) {
+    const e3 = rs.e3_ablations;
+    document.getElementById('rl-e3-wrap').innerHTML =
+      '<img src="./data/e3_ablations.svg" alt="E3 Equal-budget RL ablations chart" />' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Variant</th><th class="num">Seeds</th><th class="num">Qualified</th><th class="num">Mean ± SD (val)</th><th class="num">Train Min</th><th>Source</th></tr></thead><tbody>' +
+      e3.variants.map(v => `<tr><td><code>${v.mode}</code></td><td class="num">${v.n_seeds}</td><td class="num">${v.n_qualified}/${v.n_seeds}</td><td class="num">${v.mean_val_bl_s.toFixed(3)} ± ${v.sd_val_bl_s.toFixed(3)} s</td><td class="num">${v.total_train_minutes.toFixed(1)}</td><td>${v.reused ? 'Reused @ 76.8k' : 'New v7 run'}</td></tr>`).join('') +
+      `<tr><td><code>bb_opt (static ref)</code></td><td class="num">—</td><td class="num">—</td><td class="num">${e3.bb_opt_val_mean_ref_s.toFixed(3)} s</td><td class="num">—</td><td>Reference only (NO badge)</td></tr></tbody></table></div>`;
+  }
+
+  if (rs.e4_generalisation) {
+    const e4 = rs.e4_generalisation;
+    const ra = e4.raw_audit_totals;
+    document.getElementById('rl-e4-wrap').innerHTML =
+      `<div class="note-box"><strong>Safe mode:</strong> ${e4.safety_mode} · <strong>Raw safety audit:</strong> ${ra.total_safety_violations} / ${ra.total_phase_changes_checked.toLocaleString()} phase-change violations (${ra.total_collisions} collisions, ${ra.total_teleports} teleports across ${ra.total_runs_audited} runs).<br/><strong>Compute parity:</strong> <code>dr_ft_mix</code> ${e4.compute_budgets.dr_ft_mix.evals} evals (${e4.compute_budgets.dr_ft_mix.sim_hours} sim-h) · <code>bb_opt_mix</code> ${e4.compute_budgets.bb_opt_mix.evals} evals (${e4.compute_budgets.bb_opt_mix.sim_hours} sim-h).</div>` +
+      '<img src="./data/e4_generalisation.svg" alt="E4 Generalisation under unseen demand chart" />' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Held-Out Pattern</th><th class="num">FT (nom)</th><th class="num">FT (mix)</th><th class="num">OAC (nom)</th><th class="num">OAC (mix)</th><th class="num">RL randmix (3s)</th><th class="num">Actuated (ref)</th><th class="num">RL vs OAC(mix)</th><th>Verdict</th></tr></thead><tbody>' +
+      e4.patterns.map(p => {
+        const m = p.means, vs = p.rl_vs_bb_opt_mix;
+        return `<tr><td><code>${p.pattern}</code> (n=${p.n_seeds})</td><td class="num">${m.dr_ft_nom.bl_s.toFixed(1)}s</td><td class="num">${m.dr_ft_mix.bl_s.toFixed(1)}s</td><td class="num">${m.bb_opt_nom.bl_s.toFixed(1)}s</td><td class="num">${m.bb_opt_mix.bl_s.toFixed(1)}s</td><td class="num">${m.rl_randmix_3seed.bl_s.toFixed(1)}±${m.rl_randmix_3seed.sd_s.toFixed(1)}s</td><td class="num">${m.default_actuated.bl_s.toFixed(1)}s</td><td class="num">${vs.pct_change >= 0 ? '+' : ''}${vs.pct_change.toFixed(1)}% (${vs.wins_rl})</td><td>${rlBadge(vs.verdict)}</td></tr>`;
+      }).join('') +
+      '</tbody></table></div>';
+  }
+
+  document.getElementById('rl-mistakes').innerHTML = rs.mistakes_timeline.map(m =>
+    `<div class="rl-tl-item"><div class="rl-tl-hdr"><span class="rl-tl-ver">${m.version}</span>${m.title}</div>` +
+    `<div class="rl-tl-txt"><strong>What happened:</strong> ${m.what_happened}<br/><strong>How caught:</strong> ${m.how_caught}<br/><strong>Fix:</strong> ${m.fix}</div>` +
+    `<div class="rl-tl-ref">git ${m.evidence.hash}${m.evidence.date ? ' · ' + m.evidence.date : ''} — ${m.evidence.subject}</div></div>`
+  ).join('');
+}
+
 document.getElementById('tab-crossings').onclick = () => switchView('crossings', activeSc);
 document.getElementById('tab-roundabouts').onclick = () => switchView('roundabouts');
+document.getElementById('tab-rl').onclick = () => switchView('rl');
 document.querySelectorAll('.sc-btn').forEach(b => b.onclick = () => switchView('crossings', b.dataset.sc));
 document.getElementById('btn-results').onclick = () => { document.getElementById('results-modal').style.display = 'flex'; };
 document.getElementById('btn-close-results').onclick = () => { document.getElementById('results-modal').style.display = 'none'; };
