@@ -12,7 +12,7 @@
 
 **Side-by-side 3D traffic signal benchmark on real Chandigarh road geometry — zero CDN, hardware WebGL, and honest wins and losses.**
 
-**Live demo:** https://cognitoserve.github.io/Traffic_Management/
+**Live demo:** https://cognitoserve.github.io/GridSmith/
 
 > **CLAIM LABEL:** *Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.*
 

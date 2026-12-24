@@ -27,7 +27,7 @@
   python -m http.server 8090 --directory docs --bind 127.0.0.1
   ```
   Then open `http://127.0.0.1:8090/`.
-- **Live link:** GitHub Pages is not enabled yet (see Step 5 below for the exact 1-minute menu setting). Once enabled, it will serve at `https://cognitoserve.github.io/Traffic_Management/`.
+- **Live link:** https://cognitoserve.github.io/GridSmith/ (published via GitHub Pages from `main` `/docs`).
 - **Screenshots & Media:**
   - `notes/v6_final_verified.png` (final `claims.json`-driven dual-tab page)
   - `notes/v6_public_hero_morning.png` (Morning Peak Jam, all 6 junctions)
