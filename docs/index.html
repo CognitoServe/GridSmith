@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Chandigarh-Style Traffic Signals — Side-by-Side 3D Comparison</title>
-<meta name="description" content="Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data." />
-<meta property="og:title" content="Chandigarh-Style Traffic Signals — Side-by-Side 3D Comparison" />
-<meta property="og:description" content="Zero-CDN Three.js side-by-side comparison on real OSM road geometry: 4-phase crossings vs signalised roundabouts." />
+<title>GridSmith — Side-by-Side 3D Traffic Signal Comparison</title>
+<meta name="description" content="GridSmith: Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data." />
+<meta property="og:title" content="GridSmith — GridSmith OAC (Optimised Adaptive Control) 3D Benchmark" />
+<meta property="og:description" content="Zero-CDN Three.js side-by-side comparison on real OSM road geometry: 4-phase crossings vs signalised roundabouts (simulation only)." />
 <meta property="og:image" content="./social_preview.png" />
 <meta property="og:type" content="website" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%23ef4444'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23fbbf24'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%2322c55e'/%3E%3C/svg%3E" />
@@ -120,7 +120,7 @@
 
 <div id="opening" class="overlay">
   <div class="card">
-    <h2>Chandigarh-Style Signal Control — Side-by-Side 3D Replay</h2>
+    <h2>GridSmith — Side-by-Side 3D Traffic Signal Replay</h2>
     <p id="open-subtitle">Loading exact numbers from <code>claims.json</code>…</p>
     <div id="open-claim" class="claim-box"></div>
     <p id="open-size" class="size-note">Total site bundle: ~41 MB (zero external CDN). Downloading initial replay…</p>
@@ -143,8 +143,8 @@
       <li><strong>Average Wait:</strong> mean seconds stopped (speed &lt; 0.1 m/s) for vehicles that completed their trip in the recorded window. Matches raw SUMO <code>tripinfo.xml</code> directly.</li>
       <li><strong>Backlog-Inclusive Delay (Results Table):</strong> total wait including departure queue delay for vehicles still waiting to enter the network, so a gridlocked controller cannot hide stalled cars outside the map.</li>
       <li><strong>Waiting / Through / Stuck:</strong> currently stopped cars on screen / completed trips in window / teleported + entry-backlog cars.</li>
-      <li><strong>Max-Safety Mode (<code>optA_m6_180</code>):</strong> adds a 180 s probe green for low-volume/right-turn lanes so correlated detector failures cannot strand vehicles (prevents teleports at a small clean-traffic wait cost).</li>
-      <li><strong>Optimised Adaptive Control:</strong> a non-AI black-box-optimised dual-ring actuated controller (NOT called "AI" because it beat 3-seed PPO).</li>
+      <li><strong>Safe mode (<code>optA_m6_180</code>):</strong> adds a 180 s probe green for low-volume/right-turn lanes so correlated detector failures cannot strand vehicles (prevents teleports at a small clean-traffic wait cost).</li>
+      <li><strong>GridSmith OAC (Optimised Adaptive Control):</strong> a non-AI black-box-optimised dual-ring actuated controller (NOT called "AI" because it outperformed GridSmith-RL).</li>
     </ul>
     <h3>Keyboard Shortcuts</h3>
     <div class="kb-grid">
@@ -227,7 +227,7 @@
 <div class="views">
   <div class="pane" id="pane-left">
     <div class="hud">
-      <div class="pane-title"><div class="lbl">Left · Baseline</div><div class="name left" id="left-name">Dual-Ring FT (ASSUMPTION)</div></div>
+      <div class="pane-title"><div class="lbl">Left · Baseline</div><div class="name left" id="left-name">Current-style fixed-time (assumed)</div></div>
       <div class="stats">
         <div class="stat"><div class="v" id="l-aw">0.0s</div><div class="k">Avg Wait</div></div>
         <div class="stat"><div class="v" id="l-cw">0</div><div class="k">Waiting</div></div>
@@ -246,7 +246,7 @@
   </div>
   <div class="pane" id="pane-right">
     <div class="hud">
-      <div class="pane-title"><div class="lbl">Right · Adaptive</div><div class="name right" id="right-name">Optimised Adaptive (optA_m6_180)</div></div>
+      <div class="pane-title"><div class="lbl">Right · OAC</div><div class="name right" id="right-name">GridSmith OAC (Safe mode)</div></div>
       <div class="stats">
         <div class="stat"><div class="v" id="r-aw">0.0s</div><div class="k">Avg Wait</div></div>
         <div class="stat"><div class="v" id="r-cw">0</div><div class="k">Waiting</div></div>
@@ -328,10 +328,12 @@ function badgeHtml(verdict) {
 }
 function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, ${ci[1] >= 0 ? '+' : ''}${ci[1].toFixed(2)}]` : '—'; }
 
+const brand = await (await fetch('./data/branding.json')).json();
 const claims = await (await fetch('./data/claims.json')).json();
 const xMeta = await (await fetch('./data/x_meta.json')).json();
 const rbMeta = await (await fetch('./data/meta.json')).json();
 const mmStats = await (await fetch('./data/minimap_stats.json')).json();
+document.title = `${brand.project} — Side-by-Side 3D Traffic Signal Comparison`;
 const J_IDS = ['D1', 'D2', 'D3', 'U1', 'U2', 'U3'];
 const APP_DIRS = [[-1, -1], [1, 1], [-1, 1], [1, -1]]; // [NW, SE, NE, SW] offset directions on schematic canvas
 const MM_GREEN_MAX = mmStats.thresholds.green_max;
@@ -352,9 +354,9 @@ document.getElementById('foot-claim').innerHTML = `<strong>CLAIM LABEL:</strong>
 const h24m6 = claims.crossings_table.find(r => r.label.includes('optA_m6_180 max-safety')) || claims.crossings_table[0];
 const rb24Best = claims.roundabouts_table.find(r => r.label.includes('24 h')) || claims.roundabouts_table[0];
 document.getElementById('open-subtitle').innerHTML =
-  `<strong>Hero Tab — 4-Phase Crossings (v4, Decision ${claims.decision} / ${claims.path_taken}):</strong> 24 h delay ` +
-  `<strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> (Dual-Ring FT) vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (optimised adaptive <code>optA_m6_180</code>, <strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).<br/>` +
-  `<strong>Second Tab — Roundabouts (v5):</strong> honest counter-example — 24 h FT <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs adaptive <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).`;
+  `<strong>${brand.project} · Hero Tab — 4-Phase Crossings (v4, Decision ${claims.decision} / ${claims.path_taken}):</strong> 24 h delay ` +
+  `<strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> (${brand.fixed_time_baseline}) vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (${brand.controller_short} in ${brand.safe_mode}, <strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).<br/>` +
+  `<strong>Second Tab — Roundabouts (v5):</strong> honest counter-example — 24 h FT <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs ${brand.controller_short} <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).`;
 document.getElementById('rb-tab-sub').textContent = `(v5: FT ${rb24Best.ft_s.toFixed(1)}s vs ${rb24Best.adaptive_s.toFixed(1)}s)`;
 document.getElementById('rb-banner').textContent = claims.roundabout_banner;
 document.getElementById('res-rb-banner').textContent = claims.roundabout_banner;
@@ -839,19 +841,21 @@ async function switchView(tab, scenario) {
     const [g, l, r] = await Promise.all([getGeom('./data/x_geom.json'), getStream(scObj.left_file), getStream(scObj.right_file)]);
     curGeom = g; leftData = l; rightData = r;
     curMeta = { seed: scObj.seed, seed_reason: scObj.seed_reason, hz: scObj.hz, total_s: scObj.total_s, total_frames: scObj.total_frames,
-      key_moments: scObj.key_moments, ride_along_car: scObj.ride_along_car, left_label: xMeta.left_label, right_label: xMeta.right_label };
+      key_moments: scObj.key_moments, ride_along_car: scObj.ride_along_car,
+      left_label: brand.fixed_time_baseline, right_label: `${brand.controller_short} (${brand.safe_mode})` };
   } else {
     const [g, l, r] = await Promise.all([getGeom('./data/network_geom.json'), getStream('./data/replay_left.rbz'), getStream('./data/replay_right.rbz')]);
     curGeom = g; leftData = l; rightData = r;
     curMeta = { seed: rbMeta.seed, seed_reason: rbMeta.seed_reason, hz: rbMeta.hz, total_s: rbMeta.total_s, total_frames: rbMeta.total_frames,
       key_moments: { start: 0, jam_peak: rbMeta.key_moments.jam_peak, end: Math.max(0, rbMeta.total_frames - 600) },
-      ride_along_car: rbMeta.ride_along_car, left_label: 'Current-Style FT (ASSUMPTION)', right_label: 'Optimised Adaptive (bb_opt_widened)' };
+      ride_along_car: rbMeta.ride_along_car,
+      left_label: brand.fixed_time_baseline, right_label: brand.controller_short };
   }
   left.loadGeometry(curGeom); right.loadGeometry(curGeom);
   document.getElementById('left-name').textContent = curMeta.left_label;
   document.getElementById('right-name').textContent = curMeta.right_label;
   document.getElementById('scrubber').max = curMeta.total_frames - 1;
-  document.getElementById('foot-meta').textContent = `© OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed: ${curMeta.seed} · Pedestrians NOT modelled`;
+  document.getElementById('foot-meta').textContent = `${brand.project} · © OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed: ${curMeta.seed} · Pedestrians NOT modelled`;
   document.getElementById('open-seed').textContent = curMeta.seed_reason;
   playTimeSec = 0; setCam(camMode === 'rb' ? 'tilt' : camMode); renderAt(0, performance.now());
   bar.style.display = 'none';

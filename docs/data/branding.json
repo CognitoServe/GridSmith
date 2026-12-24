@@ -1,0 +1,37 @@
+{
+  "project": "GridSmith",
+  "tagline": "Side-by-side 3D traffic signal benchmark on real Chandigarh road geometry (simulation only).",
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
+  "controller": "GridSmith OAC (Optimised Adaptive Control)",
+  "controller_short": "GridSmith OAC",
+  "safe_mode": "Safe mode",
+  "learned_policy": "GridSmith-RL (experimental, not used in the demo)",
+  "fixed_time_baseline": "Current-style fixed-time (assumed)",
+  "internal_mapping": [
+    {
+      "display_name": "GridSmith",
+      "internal_id": "Traffic_Management (v6.2)",
+      "role": "Project & interactive 3D replay"
+    },
+    {
+      "display_name": "GridSmith OAC (Optimised Adaptive Control)",
+      "internal_id": "bb_opt_coord_actuated / bb_opt_widened",
+      "role": "Non-AI black-box-optimised adaptive controller (crossings / roundabouts)"
+    },
+    {
+      "display_name": "Safe mode",
+      "internal_id": "optA_m6_180",
+      "role": "Option A vehicle-accounting recall + 180 s low-volume/right-turn probe green"
+    },
+    {
+      "display_name": "GridSmith-RL (experimental, not used in the demo)",
+      "internal_id": "shared_stage_d_3seed / residual_ppo_3seed",
+      "role": "Parameter-shared PPO policy (reference only; outperformed by OAC)"
+    },
+    {
+      "display_name": "Current-style fixed-time (assumed)",
+      "internal_id": "dr_ft (crossings) / ft_best_val (roundabouts)",
+      "role": "Best validation fixed-time baseline used for all verdict badges"
+    }
+  ]
+}

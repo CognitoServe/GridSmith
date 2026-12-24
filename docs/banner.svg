@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-label="GridSmith banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="260" rx="16" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="5" fill="url(#accent)"/>
+  <!-- Original schematic 6-junction grid motif on right -->
+  <g transform="translate(825, 36)" opacity="0.92">
+    <line x1="25" y1="62" x2="310" y2="62" stroke="#475569" stroke-width="6" stroke-linecap="round"/>
+    <line x1="25" y1="138" x2="310" y2="138" stroke="#475569" stroke-width="6" stroke-linecap="round"/>
+    <line x1="78" y1="16" x2="78" y2="184" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+    <line x1="168" y1="16" x2="168" y2="184" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+    <line x1="258" y1="16" x2="258" y2="184" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+    <!-- Nodes D1..D3, U1..U3 -->
+    <circle cx="78" cy="138" r="14" fill="#0f172a" stroke="#22c55e" stroke-width="3.5"/><circle cx="78" cy="138" r="5" fill="#22c55e"/>
+    <circle cx="168" cy="138" r="14" fill="#0f172a" stroke="#f59e0b" stroke-width="3.5"/><circle cx="168" cy="138" r="5" fill="#f59e0b"/>
+    <circle cx="258" cy="138" r="14" fill="#0f172a" stroke="#ef4444" stroke-width="3.5"/><circle cx="258" cy="138" r="5" fill="#ef4444"/>
+    <circle cx="78" cy="62" r="14" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/><circle cx="78" cy="62" r="5" fill="#38bdf8"/>
+    <circle cx="168" cy="62" r="14" fill="#0f172a" stroke="#22c55e" stroke-width="3.5"/><circle cx="168" cy="62" r="5" fill="#22c55e"/>
+    <circle cx="258" cy="62" r="14" fill="#0f172a" stroke="#22c55e" stroke-width="3.5"/><circle cx="258" cy="62" r="5" fill="#22c55e"/>
+    <text x="78" y="167" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">D1</text>
+    <text x="168" y="167" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">D2</text>
+    <text x="258" y="167" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">D3</text>
+    <text x="78" y="40" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">U1</text>
+    <text x="168" y="40" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">U2</text>
+    <text x="258" y="40" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">U3</text>
+  </g>
+  <!-- Title & Honest Subtitle -->
+  <text x="48" y="88" fill="#f8fafc" font-family="Segoe UI,system-ui,sans-serif" font-size="56" font-weight="800" letter-spacing="-1">GridSmith</text>
+  <text x="50" y="126" fill="#7dd3fc" font-family="Segoe UI,system-ui,sans-serif" font-size="20" font-weight="600">GridSmith OAC (Optimised Adaptive Control) · Safe mode</text>
+  <rect x="50" y="148" width="290" height="36" rx="8" fill="#14532d" stroke="#4ade80" stroke-width="1.5"/>
+  <text x="195" y="172" text-anchor="middle" fill="#86efac" font-family="Segoe UI,system-ui,sans-serif" font-size="15" font-weight="700">Crossings 24 h: -23.2% (3/3 wins)</text>
+  <rect x="356" y="148" width="338" height="36" rx="8" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="525" y="172" text-anchor="middle" fill="#fde68a" font-family="Segoe UI,system-ui,sans-serif" font-size="15" font-weight="700">Roundabouts 24 h: +8.9% (FT wins)</text>
+  <rect x="48" y="206" width="1104" height="34" rx="6" fill="#0b1220" stroke="#334155" stroke-width="1"/>
+  <text x="64" y="228" fill="#fde68a" font-family="Segoe UI,system-ui,sans-serif" font-size="13.5" font-weight="600">SIMULATION ONLY: Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.</text>
+</svg>
