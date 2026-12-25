@@ -193,7 +193,7 @@
           <li><strong>Blind periodic recall cost too much:</strong> firing empty approaches every 120 s added roughly 20% extra normal-traffic delay; vehicle accounting replaced it as default.</li>
         </ul>
         <details class="data-details">
-          <summary>Show the full mistakes timeline</summary>
+          <summary>Versions</summary>
           <div class="tbl-scroll" id="tbl-mistakes-wrap"></div>
         </details>
       </section>
@@ -330,7 +330,7 @@ function barHtml(rows, maxV) {
 
   // Mistakes timeline
   document.getElementById('tbl-mistakes-wrap').innerHTML = `<table class="v8-table">
-    <thead><tr><th>Phase</th><th>What went wrong</th></tr></thead>
+    <thead><tr><th>Version</th><th>What went wrong</th></tr></thead>
     <tbody>${rl.mistakes_timeline.map(m => `<tr><td class="v8-code">${m.version || m.phase || ''}</td><td><strong>${m.title || ''}</strong> ${m.lesson || m.summary || ''}</td></tr>`).join('')}</tbody></table>`;
 })();
 </script>
