@@ -1,6 +1,8 @@
 # Blocked / Deferred Findings (`v8.1`)
 
-## Crossings Off-by-One Finding (NOT Changed Here — Awaiting Owner Decision)
+## Crossings Off-by-One Finding — Known Issue (`v1-capsemantics`, Deferred by Owner)
+
+**Status (owner decision, 2026-12-25):** Leave `envs/grid_3x2_env.py` as is. Do **not** fix or re-run crossings now. Tracked as a known limitation and versioned as **`v1-capsemantics`** in the docs so a future dataset can version it.
 
 During `v8.1` Item 2 audit (`git grep -n "elapsed\[" envs/ baselines/ agents/`), we checked every controller in the repo for the same pre-step `elapsed >= cap` defect found in `ActuatedRoundaboutController`:
 
@@ -15,4 +17,4 @@ During `v8.1` Item 2 audit (`git grep -n "elapsed\[" envs/ baselines/ agents/`),
 - `FixedTime` on `grid_3x2_env.py` requests phases from a clock (`pos = (t - off) % cyc`), giving exact `N` s greens (for `N >= 9`; see also `min_green = 8` note in `RoundaboutKernel` check).
 - `ActuatedGridController` (used by `bb_opt_coord_actuated` and `GridSmith-RL`) stretches any movement that hits its `cap` (notably tight right-turn caps around `8–16 s`) by **`+1 s`**.
 - **Estimated delay impact:** roughly **`0.3–1.0 s/veh` (`~0.5–1.5%`)** on `bb_opt_coord_actuated` — far smaller than the **`−23.2%` (`−14.65 s`)** 24 h crossing gain over `dr_ft`, and in the conservative direction (fixing it lets adaptive terminate tight caps `1 s` earlier as intended).
-- **No crossing code, results, or `claims.json` crossing rows were modified** per `v8.1` Item 2 instructions. Rehaan decides whether to fix and re-run crossings in a future task.
+- **No crossing code, results, or `claims.json` crossing rows were modified.** Documented on `docs/methodology.html` and tagged `v1-capsemantics` so any future fixed crossing dataset can be versioned separately.

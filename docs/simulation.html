@@ -368,7 +368,7 @@
     <h3>Roundabouts (6 signalised roundabouts)</h3>
     <div id="res-rb-banner" class="note-box"></div>
     <div class="tbl-wrap"><table id="tbl-roundabouts"></table></div>
-    <h3>4-way crossings (secondary benchmark)</h3>
+    <h3>4-way crossings (secondary benchmark · <code>v1-capsemantics</code>)</h3>
     <div class="tbl-wrap"><table id="tbl-crossings"></table></div>
     <div id="res-safety-box" class="note-box"></div>
     <h3>Demand sweep (Morning, 4-way crossings)</h3>
@@ -529,6 +529,15 @@ function badgeHtml(verdict) {
   return `<span class="tag-no">${verdict}</span>`;
 }
 function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, ${ci[1] >= 0 ? '+' : ''}${ci[1].toFixed(2)}]` : '—'; }
+function fmtCiOrDays(r) {
+  if (/n=3\b/.test(r.label || '')) return `${(r.wins || '').replace('/', ' of ')} days`;
+  return fmtCi(r.ci95_s);
+}
+function fmtPctForRow(r) {
+  const isN3 = /n=3\b/.test(r.label || '');
+  const d = isN3 ? 1 : 2;
+  return `${r.pct_change >= 0 ? '+' : '−'}${Math.abs(r.pct_change).toFixed(d)}%`;
+}
 
 const [brand, claims, xMeta, rbMeta, mmStats] = await Promise.all([
   fetch('./data/branding.json').then(r => r.json()),
@@ -559,18 +568,18 @@ document.getElementById('open-subtitle').innerHTML =
   `Default view: <strong>6 signalised roundabouts</strong> — 24 h tuned fixed-time <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs ${brand.controller_short} <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).<br/>` +
   `Secondary tab: <strong>4-way crossings</strong> — 24 h <strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (<strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).`;
 document.getElementById('rb-banner').textContent =
-  `Roundabouts (v8.1 fixed controller, 24 h): ${brand.controller_short} ${rb24Best.adaptive_s.toFixed(2)} s vs tuned fixed-time ${rb24Best.ft_s.toFixed(2)} s (${rb24Best.pct_change >= 0 ? '+' : ''}${rb24Best.pct_change.toFixed(1)}%, ${rb24Best.wins} wins, ${rb24Best.verdict}). Replay clip below is pre-v8.1 seed 1160113.`;
+  `Roundabouts (v8.1 fixed controller, 24 h): ${brand.controller_short} ${rb24Best.adaptive_s.toFixed(2)} s vs tuned fixed-time ${rb24Best.ft_s.toFixed(2)} s (${rb24Best.pct_change >= 0 ? '+' : '−'}${Math.abs(rb24Best.pct_change).toFixed(1)}%, ${rb24Best.wins.replace('/', ' of ')} days, ${rb24Best.verdict}). The gain is mostly off-peak, with a tie at the morning peak. Replay clip below is pre-v8.1 seed 1160113.`;
 document.getElementById('res-rb-banner').textContent = claims.roundabout_banner;
 document.getElementById('res-winner-note').innerHTML = `${claims.way_better_rule} ${claims.winner_note}`;
 document.getElementById('open-size').textContent =
   `Initial roundabout replay: ${(rbMeta.left.gz_mb + rbMeta.right.gz_mb).toFixed(1)} MB compressed (zero external CDN).`;
 
 document.getElementById('tbl-roundabouts').innerHTML =
-  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
 document.getElementById('tbl-crossings').innerHTML =
-  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
 document.getElementById('tbl-sweep').innerHTML =
   `<thead><tr><th>Scale</th><th class="num">FT Cycle</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
   claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : ''}${s.pct_change.toFixed(2)}%</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') + `</tbody>`;

@@ -17,7 +17,7 @@
   "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
   "winner_note": "GridSmith OAC (Optimised Adaptive Control) is a non-AI black-box-optimised controller (NOT called 'AI'). It outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
   "way_better_rule": "Badge comparisons are STRICTLY vs the best validation fixed-time plan (crossings: dr_ft; roundabouts: ft_best_val). 'way better' requires paired 95% CI excluding 0, >=10% delay reduction on backlog-inclusive delay, and 0 bad events.",
-  "roundabout_banner": "Roundabouts (v8.1 fixed ActuatedRoundaboutController, vs ft_best_val): 24 h 26.55 s vs 29.45 s (-9.86%, 3/3 wins, OAC wins (<10%)). Off-peak: -12.9% (way better, 15/15). Morning: within noise. 1.5x stress (assumed) collapses both 10/10.",
+  "roundabout_banner": "Roundabouts (v8.1 fixed ActuatedRoundaboutController, vs ft_best_val): 24 h 26.55 s vs 29.45 s (-9.9%, 3 of 3 days, OAC wins (<10%)). The gain is mostly off-peak (-12.9%, 15/15), with a tie at the morning peak (+1.2%, 7/15). 1.5x stress (assumed) collapses both 10/10.",
   "phase_parity": {
     "equal_budget_evals_dr_ft": 324,
     "equal_budget_evals_bb_opt": 308,
@@ -2205,5 +2205,6 @@
     "total_teleports": 0,
     "total_collisions": 0
   },
-  "roundabout_v81_equivalence": true
+  "roundabout_v81_equivalence": true,
+  "crossings_controller_version": "v1-capsemantics"
 }

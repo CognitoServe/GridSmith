@@ -68,8 +68,8 @@
 <!-- CLAIMS:START -->
 *(Auto-synced from `docs/data/claims.json` via `agents/v6_build_claims.py` — Decision B / Path 1.)*
 
-1. **4-phase crossings (24 h, Safe mode):** **GridSmith OAC** cuts backlog-inclusive delay from **63.2 s → 48.6 s** (**`-23.16%`**, 95% CI `[-15.82, -12.42] s`, `3/3` wins, `0` bad events) vs Current-style fixed-time (assumed) (`dr_ft`).
-2. **Signalised roundabouts (24 h, `v8.1` fixed `ActuatedRoundaboutController`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.46 s`** (**`-9.86%`**, `95% CI [-4.46, -1.90] s`, **`3/3` wins**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). Off-peak: **`-12.90%` (`way better`, `15/15`)**. Evening: **`-2.46%` (`11/15`)**. Morning: **`+1.25%` (`within noise / tie`, `7/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
+1. **4-phase crossings (24 h, Safe mode, `v1-capsemantics`):** **GridSmith OAC** cuts backlog-inclusive delay from **63.2 s → 48.6 s** (**`-23.16%`**, **3 of 3 days**, `0` bad events) vs Current-style fixed-time (assumed) (`dr_ft`).
+2. **Signalised roundabouts (24 h, `v8.1` fixed `ActuatedRoundaboutController`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.46 s`** (**`-9.9%`**, **3 of 3 days**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). Evening: **`-2.46%` (`11/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
 3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`-9.46%`**, `10/10` wins) as queues saturate.
 
 ![Per-scenario delay reduction: Crossings vs Roundabouts](docs/data/per_scenario_gains.svg)
@@ -79,10 +79,10 @@
 <details>
 <summary><strong>Full 4-Phase Crossings Table (strictly vs <code>dr_ft</code> best validation FT)</strong></summary>
 
-| Condition | `dr_ft` (best FT) | GridSmith OAC | Δ % vs `dr_ft` | 95% CI (s) | Wins | Verdict |
+| Condition | `dr_ft` (best FT) | GridSmith OAC | Δ % vs `dr_ft` | 95% CI (s) / Days | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h headline (optA_only default, n=3) | 63.23 s | **42.02 s** | **-33.55%** | [-22.18, -19.95] | 3/3 | `way better` |
-| 24 h headline (optA_m6_180 max-safety, n=3) | 63.23 s | **48.58 s** | **-23.16%** | [-15.82, -12.42] | 3/3 | `way better` |
+| 24 h headline (optA_only default, n=3) | 63.23 s | **42.02 s** | **-33.55%** | 3 of 3 days | 3/3 | `way better` |
+| 24 h headline (optA_m6_180 max-safety, n=3) | 63.23 s | **48.58 s** | **-23.16%** | 3 of 3 days | 3/3 | `way better` |
 | Normal Morning (m6_180, n=15) | 72.89 s | **64.86 s** | **-11.02%** | [-9.64, -6.37] | 15/15 | `way better` |
 | Normal Evening (m6_180, n=15) | 81.55 s | **60.55 s** | **-25.75%** | [-23.13, -18.91] | 15/15 | `way better` |
 | Normal Off-Peak (m6_180, n=15) | 39.59 s | **33.47 s** | **-15.47%** | [-6.75, -5.51] | 15/15 | `way better` |
@@ -111,11 +111,11 @@
 <details>
 <summary><strong>Full 6 Signalised Roundabouts Table (strictly vs <code>ft_best_val</code>)</strong></summary>
 
-> Roundabouts (v8.1 fixed `ActuatedRoundaboutController`, vs `ft_best_val`): 24 h `26.55 s` vs `29.46 s` (`-9.86%`, `3/3` wins, `OAC wins (<10%)`). Off-peak: `-12.9%` (`way better`, `15/15`). Morning: `within noise / tie`. `1.5x` stress (assumed) collapses both `10/10`.
+> Roundabouts (v8.1 fixed `ActuatedRoundaboutController`, vs `ft_best_val`): 24 h `26.55 s` vs `29.46 s` (`-9.9%`, `3 of 3 days`, `OAC wins (<10%)`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). `1.5x` stress (assumed) collapses both `10/10`.
 
-| Condition | `ft_best_val` (best FT) | GridSmith OAC (v8.1) | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |
+| Condition | `ft_best_val` (best FT) | GridSmith OAC (v8.1) | Δ % vs `ft_best_val` | 95% CI (s) / Days | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h headline (v8.1 fixed, n=3) | 29.46 s | **26.55 s** | **-9.86%** | [-4.46, -1.90] | 3/3 | `OAC wins (<10%)` |
+| 24 h headline (v8.1 fixed, n=3) | 29.46 s | **26.55 s** | **-9.9%** | 3 of 3 days | 3/3 | `OAC wins (<10%)` |
 | Normal Morning (v8.1, n=15) | 37.27 s | 37.74 s | +1.25% | [-1.15, +2.06] | 7/15 | `within noise / tie` |
 | Normal Evening (v8.1, n=15) | 32.48 s | **31.68 s** | **-2.46%** | [-1.36, -0.21] | 11/15 | `OAC wins (<10%)` |
 | Normal Off-Peak (v8.1, n=15) | 14.62 s | **12.74 s** | **-12.90%** | [-2.08, -1.67] | 15/15 | `way better` |
@@ -264,6 +264,7 @@ notes/               # DECISIONS.md, seed_registry.md, MORNING_REPORT.md, screen
 3. **Lane-based traffic:** SUMO lane discipline is used (no sublane filtering for two-wheelers or autos).
 4. **Sensor failure:** Option A requires independent counters; correlated failure needs **Safe mode** (`optA_m6_180`).
 5. **Detector dependency:** total detector failure requires falling back to fixed-time timing plans.
+6. **Crossings cap semantics (`v1-capsemantics`):** in the crossings adaptive controller (`envs/grid_3x2_env.py:800`), configured green caps are effectively `1 s` longer than stated; all reported crossing results describe the controller as it ran; the effect is estimated at `0.5-1.5 %`, not re-measured.
 
 **What we do NOT claim:**
 - Real-world Chandigarh travel-time savings or deployment readiness.
@@ -303,7 +304,7 @@ Because a non-AI black-box optimiser outperformed the learned PPO policy (**Grid
 | Display Name | Internal ID | Role |
 |---|---|---|
 | **GridSmith** | `Traffic_Management (v6.2)` | Project & interactive 3D replay |
-| **GridSmith OAC (Optimised Adaptive Control)** | `bb_opt_coord_actuated` / `bb_opt_widened` | Non-AI black-box-optimised adaptive controller (crossings / roundabouts) |
+| **GridSmith OAC (Optimised Adaptive Control)** | `bb_opt_coord_actuated` (`v1-capsemantics`) / `bb_opt_v81` | Non-AI black-box-optimised adaptive controller (crossings / roundabouts) |
 | **Safe mode** | `optA_m6_180` | Option A vehicle-accounting recall + `180 s` low-volume/right-turn probe green |
 | **GridSmith-RL (experimental, not used in the demo)** | `shared_stage_d_3seed` / `residual_ppo_3seed` | Parameter-shared PPO policy (reference only; outperformed by OAC) |
 | **Current-style fixed-time (assumed)** | `dr_ft` (crossings) / `ft_best_val` (roundabouts) | Best validation fixed-time baseline used for all verdict badges |

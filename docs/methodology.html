@@ -81,7 +81,7 @@
           <div class="rule-card"><div class="rv">80%</div><div class="rk">Spillback / ring-full gate</div><p>Blocks release or continuation past minimum green when the exit or ring ahead exceeds 80% occupancy.</p></div>
           <div class="rule-card"><div class="rv">60 s</div><div class="rk">Vehicle-accounting recall</div><p>Safe mode pairs upstream accounting recall with a 180 s backstop on low-volume approaches so missed cars still receive service.</p></div>
         </div>
-        <p><strong>4-way crossings (left-hand traffic):</strong> dual-ring safe pairs prevent main/cross overlap and never pair a right turn with oncoming straight traffic.</p>
+        <p><strong>4-way crossings (left-hand traffic, <span class="v8-code">v1-capsemantics</span>):</strong> dual-ring safe pairs prevent main/cross overlap and never pair a right turn with oncoming straight traffic. In the crossings adaptive controller, configured green caps are effectively 1 s longer than stated; all reported crossing results describe the controller as it ran; the effect is estimated at 0.5-1.5 %, not re-measured.</p>
         <p><strong>Signalised roundabouts:</strong> signals sit on entries only; opposite entries may run together, adjacent entries never do, circulating lanes stay green, and entering traffic yields to circulating vehicles.</p>
       </section>
 
@@ -119,12 +119,12 @@
           <table class="v8-table">
             <thead><tr><th>Display name</th><th>Internal ID</th><th>Description</th></tr></thead>
             <tbody>
-              <tr><td><strong>GridSmith OAC</strong></td><td class="v8-code">bb_opt_coord_actuated</td><td>Non-AI black-box-optimised coordinated actuated controller (crossings).</td></tr>
+              <tr><td><strong>GridSmith OAC (<span class="v8-code">v1-capsemantics</span>)</strong></td><td class="v8-code">bb_opt_coord_actuated</td><td>Non-AI black-box-optimised coordinated actuated controller (crossings; pre-fix cap semantics).</td></tr>
               <tr><td><strong>GridSmith OAC (roundabouts, v8.1)</strong></td><td class="v8-code">bb_opt_v81</td><td>Fixed off-by-one + optional sync-pair roundabout controller (Rule 12 on); pre-fix v5 reference is <span class="v8-code">bb_opt_widened</span>.</td></tr>
               <tr><td><strong>Safe mode</strong></td><td class="v8-code">optA_m6_180</td><td>Option A accounting recall plus 180 s low-volume backstop for correlated sensor failures.</td></tr>
               <tr><td><strong>Tuned fixed-time plan (crossings)</strong></td><td class="v8-code">dr_ft</td><td>Dual-ring fixed-time plan tuned on validation seeds with equal budget.</td></tr>
               <tr><td><strong>Tuned fixed-time plan (roundabouts)</strong></td><td class="v8-code">ft_best_val</td><td>Best fixed-time roundabout plan selected on validation seeds.</td></tr>
-              <tr><td><strong>GridSmith-RL (experimental)</strong></td><td class="v8-code">shared_stage_d_3seed / rl_randmix</td><td>Parameter-shared PPO policy evaluated separately; not used in the main demo.</td></tr>
+              <tr><td><strong>GridSmith-RL (experimental, <span class="v8-code">v1-capsemantics</span>)</strong></td><td class="v8-code">shared_stage_d_3seed / rl_randmix</td><td>Parameter-shared PPO policy evaluated separately on crossings; not used in the main demo.</td></tr>
               <tr><td><strong>Tuned fixed-time (mixed / nominal)</strong></td><td class="v8-code">dr_ft_mix / dr_ft_nom</td><td>Fixed-time baselines tuned on randomised or nominal crossing demand (E4).</td></tr>
               <tr><td><strong>Optimiser (mixed / nominal)</strong></td><td class="v8-code">bb_opt_mix / bb_opt_nom</td><td>Optimised adaptive baselines tuned on randomised or nominal crossing demand (E4).</td></tr>
             </tbody>

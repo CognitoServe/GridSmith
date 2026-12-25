@@ -91,12 +91,14 @@ def main() -> None:
         },
     ]
 
+    c["crossings_controller_version"] = "v1-capsemantics"
     c["roundabout_banner"] = (
         f"Roundabouts (v8.1 fixed ActuatedRoundaboutController, vs ft_best_val): "
         f"24 h {h24['bb_opt_v81_s']:.2f} s vs {h24['ft_best_val_s']:.2f} s "
-        f"({h24['ci95']['pct_change']:+.2f}%, {h24['ci95']['wins_a']}/3 wins, {h24['verdict']}). "
-        f"Off-peak: {nm['offpeak']['ci95']['pct_change']:+.1f}% (way better, 15/15). "
-        f"Morning: within noise. 1.5x stress (assumed) collapses both 10/10."
+        f"({h24['ci95']['pct_change']:+.1f}%, {h24['ci95']['wins_a']} of 3 days, {h24['verdict']}). "
+        f"The gain is mostly off-peak ({nm['offpeak']['ci95']['pct_change']:+.1f}%, 15/15), "
+        f"with a tie at the morning peak ({nm['morning']['ci95']['pct_change']:+.1f}%, 7/15). "
+        f"1.5x stress (assumed) collapses both 10/10."
     )
     c["roundabout_v81_audit"] = aud
     c["roundabout_v81_equivalence"] = bool(eq["ALL_PASS"])

@@ -116,8 +116,8 @@
       <div class="container">
         <div class="metrics-grid">
           <div class="metric-item">
-            <div class="metric-num is-accent" id="kpi-roundabouts">−10%</div>
-            <p class="metric-desc" id="kpi-roundabouts-desc">Average delay on roundabouts over 24 h after fixing our controller's +1 s off-by-one and pair-staggering defects (3 of 3 days).</p>
+            <div class="metric-num is-accent" id="kpi-roundabouts">−9.9%</div>
+            <p class="metric-desc" id="kpi-roundabouts-desc">Average delay on roundabouts over 24 h (3 of 3 days). The gain is mostly off-peak, with a tie at the morning peak.</p>
             <div class="metric-badge"><span class="badge badge-warn">OAC wins (&lt;10%)</span></div>
           </div>
           <div class="metric-item">
@@ -391,9 +391,9 @@
       document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in-view'));
     }
 
-    function countUp(el, target, prefix, suffix) {
+    function countUp(el, target, prefix, suffix, decimals = 0) {
       if (reducedMotion) {
-        el.textContent = `${prefix}${Math.abs(target)}${suffix}`;
+        el.textContent = `${prefix}${Math.abs(target).toFixed(decimals)}${suffix}`;
         return;
       }
       const start = performance.now();
@@ -401,7 +401,7 @@
       const tick = (now) => {
         const p = Math.min(1, (now - start) / dur);
         const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = `${prefix}${Math.round(Math.abs(target) * eased)}${suffix}`;
+        el.textContent = `${prefix}${(Math.abs(target) * eased).toFixed(decimals)}${suffix}`;
         if (p < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -436,16 +436,21 @@
     document.getElementById('hero-left-run').textContent = `Full 24 h: ${rb24.ft_s.toFixed(2)} s`;
     document.getElementById('hero-right-run').textContent = `Full 24 h: ${rb24.adaptive_s.toFixed(2)} s`;
 
+    const rbMorn = claims.roundabouts_table.find((r) => r.label.includes('Normal Morning'));
+    const rbOff = claims.roundabouts_table.find((r) => r.label.includes('Normal Off-Peak'));
+    const rb24Days = `${rb24.wins.replace('/', ' of ')} days`;
+    const x24Days = `${x24.wins.replace('/', ' of ')} days`;
+
     // Three headline numbers
-    countUp(document.getElementById('kpi-roundabouts'), Math.round(Math.abs(rb24.pct_change)), rb24.pct_change < 0 ? '−' : '+', '%');
+    countUp(document.getElementById('kpi-roundabouts'), Math.abs(rb24.pct_change), rb24.pct_change < 0 ? '−' : '+', '%', 1);
     document.getElementById('kpi-roundabouts-desc').textContent =
-      `Average delay on roundabouts over 24 h with our fixed v8.1 controller (${rb24.adaptive_s.toFixed(2)} s vs ${rb24.ft_s.toFixed(2)} s, ${rb24.wins.replace('/', ' of ')} days, ${rb24.verdict}).`;
+      `Average delay on roundabouts over 24 h (${rb24.adaptive_s.toFixed(2)} s vs ${rb24.ft_s.toFixed(2)} s, ${rb24Days}, ${rb24.verdict}). The gain is mostly off-peak, with a tie at the morning peak.`;
     document.getElementById('kpi-safety').textContent = '0';
     document.getElementById('kpi-safety-desc').textContent =
       `Safety violations in ${auditedM} million audited signal changes.`;
     countUp(document.getElementById('kpi-crossings'), Math.round(Math.abs(x24.pct_change)), '−', '%');
     document.getElementById('kpi-crossings-desc').textContent =
-      `Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (${x24.wins.replace('/', ' of ')} days).`;
+      `Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (${x24Days}).`;
 
     // Compare cards — Roundabouts first, Crossings PAIRED per scenario (never mixed), Unseen 1 h RL study
     const rbMax = Math.max(rb24.ft_s, rb24.adaptive_s) * 1.15;
@@ -457,7 +462,7 @@
       barRowHtml('GridSmith OAC (v8.1)', rb24.adaptive_s, rbMax, 'is-oac') +
       barRowHtml('Tuned fixed-time plan', rb24.ft_s, rbMax, 'is-ft', true) +
       `</div>` +
-      `<p class="compare-takeaway">After fixing our controller's +1 s off-by-one and pair staggering, GridSmith OAC cut 24 h delay by ${Math.abs(rb24.pct_change).toFixed(1)}% (${rb24.wins} days, ${rb24.verdict}). Morning is a tie.</p>` +
+      `<p class="compare-takeaway">The gain is mostly off-peak (${rbOff.pct_change.toFixed(1)}%, ${rbOff.wins}), with a tie at the morning peak (+${Math.abs(rbMorn.pct_change).toFixed(1)}%, ${rbMorn.wins}); over 24 h it is −${Math.abs(rb24.pct_change).toFixed(1)}% (${rb24Days}, ${rb24.verdict}).</p>` +
       `<p class="compare-foot">Fresh seeds never used for tuning. <a href="./research.html#roundabouts">What the diagnosis found</a>.</p>` +
       `</article>`;
 
@@ -482,8 +487,8 @@
         </div>`;
       }).join('') +
       `</div>` +
-      `<p class="compare-takeaway">GridSmith OAC wins over 24 h by ${Math.abs(x24.pct_change).toFixed(1)}% (${x24.wins} days). Safe mode adds a 180 s backstop green for missed sensors.</p>` +
-      `<p class="compare-foot">Never-used seeds. Intervals on <a href="./methodology.html">Methodology</a>.</p>` +
+      `<p class="compare-takeaway">GridSmith OAC wins over 24 h by ${Math.abs(x24.pct_change).toFixed(1)}% (${x24Days}). Safe mode adds a 180 s backstop green for missed sensors.</p>` +
+      `<p class="compare-foot">Never-used seeds · controller <span class="v8-code">v1-capsemantics</span>. Details on <a href="./methodology.html">Methodology</a>.</p>` +
       `</article>`;
 
     const ovMix = rl.e4_generalisation.overall_60_1h_rl_vs.bb_opt_mix;
