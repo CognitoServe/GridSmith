@@ -1,0 +1,160 @@
+{
+  "elapsed_min": 21.39,
+  "normal": {
+    "morning": {
+      "ft_s": 37.272,
+      "ad_s": 37.736,
+      "ft_sw_h": 960.0,
+      "ad_sw_h": 985.3,
+      "ad_occ": 0.0841,
+      "bad_ad": 0,
+      "tel_ad": 0,
+      "col_ad": 0,
+      "viol_ad": 0,
+      "coll_ad": 0,
+      "ci95": {
+        "n": 15,
+        "mean_a": 37.736,
+        "mean_b": 37.272,
+        "delta_s": 0.464,
+        "pct_change": 1.25,
+        "ci95_lo_s": -1.152,
+        "ci95_hi_s": 2.063,
+        "ci95_lo_pct": -3.09,
+        "ci95_hi_pct": 5.53,
+        "wins_a": 7,
+        "ties": 0,
+        "wins_b": 8
+      },
+      "verdict": "within noise / tie"
+    },
+    "evening": {
+      "ft_s": 32.476,
+      "ad_s": 31.678,
+      "ft_sw_h": 960.0,
+      "ad_sw_h": 1048.9,
+      "ad_occ": 0.0829,
+      "bad_ad": 0,
+      "tel_ad": 0,
+      "col_ad": 0,
+      "viol_ad": 0,
+      "coll_ad": 0,
+      "ci95": {
+        "n": 15,
+        "mean_a": 31.678,
+        "mean_b": 32.476,
+        "delta_s": -0.798,
+        "pct_change": -2.46,
+        "ci95_lo_s": -1.361,
+        "ci95_hi_s": -0.212,
+        "ci95_lo_pct": -4.19,
+        "ci95_hi_pct": -0.65,
+        "wins_a": 11,
+        "ties": 0,
+        "wins_b": 4
+      },
+      "verdict": "OAC wins (<10%)"
+    },
+    "offpeak": {
+      "ft_s": 14.624,
+      "ad_s": 12.737,
+      "ft_sw_h": 2544.0,
+      "ad_sw_h": 2959.1,
+      "ad_occ": 0.0294,
+      "bad_ad": 0,
+      "tel_ad": 0,
+      "col_ad": 0,
+      "viol_ad": 0,
+      "coll_ad": 0,
+      "ci95": {
+        "n": 15,
+        "mean_a": 12.737,
+        "mean_b": 14.624,
+        "delta_s": -1.886,
+        "pct_change": -12.9,
+        "ci95_lo_s": -2.083,
+        "ci95_hi_s": -1.672,
+        "ci95_lo_pct": -14.24,
+        "ci95_hi_pct": -11.44,
+        "wins_a": 15,
+        "ties": 0,
+        "wins_b": 0
+      },
+      "verdict": "way better"
+    }
+  },
+  "stress": {
+    "1.0x": {
+      "ft_s": 34.86,
+      "ad_s": 35.69,
+      "ft_occ": 0.0841,
+      "ad_occ": 0.084,
+      "ft_col": 0,
+      "ad_col": 0,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 35.687,
+        "mean_b": 34.855,
+        "delta_s": 0.832,
+        "pct_change": 2.39,
+        "ci95_lo_s": -0.041,
+        "ci95_hi_s": 1.81,
+        "ci95_lo_pct": -0.12,
+        "ci95_hi_pct": 5.19,
+        "wins_a": 3,
+        "ties": 0,
+        "wins_b": 7
+      },
+      "verdict": "within noise / tie"
+    },
+    "1.5x": {
+      "ft_s": 329.03,
+      "ad_s": 332.29,
+      "ft_occ": 0.1112,
+      "ad_occ": 0.1109,
+      "ft_col": 10,
+      "ad_col": 10,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 332.291,
+        "mean_b": 329.029,
+        "delta_s": 3.262,
+        "pct_change": 0.99,
+        "ci95_lo_s": -4.834,
+        "ci95_hi_s": 12.192,
+        "ci95_lo_pct": -1.47,
+        "ci95_hi_pct": 3.71,
+        "wins_a": 5,
+        "ties": 0,
+        "wins_b": 5
+      },
+      "verdict": "disqualified (bad events)"
+    }
+  },
+  "day_24h": {
+    "ft_best_val_s": 29.455,
+    "bb_opt_v81_s": 26.551,
+    "bb_opt_widened_v5_ref_s": 33.787,
+    "ci95": {
+      "n": 3,
+      "mean_a": 26.551,
+      "mean_b": 29.455,
+      "delta_s": -2.904,
+      "pct_change": -9.86,
+      "ci95_lo_s": -4.462,
+      "ci95_hi_s": -1.9,
+      "ci95_lo_pct": -15.15,
+      "ci95_hi_pct": -6.45,
+      "wins_a": 3,
+      "ties": 0,
+      "wins_b": 0
+    },
+    "bad_ad": 0,
+    "bad_ft": 0,
+    "verdict": "OAC wins (<10%)"
+  }
+}

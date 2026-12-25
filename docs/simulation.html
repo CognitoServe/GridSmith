@@ -559,7 +559,7 @@ document.getElementById('open-subtitle').innerHTML =
   `Default view: <strong>6 signalised roundabouts</strong> — 24 h tuned fixed-time <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs ${brand.controller_short} <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).<br/>` +
   `Secondary tab: <strong>4-way crossings</strong> — 24 h <strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (<strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).`;
 document.getElementById('rb-banner').textContent =
-  `Roundabouts (24 h): tuned fixed-time ${rb24Best.ft_s.toFixed(1)} s vs ${brand.controller_short} ${rb24Best.adaptive_s.toFixed(1)} s (${rb24Best.verdict}).`;
+  `Roundabouts (v8.1 fixed controller, 24 h): ${brand.controller_short} ${rb24Best.adaptive_s.toFixed(2)} s vs tuned fixed-time ${rb24Best.ft_s.toFixed(2)} s (${rb24Best.pct_change >= 0 ? '+' : ''}${rb24Best.pct_change.toFixed(1)}%, ${rb24Best.wins} wins, ${rb24Best.verdict}). Replay clip below is pre-v8.1 seed 1160113.`;
 document.getElementById('res-rb-banner').textContent = claims.roundabout_banner;
 document.getElementById('res-winner-note').innerHTML = `${claims.way_better_rule} ${claims.winner_note}`;
 document.getElementById('open-size').textContent =

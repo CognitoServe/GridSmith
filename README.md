@@ -69,7 +69,7 @@
 *(Auto-synced from `docs/data/claims.json` via `agents/v6_build_claims.py` — Decision B / Path 1.)*
 
 1. **4-phase crossings (24 h, Safe mode):** **GridSmith OAC** cuts backlog-inclusive delay from **63.2 s → 48.6 s** (**`-23.16%`**, 95% CI `[-15.82, -12.42] s`, `3/3` wins, `0` bad events) vs Current-style fixed-time (assumed) (`dr_ft`).
-2. **Signalised roundabouts (24 h):** **Current-style fixed-time (assumed) (`ft_best_val`) wins `4/6` scenarios** (24 h: **`28.5 s` vs `31.1 s`**, `+8.88%`, `0/3` wins) — **`0` `way better` rows**.
+2. **Signalised roundabouts (24 h, `v8.1` fixed `ActuatedRoundaboutController`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.46 s`** (**`-9.86%`**, `95% CI [-4.46, -1.90] s`, **`3/3` wins**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). Off-peak: **`-12.90%` (`way better`, `15/15`)**. Evening: **`-2.46%` (`11/15`)**. Morning: **`+1.25%` (`within noise / tie`, `7/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
 3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`-9.46%`**, `10/10` wins) as queues saturate.
 
 ![Per-scenario delay reduction: Crossings vs Roundabouts](docs/data/per_scenario_gains.svg)
@@ -111,13 +111,16 @@
 <details>
 <summary><strong>Full 6 Signalised Roundabouts Table (strictly vs <code>ft_best_val</code>)</strong></summary>
 
-> Roundabouts (v5, vs ft_best_val): FT wins 4/6 scenarios (24 h: 28.5 s vs 31.1 s, +8.9%, 0/3 wins) and ties 2/6 (±25% mismatch) — 0 'way better' rows.
+> Roundabouts (v8.1 fixed `ActuatedRoundaboutController`, vs `ft_best_val`): 24 h `26.55 s` vs `29.46 s` (`-9.86%`, `3/3` wins, `OAC wins (<10%)`). Off-peak: `-12.9%` (`way better`, `15/15`). Morning: `within noise / tie`. `1.5x` stress (assumed) collapses both `10/10`.
 
-| Condition | `ft_best_val` (best FT) | GridSmith OAC | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |
+| Condition | `ft_best_val` (best FT) | GridSmith OAC (v8.1) | Δ % vs `ft_best_val` | 95% CI (s) | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h headline (n=3) | **28.52 s** | 31.06 s | +8.88% | [+1.00, +3.86] | 0/3 | `FT wins` |
-| Normal Morning (n=15) | **35.16 s** | 38.54 s | +9.61% | [+2.11, +4.66] | 1/15 | `FT wins` |
-| Normal Evening (n=15) | **32.52 s** | 33.66 s | +3.50% | [+0.22, +2.09] | 4/15 | `FT wins` |
+| 24 h headline (v8.1 fixed, n=3) | 29.46 s | **26.55 s** | **-9.86%** | [-4.46, -1.90] | 3/3 | `OAC wins (<10%)` |
+| Normal Morning (v8.1, n=15) | 37.27 s | 37.74 s | +1.25% | [-1.15, +2.06] | 7/15 | `within noise / tie` |
+| Normal Evening (v8.1, n=15) | 32.48 s | **31.68 s** | **-2.46%** | [-1.36, -0.21] | 11/15 | `OAC wins (<10%)` |
+| Normal Off-Peak (v8.1, n=15) | 14.62 s | **12.74 s** | **-12.90%** | [-2.08, -1.67] | 15/15 | `way better` |
+| Stress 1.0x Morning (assumed, n=10) | 34.86 s | 35.69 s | +2.39% | [-0.04, +1.81] | 3/10 | `within noise / tie` |
+| Stress 1.5x Morning (assumed, n=10) | 329.03 s | 332.29 s | +0.99% | [-4.83, +12.19] | 5/10 | `disqualified (bad events)` |
 | Normal Off-Peak (n=15) | **14.68 s** | 19.45 s | +32.50% | [+4.52, +5.02] | 0/15 | `FT wins` |
 | Random ±25% Morning (n=10) | **49.13 s** | 52.95 s | +7.78% | [-1.15, +7.56] | 1/10 | `within noise / tie` |
 | Random ±25% Evening (n=10) | **39.19 s** | 39.96 s | +1.96% | [-2.17, +3.29] | 2/10 | `within noise / tie` |

@@ -6,7 +6,7 @@
   <title>GridSmith — Same traffic. Two signal systems.</title>
   <meta name="description" content="A Chandigarh-style traffic simulation comparing a tuned fixed-time plan with GridSmith's optimised adaptive lights on real roundabout and crossing geometry. Simulation only." />
   <meta property="og:title" content="GridSmith — Same traffic. Two signal systems." />
-  <meta property="og:description" content="Real roundabout and 4-way crossing geometry from Chandigarh. -23% delay on crossings, 0 safety violations in 4.5M audited changes, +9% loss on roundabouts. Simulation only." />
+  <meta property="og:description" content="Real roundabout and 4-way crossing geometry from Chandigarh. -23% delay on crossings, -9.9% on roundabouts (v8.1 fixed controller, <10%), 0 safety violations across audited changes. Simulation only." />
   <meta property="og:image" content="./social_preview.png" />
   <meta property="og:type" content="website" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0B0C'/%3E%3Cpath d='M8 16h16M16 8v16' stroke='%238A8A90' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23FF6A1A'/%3E%3C/svg%3E" />
@@ -116,9 +116,9 @@
       <div class="container">
         <div class="metrics-grid">
           <div class="metric-item">
-            <div class="metric-num is-loss" id="kpi-roundabouts">+9%</div>
-            <p class="metric-desc" id="kpi-roundabouts-desc">On roundabouts, the tuned fixed-time plan wins. A clear loss for GridSmith.</p>
-            <div class="metric-badge"><span class="badge badge-loss">Roundabouts loss</span></div>
+            <div class="metric-num is-accent" id="kpi-roundabouts">−10%</div>
+            <p class="metric-desc" id="kpi-roundabouts-desc">Average delay on roundabouts over 24 h after fixing our controller's +1 s off-by-one and pair-staggering defects (3 of 3 days).</p>
+            <div class="metric-badge"><span class="badge badge-warn">OAC wins (&lt;10%)</span></div>
           </div>
           <div class="metric-item">
             <div class="metric-num" id="kpi-safety">0</div>
@@ -437,9 +437,9 @@
     document.getElementById('hero-right-run').textContent = `Full 24 h: ${rb24.adaptive_s.toFixed(2)} s`;
 
     // Three headline numbers
-    countUp(document.getElementById('kpi-roundabouts'), Math.round(rb24.pct_change), '+', '%');
+    countUp(document.getElementById('kpi-roundabouts'), Math.round(Math.abs(rb24.pct_change)), rb24.pct_change < 0 ? '−' : '+', '%');
     document.getElementById('kpi-roundabouts-desc').textContent =
-      `On roundabouts, the tuned fixed-time plan wins (${rb24.ft_s.toFixed(2)} s vs ${rb24.adaptive_s.toFixed(2)} s). A clear loss for GridSmith.`;
+      `Average delay on roundabouts over 24 h with our fixed v8.1 controller (${rb24.adaptive_s.toFixed(2)} s vs ${rb24.ft_s.toFixed(2)} s, ${rb24.wins.replace('/', ' of ')} days, ${rb24.verdict}).`;
     document.getElementById('kpi-safety').textContent = '0';
     document.getElementById('kpi-safety-desc').textContent =
       `Safety violations in ${auditedM} million audited signal changes.`;
@@ -451,14 +451,14 @@
     const rbMax = Math.max(rb24.ft_s, rb24.adaptive_s) * 1.15;
     const rbCard =
       `<article class="card">` +
-      `<h3>Roundabouts (24 h)</h3>` +
+      `<h3>Roundabouts (24 h, v8.1)</h3>` +
       `<div class="card-sub">Average delay · lower is better</div>` +
       `<div class="bars">` +
-      barRowHtml('Tuned fixed-time plan', rb24.ft_s, rbMax, 'is-ft') +
-      barRowHtml('GridSmith OAC', rb24.adaptive_s, rbMax, 'is-oac', true) +
+      barRowHtml('GridSmith OAC (v8.1)', rb24.adaptive_s, rbMax, 'is-oac') +
+      barRowHtml('Tuned fixed-time plan', rb24.ft_s, rbMax, 'is-ft', true) +
       `</div>` +
-      `<p class="compare-takeaway">Tuned fixed-time wins by ${(rb24.adaptive_s - rb24.ft_s).toFixed(2)} s (${rb24.pct_change >= 0 ? '+' : ''}${rb24.pct_change.toFixed(1)}% slower for GridSmith OAC).</p>` +
-      `<p class="compare-foot">Same fresh seeds for both controllers. <a href="./research.html#roundabouts">Why it lost</a>.</p>` +
+      `<p class="compare-takeaway">After fixing our controller's +1 s off-by-one and pair staggering, GridSmith OAC cut 24 h delay by ${Math.abs(rb24.pct_change).toFixed(1)}% (${rb24.wins} days, ${rb24.verdict}). Morning is a tie.</p>` +
+      `<p class="compare-foot">Fresh seeds never used for tuning. <a href="./research.html#roundabouts">What the diagnosis found</a>.</p>` +
       `</article>`;
 
     const xMax = Math.max(x24.dr_ft_s, xMorn.dr_ft_s, xEve.dr_ft_s, xOff.dr_ft_s);

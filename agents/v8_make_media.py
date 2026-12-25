@@ -72,7 +72,7 @@ def make_banner_svg(claims: dict) -> Path:
   <text x="64" y="192" fill="#A1A1A6" font-family="system-ui, -apple-system, sans-serif" font-size="20">Chandigarh-style simulation on real roundabout and crossing geometry.</text>
   <text x="64" y="256" fill="#FF6A1A" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">{x24["pct_change"]:.1f}% crossings</text>
   <text x="278" y="256" fill="#323238" font-family="ui-monospace, Consolas, monospace" font-size="20">|</text>
-  <text x="304" y="256" fill="#8A8A90" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">+{rb24["pct_change"]:.1f}% roundabouts (FT wins)</text>
+  <text x="304" y="256" fill="#8A8A90" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">{rb24["pct_change"]:.1f}% roundabouts (v8.1)</text>
   <text x="668" y="256" fill="#323238" font-family="ui-monospace, Consolas, monospace" font-size="20">|</text>
   <text x="694" y="256" fill="#F2F2F0" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">0 violations / {aud_m:.1f}M checks</text>
 </svg>
@@ -109,7 +109,7 @@ def make_social_preview(claims: dict) -> Path:
 
     # Three calm dark cards (1 level, 1px hairline border)
     cards = [
-        (54, f"+{rb24['pct_change']:.1f}%", (138, 138, 144), "Roundabouts (24 h)", f"FT {rb24['ft_s']:.2f} s vs OAC {rb24['adaptive_s']:.2f} s"),
+        (54, f"{rb24['pct_change']:.1f}%", (255, 106, 26), "Roundabouts (24 h, v8.1)", f"FT {rb24['ft_s']:.2f} s vs OAC {rb24['adaptive_s']:.2f} s"),
         (424, "0", (242, 242, 240), "Safety violations", f"{aud_m:.1f}M audited changes"),
         (794, f"{x24['pct_change']:.1f}%", (255, 106, 26), "Crossings (24 h)", f"FT {x24['dr_ft_s']:.2f} s vs OAC {x24['adaptive_s']:.2f} s"),
     ]

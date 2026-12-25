@@ -1,0 +1,226 @@
+{
+  "note": "Demand multipliers are ASSUMED simulation settings (not real Chandigarh counts).",
+  "levels": {
+    "1.0x": {
+      "mult": 1.0,
+      "ft_bl_s": 36.78,
+      "ad_bl_s": 38.6,
+      "ft_occ": 0.0844,
+      "ad_occ": 0.0849,
+      "ft_col": 0,
+      "ad_col": 0,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 5,
+        "mean_a": 38.602,
+        "mean_b": 36.777,
+        "delta_s": 1.824,
+        "pct_change": 4.96,
+        "ci95_lo_s": 0.437,
+        "ci95_hi_s": 3.212,
+        "ci95_lo_pct": 1.19,
+        "ci95_hi_pct": 8.73,
+        "wins_a": 1,
+        "ties": 0,
+        "wins_b": 4
+      },
+      "ft_params": {
+        "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+        "plan_id": "C90_D58_U56_O0",
+        "cycle_s": 90,
+        "offset_step_s": 0,
+        "greens_by_j": {
+          "D1": [
+            58,
+            20
+          ],
+          "D2": [
+            58,
+            20
+          ],
+          "D3": [
+            58,
+            20
+          ],
+          "U1": [
+            56,
+            22
+          ],
+          "U2": [
+            56,
+            22
+          ],
+          "U3": [
+            56,
+            22
+          ]
+        },
+        "offsets_by_j": {
+          "D3": 0,
+          "D2": 0,
+          "D1": 0,
+          "U3": 0,
+          "U2": 0,
+          "U1": 0
+        },
+        "val_bl_s": 36.778,
+        "val_wait_s": 36.574,
+        "val_col": 0,
+        "val_bad": 0
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": false,
+        "d_ext": 2.0,
+        "u_ext": 2.0,
+        "d_gap": 2.5,
+        "u_gap": 3.0,
+        "d_caps": [
+          57,
+          58,
+          18,
+          18
+        ],
+        "u_caps": [
+          57,
+          54,
+          22,
+          22
+        ],
+        "d_main_hold_s": 60,
+        "u_main_hold_s": 55,
+        "d_cross_hold_s": 21,
+        "u_cross_hold_s": 27,
+        "d_cross_thr": 1,
+        "u_cross_thr": 1,
+        "min_cycle_s": 6,
+        "cycle_s": 89,
+        "coord_strength": 0.0,
+        "off_d2": 86.7,
+        "off_d3": 6.2,
+        "off_u1": 4.1,
+        "off_u2": 83.1,
+        "off_u3": 4.1,
+        "val_bl_s": 38.602,
+        "val_occ_mean": 0.0849,
+        "val_occ_max": 0.2714,
+        "val_col": 0,
+        "val_tel": 0,
+        "val_viol": 0,
+        "val_bad": 0
+      }
+    },
+    "1.5x": {
+      "mult": 1.5,
+      "ft_bl_s": 342.47,
+      "ad_bl_s": 350.6,
+      "ft_occ": 0.1116,
+      "ad_occ": 0.1105,
+      "ft_col": 5,
+      "ad_col": 5,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 5,
+        "mean_a": 350.6,
+        "mean_b": 342.468,
+        "delta_s": 8.132,
+        "pct_change": 2.37,
+        "ci95_lo_s": -0.743,
+        "ci95_hi_s": 18.55,
+        "ci95_lo_pct": -0.22,
+        "ci95_hi_pct": 5.42,
+        "wins_a": 1,
+        "ties": 0,
+        "wins_b": 4
+      },
+      "ft_params": {
+        "cycle_s": 68,
+        "greens_by_j": {
+          "D1": [
+            39,
+            17
+          ],
+          "D2": [
+            39,
+            17
+          ],
+          "D3": [
+            39,
+            17
+          ],
+          "U1": [
+            44,
+            11
+          ],
+          "U2": [
+            44,
+            11
+          ],
+          "U3": [
+            44,
+            11
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 11,
+          "D3": 63,
+          "U1": 35,
+          "U2": 14,
+          "U3": 40
+        },
+        "val_bl_s": 342.468,
+        "val_occ_mean": 0.1116,
+        "val_occ_max": 0.3015,
+        "val_col": 5,
+        "val_tel": 0,
+        "val_viol": 0,
+        "val_bad": 0
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": true,
+        "d_ext": 2.0,
+        "u_ext": 2.0,
+        "d_gap": 3.0,
+        "u_gap": 1.0,
+        "d_caps": [
+          39,
+          38,
+          17,
+          16
+        ],
+        "u_caps": [
+          43,
+          45,
+          11,
+          13
+        ],
+        "d_main_hold_s": 42,
+        "u_main_hold_s": 47,
+        "d_cross_hold_s": 12,
+        "u_cross_hold_s": 14,
+        "d_cross_thr": 1,
+        "u_cross_thr": 2,
+        "min_cycle_s": 0,
+        "cycle_s": 67,
+        "coord_strength": 0.0,
+        "off_d2": 11.1,
+        "off_d3": 63.8,
+        "off_u1": 36.0,
+        "off_u2": 10.5,
+        "off_u3": 40.6,
+        "val_bl_s": 350.6,
+        "val_occ_mean": 0.1105,
+        "val_occ_max": 0.3049,
+        "val_col": 5,
+        "val_tel": 0,
+        "val_viol": 0,
+        "val_bad": 0
+      }
+    }
+  },
+  "stopped_at": "1.5x"
+}

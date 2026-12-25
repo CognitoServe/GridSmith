@@ -42,5 +42,6 @@ All evaluation/test sets are separated strictly from training and validation set
 | Set | Purpose | Seeds | Status |
 |---|---|---|---|
 | `v8_rb_val_extra_5` | Phase R extra validation seeds (combined with `v5_val_5` → 10 val seeds) | `4110113, 4112217, 4114319, 4116429, 4118531` | Validation only |
-| `v8_rb_test_15` | Reserved for post-fix roundabout test (unused because warm-start still lost on val) | `4210113..4239657` (15 seeds) | Reserved — untouched |
-| `v8_rb_24h_3` | Reserved for post-fix roundabout 24 h test (unused) | `4310113, 4312217, 4314319` | Reserved — untouched |
+| `v8_rb_test_15` | v8.1 roundabout fresh test (`15 × 3` scenarios, used ONCE) | `4210113..4239657` (15 seeds) | **Burned (`v8.1`)** |
+| `v8_rb_24h_3` | v8.1 roundabout fresh 24 h test (`3` seeds, used ONCE) | `4310113, 4312217, 4314319` | **Burned (`v8.1`)** |
+| `v81_stress_test_10` | v8.1 roundabout stress fresh test (`1.0x, 1.5x` × 10 seeds, verified unused `EXIT=1`) | `5110113..5129091` (10 seeds) | **Burned (`v8.1`)** |
