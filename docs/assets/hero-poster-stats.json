@@ -1,0 +1,18 @@
+{
+  "scenario": "morning",
+  "seed": 2231203,
+  "frame": 2699,
+  "time_s": 269.9,
+  "left": {
+    "waiting": 97,
+    "avg_wait_s": 71.2,
+    "thru": 240,
+    "stuck": 0
+  },
+  "right": {
+    "waiting": 68,
+    "avg_wait_s": 61.3,
+    "thru": 232,
+    "stuck": 0
+  }
+}
