@@ -339,7 +339,7 @@
       <li><strong>Average Wait:</strong> mean seconds stopped (speed &lt; 0.1 m/s) for completed trips in the replay window, matching raw SUMO <code>tripinfo.xml</code>.</li>
       <li><strong>Run avg:</strong> cumulative mean of frame-level average wait from t = 0 s to the current playhead.</li>
       <li><strong>Safe mode:</strong> adds a 180 s backstop probe green for low-volume lanes so correlated detector failures cannot strand vehicles.</li>
-      <li><strong>GridSmith OAC:</strong> non-AI black-box-optimised adaptive controller (never called AI).</li>
+      <li><strong>GridSmith OAC:</strong> black-box-optimised adaptive signal controller.</li>
     </ul>
     <h3>Keyboard Shortcuts</h3>
     <div class="kb-grid">
@@ -538,6 +538,22 @@ function fmtPctForRow(r) {
   const d = isN3 ? 1 : 2;
   return `${r.pct_change >= 0 ? '+' : '−'}${Math.abs(r.pct_change).toFixed(d)}%`;
 }
+const DISPLAY_LABELS = {
+  '24 h headline (optA_only default, n=3)': '24 h day (default recall)',
+  '24 h headline (optA_m6_180 max-safety, n=3)': '24 h day (Safe mode)',
+  'Normal Morning (m6_180, n=15)': 'Normal morning (Safe mode, 15 seeds)',
+  'Normal Evening (m6_180, n=15)': 'Normal evening (Safe mode, 15 seeds)',
+  'Normal Off-Peak (m6_180, n=15)': 'Normal off-peak (Safe mode, 15 seeds)',
+  'Random ±25% Morning (m6_180, n=10)': 'Random ±25% morning (Safe mode, 10 seeds)',
+  'Random ±25% Evening (m6_180, n=10)': 'Random ±25% evening (Safe mode, 10 seeds)',
+  '24 h headline (v8.1 fixed, n=3)': '24 h day (v8.1)',
+  'Normal Morning (v8.1, n=15)': 'Normal morning (v8.1, 15 seeds)',
+  'Normal Evening (v8.1, n=15)': 'Normal evening (v8.1, 15 seeds)',
+  'Normal Off-Peak (v8.1, n=15)': 'Normal off-peak (v8.1, 15 seeds)',
+  'Stress 1.0x Morning (assumed, n=10)': 'Stress 1.0x morning (assumed, 10 seeds)',
+  'Stress 1.5x Morning (assumed, n=10)': 'Stress 1.5x morning (assumed, 10 seeds)',
+};
+function displayLabel(lbl) { return DISPLAY_LABELS[lbl] || lbl; }
 
 const [brand, claims, xMeta, rbMeta, mmStats] = await Promise.all([
   fetch('./data/branding.json').then(r => r.json()),
@@ -576,16 +592,16 @@ document.getElementById('open-size').textContent =
 
 document.getElementById('tbl-roundabouts').innerHTML =
   `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+  claims.roundabouts_table.map(r => `<tr><td>${displayLabel(r.label)}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
 document.getElementById('tbl-crossings').innerHTML =
   `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+  claims.crossings_table.map(r => `<tr><td>${displayLabel(r.label)}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
 document.getElementById('tbl-sweep').innerHTML =
   `<thead><tr><th>Scale</th><th class="num">FT Cycle</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : ''}${s.pct_change.toFixed(2)}%</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') + `</tbody>`;
+  claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : '−'}${Math.abs(s.pct_change).toFixed(2)}%</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') + `</tbody>`;
 document.getElementById('tbl-refs').innerHTML =
   `<thead><tr><th>Network</th><th>Baseline</th><th class="num">24 h Delay</th><th>Note</th></tr></thead><tbody>` +
-  claims.reference_baselines.map(r => `<tr><td>${r.network}</td><td><code>${r.baseline}</code></td><td class="num">${r.delay_s.toFixed(2)} s</td><td>${r.note}</td></tr>`).join('') + `</tbody>`;
+  claims.reference_baselines.map(r => `<tr><td>${r.network}</td><td>${r.baseline}</td><td class="num">${r.delay_s.toFixed(2)} s</td><td>${r.note}</td></tr>`).join('') + `</tbody>`;
 const ms = claims.max_safety_cost;
 document.getElementById('res-safety-box').textContent =
   `Safe mode cost over 24 h: ${ms.optA_only_24h_s.toFixed(2)} s → ${ms.optA_m6_180_24h_s.toFixed(2)} s (+${ms.extra_wait_s.toFixed(2)} s, +${ms.extra_wait_pct.toFixed(2)}%). Prevents correlated 10% sensor failure teleports (0 vs 42).`;

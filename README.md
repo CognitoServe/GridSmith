@@ -69,7 +69,7 @@
 *(Auto-synced from `docs/data/claims.json` via `agents/v6_build_claims.py` — Decision B / Path 1.)*
 
 1. **4-phase crossings (24 h, Safe mode, `v1-capsemantics`):** **GridSmith OAC** cuts backlog-inclusive delay from **63.2 s → 48.6 s** (**`-23.16%`**, **3 of 3 days**, `0` bad events) vs Current-style fixed-time (assumed) (`dr_ft`).
-2. **Signalised roundabouts (24 h, `v8.1` fixed `ActuatedRoundaboutController`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.46 s`** (**`-9.9%`**, **3 of 3 days**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). Evening: **`-2.46%` (`11/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
+2. **Signalised roundabouts (24 h, `v8.1`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.45 s`** (**`-9.9%`**, **3 of 3 days**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). Evening: **`-2.46%` (`11/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
 3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`-9.46%`**, `10/10` wins) as queues saturate.
 
 ![Per-scenario delay reduction: Crossings vs Roundabouts](docs/data/per_scenario_gains.svg)
@@ -111,11 +111,11 @@
 <details>
 <summary><strong>Full 6 Signalised Roundabouts Table (strictly vs <code>ft_best_val</code>)</strong></summary>
 
-> Roundabouts (v8.1 fixed `ActuatedRoundaboutController`, vs `ft_best_val`): 24 h `26.55 s` vs `29.46 s` (`-9.9%`, `3 of 3 days`, `OAC wins (<10%)`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). `1.5x` stress (assumed) collapses both `10/10`.
+> Roundabouts (v8.1, vs tuned fixed-time plan): 24 h `26.55 s` vs `29.45 s` (`-9.9%`, `3 of 3 days`, `OAC wins (<10%)`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). At `1.5x` assumed stress demand both plans collapse `10/10`.
 
 | Condition | `ft_best_val` (best FT) | GridSmith OAC (v8.1) | Δ % vs `ft_best_val` | 95% CI (s) / Days | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
-| 24 h headline (v8.1 fixed, n=3) | 29.46 s | **26.55 s** | **-9.9%** | 3 of 3 days | 3/3 | `OAC wins (<10%)` |
+| 24 h headline (v8.1 fixed, n=3) | 29.45 s | **26.55 s** | **-9.9%** | 3 of 3 days | 3/3 | `OAC wins (<10%)` |
 | Normal Morning (v8.1, n=15) | 37.27 s | 37.74 s | +1.25% | [-1.15, +2.06] | 7/15 | `within noise / tie` |
 | Normal Evening (v8.1, n=15) | 32.48 s | **31.68 s** | **-2.46%** | [-1.36, -0.21] | 11/15 | `OAC wins (<10%)` |
 | Normal Off-Peak (v8.1, n=15) | 14.62 s | **12.74 s** | **-12.90%** | [-2.08, -1.67] | 15/15 | `way better` |

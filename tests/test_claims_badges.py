@@ -58,7 +58,7 @@ class TestClaimsBadges(unittest.TestCase):
         banner = self.claims["roundabout_banner"]
         rb = self.claims["roundabouts_table"]
         h24 = next(r for r in rb if "24 h" in r["label"])
-        self.assertIn("ft_best_val", banner)
+        self.assertIn("tuned fixed-time", banner)
         self.assertIn(h24["verdict"], banner)
         self.assertIn(f"{h24['adaptive_s']:.2f}", banner)
 

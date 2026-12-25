@@ -42,7 +42,7 @@ def main() -> None:
                 "version": "v8.1",
                 "status": "current (headline)",
                 "day_24h_n": 3,
-                "day_24h_ft_s": 29.455,
+                "day_24h_ft_s": 29.4547,
                 "day_24h_ad_s": 26.551,
                 "day_24h_pct_change": -9.86,
                 "day_24h_days": "3 of 3 days",
@@ -107,13 +107,13 @@ def main() -> None:
 
     # Add unbadged reference row for v9 round 2 (no verdict badge!)
     c["reference_baselines"] = [
-        r for r in c["reference_baselines"] if r.get("baseline") != "bb_opt_v9 (Round 2, not promoted)"
+        r for r in c["reference_baselines"] if r.get("baseline") not in ("bb_opt_v9 (Round 2, not promoted)", "GridSmith OAC (Round 2, not promoted)")
     ]
     c["reference_baselines"].append({
-        "network": "roundabouts",
-        "baseline": "bb_opt_v9 (Round 2, not promoted)",
+        "network": "Roundabouts (v9, 24 h)",
+        "baseline": "GridSmith OAC (Round 2, not promoted)",
         "delay_s": d24["bb_opt_v9_s"],
-        "note": f"Round 2 on v9_rb_24h_5 (5 of 5 days vs FT {d24['ft_best_val_v9_s']:.2f} s; v8.1 on same 5 days = {d24['bb_opt_v81_ref_s']:.2f} s); NO badge",
+        "note": f"Round 2 on 5 fresh days (vs tuned fixed-time {d24['ft_best_val_v9_s']:.2f} s; v8.1 on same 5 days = {d24['bb_opt_v81_ref_s']:.2f} s); no badge",
     })
 
     c["roundabout_v9_audit"] = aud
