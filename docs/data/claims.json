@@ -17,7 +17,7 @@
   "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
   "winner_note": "GridSmith OAC (Optimised Adaptive Control) is a non-AI black-box-optimised controller (NOT called 'AI'). It outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
   "way_better_rule": "Badge comparisons are STRICTLY vs the best validation fixed-time plan (crossings: dr_ft; roundabouts: ft_best_val). 'way better' requires paired 95% CI excluding 0, >=10% delay reduction on backlog-inclusive delay, and 0 bad events.",
-  "roundabout_banner": "Roundabouts (v5, vs ft_best_val): FT wins 4/6 scenarios (24 h: 28.5 s vs 31.1 s, +8.9%, 0/3 wins) and ties 2/6 (\u00b125% mismatch) \u2014 0 'way better' rows.",
+  "roundabout_banner": "Roundabouts (v8.1 fixed ActuatedRoundaboutController, vs ft_best_val): 24 h 26.55 s vs 29.45 s (-9.86%, 3/3 wins, OAC wins (<10%)). Off-peak: -12.9% (way better, 15/15). Morning: within noise. 1.5x stress (assumed) collapses both 10/10.",
   "phase_parity": {
     "equal_budget_evals_dr_ft": 324,
     "equal_budget_evals_bb_opt": 308,
@@ -68,7 +68,10 @@
   },
   "roundabout_raw_audit": {
     "phase_changes_checked": 32079,
-    "violations": 0
+    "violations": 0,
+    "v81_runs_audited": 184,
+    "v81_phase_changes_checked": 1946212,
+    "v81_violations": 0
   },
   "crossings_table": [
     {
@@ -234,88 +237,88 @@
   ],
   "roundabouts_table": [
     {
-      "label": "24 h headline (n=3)",
+      "label": "24 h headline (v8.1 fixed, n=3)",
       "compared_against": "ft_best_val",
-      "ft_s": 28.524,
-      "adaptive_s": 31.056,
-      "pct_change": 8.88,
+      "ft_s": 29.455,
+      "adaptive_s": 26.551,
+      "pct_change": -9.86,
       "ci95_s": [
-        0.997,
-        3.862
+        -4.462,
+        -1.9
       ],
-      "wins": "0/3",
+      "wins": "3/3",
       "bad": 0,
-      "verdict": "FT wins"
+      "verdict": "OAC wins (<10%)"
     },
     {
-      "label": "Normal Morning (n=15)",
+      "label": "Normal Morning (v8.1, n=15)",
       "compared_against": "ft_best_val",
-      "ft_s": 35.163,
-      "adaptive_s": 38.542,
-      "pct_change": 9.61,
+      "ft_s": 37.272,
+      "adaptive_s": 37.736,
+      "pct_change": 1.25,
       "ci95_s": [
-        2.114,
-        4.662
+        -1.152,
+        2.063
       ],
-      "wins": "1/15",
-      "bad": 0,
-      "verdict": "FT wins"
-    },
-    {
-      "label": "Normal Evening (n=15)",
-      "compared_against": "ft_best_val",
-      "ft_s": 32.525,
-      "adaptive_s": 33.664,
-      "pct_change": 3.5,
-      "ci95_s": [
-        0.222,
-        2.091
-      ],
-      "wins": "4/15",
-      "bad": 0,
-      "verdict": "FT wins"
-    },
-    {
-      "label": "Normal Off-Peak (n=15)",
-      "compared_against": "ft_best_val",
-      "ft_s": 14.677,
-      "adaptive_s": 19.447,
-      "pct_change": 32.5,
-      "ci95_s": [
-        4.52,
-        5.017
-      ],
-      "wins": "0/15",
-      "bad": 0,
-      "verdict": "FT wins"
-    },
-    {
-      "label": "Random \u00b125% Morning (n=10)",
-      "compared_against": "ft_best_val",
-      "ft_s": 49.131,
-      "adaptive_s": 52.954,
-      "pct_change": 7.78,
-      "ci95_s": [
-        -1.153,
-        7.561
-      ],
-      "wins": "1/10",
+      "wins": "7/15",
       "bad": 0,
       "verdict": "within noise / tie"
     },
     {
-      "label": "Random \u00b125% Evening (n=10)",
+      "label": "Normal Evening (v8.1, n=15)",
       "compared_against": "ft_best_val",
-      "ft_s": 39.189,
-      "adaptive_s": 39.959,
-      "pct_change": 1.96,
+      "ft_s": 32.476,
+      "adaptive_s": 31.678,
+      "pct_change": -2.46,
       "ci95_s": [
-        -2.17,
-        3.291
+        -1.361,
+        -0.212
       ],
-      "wins": "2/10",
+      "wins": "11/15",
+      "bad": 0,
+      "verdict": "OAC wins (<10%)"
+    },
+    {
+      "label": "Normal Off-Peak (v8.1, n=15)",
+      "compared_against": "ft_best_val",
+      "ft_s": 14.624,
+      "adaptive_s": 12.737,
+      "pct_change": -12.9,
+      "ci95_s": [
+        -2.083,
+        -1.672
+      ],
+      "wins": "15/15",
+      "bad": 0,
+      "verdict": "way better"
+    },
+    {
+      "label": "Stress 1.0x Morning (assumed, n=10)",
+      "compared_against": "ft_best_val",
+      "ft_s": 34.86,
+      "adaptive_s": 35.69,
+      "pct_change": 2.39,
+      "ci95_s": [
+        -0.041,
+        1.81
+      ],
+      "wins": "3/10",
       "bad": 0,
       "verdict": "within noise / tie"
+    },
+    {
+      "label": "Stress 1.5x Morning (assumed, n=10)",
+      "compared_against": "ft_best_val",
+      "ft_s": 329.03,
+      "adaptive_s": 332.29,
+      "pct_change": 0.99,
+      "ci95_s": [
+        -4.834,
+        12.192
+      ],
+      "wins": "5/10",
+      "bad": 10,
+      "verdict": "disqualified (bad events)"
     }
   ],
   "reference_baselines": [
@@ -367,6 +370,12 @@
       "delay_s": 31.79,
       "note": "0/3 vs OAC; NO badge",
       "verdict": null
+    },
+    {
+      "network": "roundabouts",
+      "baseline": "bb_opt_widened (v5 defective ref)",
+      "delay_s": 33.787,
+      "note": "Pre-v8.1 controller (+1 s off-by-one + staggered pairs + narrow off-peak search) on v8_rb_24h_3 seeds; NO badge"
     }
   ],
   "does_not_show": [
@@ -2188,5 +2197,13 @@
       "Under unseen held-out demand (E4, 60 \u00d7 1 h runs in Safe mode): rl_randmix (3-seed mean) beat both fixed-time baselines (\u221216.84% vs dr_ft_mix, 58/60; \u221218.18% vs dr_ft_nom, 53/60), yet lost to bb_opt_mix: 77.47 s vs 64.81 s (+19.52%, 95% CI [+10.30, +14.84] s, wins 4/60, verdict: bb_opt_mix wins). Why? The 1 Hz actuated loop already absorbs surges, and bb_opt_mix also tunes green_extension_s (1.5 s, gap 2.0 s, coord_strength 0.041), which stage_d_shared PPO does not expose. On the 24 h unseen day, bb_opt_mix scored 64.26 s vs rl_randmix 123.00 s (seed 3620000 suffered long-horizon entry-backlog build-up: avg_wait \u2248 92 s but bl_delay \u2248 179 s; bb_opt_mix wins)."
     ],
     "strict_rule": "RL 'wins' ONLY where paired 95% CI excludes 0 against the best equal-budget baseline (no weak-baseline badges)."
-  }
+  },
+  "roundabout_v81_audit": {
+    "total_runs_audited": 184,
+    "total_phase_changes_checked": 1946212,
+    "total_safety_violations": 0,
+    "total_teleports": 0,
+    "total_collisions": 0
+  },
+  "roundabout_v81_equivalence": true
 }

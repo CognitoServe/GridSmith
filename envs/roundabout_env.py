@@ -268,11 +268,11 @@ class RoundaboutKernel:
                     next_el[i] = el + 1
             elif st == "GREEN":
                 el_new = el + 1
-                blocked = (el >= self.min_green and self.is_ring_full_blocked(sumo, i, vsc))
+                blocked = (el_new >= self.min_green and self.is_ring_full_blocked(sumo, i, vsc))
                 must_cut = (
                     el_new >= self.max_green
-                    or (el >= self.min_green and i not in requested_entries)
-                    or (el >= self.min_green and self._tick_cut[i])
+                    or (el_new >= self.min_green and i not in requested_entries)
+                    or (el_new >= self.min_green and self._tick_cut[i])
                     or blocked
                 )
                 if must_cut:
@@ -437,6 +437,10 @@ class ActuatedRoundaboutController:
         accounting_upstream_independent: bool = True,
         backstop_interval_s: float = 0.0,
         cross_fairness_wait_s: float = 60.0,
+        synchronized_pairs: bool = False,
+        hold_clamp_max_s: float = 55.0,
+        rest_in_main: bool = False,
+        force_serve_cross_in_sync: bool = False,
     ) -> None:
         self.specs = specs
         self.j_ids = list(specs.keys())
@@ -453,6 +457,10 @@ class ActuatedRoundaboutController:
         self.accounting_upstream_independent = bool(accounting_upstream_independent)
         self.backstop_interval_s = max(0.0, float(backstop_interval_s))
         self.cross_fairness_wait_s = max(0.0, float(cross_fairness_wait_s))
+        self.synchronized_pairs = bool(synchronized_pairs)
+        self.hold_clamp_max_s = max(0.0, min(float(max_green), float(hold_clamp_max_s)))
+        self.rest_in_main = bool(rest_in_main)
+        self.force_serve_cross_in_sync = bool(force_serve_cross_in_sync)
         self.fairness_overrides = 0
         self.detector_zone_m = 25.0
         self.stopbar_hold_m = 14.0
@@ -467,6 +475,7 @@ class ActuatedRoundaboutController:
         self.gap_by_j: dict[str, float] = {j: self.max_gap_s for j in self.j_ids}
         self.entry_max_greens: dict[str, list[int]] = {j: [self.max_green] * 4 for j in self.j_ids}
         self.main_min_hold_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
+        self.cross_min_hold_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
         self.cross_call_threshold_by_j: dict[str, int] = {j: 1 for j in self.j_ids}
         self.min_cycle_by_j: dict[str, float] = {j: 0.0 for j in self.j_ids}
         self.cycle_start_t: dict[str, int] = {j: 0 for j in self.j_ids}
@@ -503,6 +512,7 @@ class ActuatedRoundaboutController:
         cycle_s: Optional[float] = None,
         coord_strength: Optional[float] = None,
         main_min_hold_by_j: Optional[dict[str, float]] = None,
+        cross_min_hold_by_j: Optional[dict[str, float]] = None,
         cross_call_threshold_by_j: Optional[dict[str, int]] = None,
         min_cycle_by_j: Optional[dict[str, float]] = None,
     ) -> None:
@@ -524,7 +534,10 @@ class ActuatedRoundaboutController:
             self.coord_strength = max(0.0, min(1.0, float(coord_strength)))
         if main_min_hold_by_j:
             for j, h in main_min_hold_by_j.items():
-                self.main_min_hold_by_j[j] = max(0.0, min(55.0, float(h)))
+                self.main_min_hold_by_j[j] = max(0.0, min(self.hold_clamp_max_s, float(h)))
+        if cross_min_hold_by_j:
+            for j, h in cross_min_hold_by_j.items():
+                self.cross_min_hold_by_j[j] = max(0.0, min(self.hold_clamp_max_s, float(h)))
         if cross_call_threshold_by_j:
             for j, ct in cross_call_threshold_by_j.items():
                 self.cross_call_threshold_by_j[j] = max(1, min(10, int(round(ct))))
@@ -539,6 +552,7 @@ class ActuatedRoundaboutController:
             self.gap_by_j[j] = self.max_gap_s
             self.offsets_by_j[j] = 0.0
             self.main_min_hold_by_j[j] = 0.0
+            self.cross_min_hold_by_j[j] = 0.0
             self.cross_call_threshold_by_j[j] = 1
             self.min_cycle_by_j[j] = 0.0
         self.coord_strength = 0.0
@@ -704,13 +718,19 @@ class ActuatedRoundaboutController:
             cross_fair = self._cross_fairness_active(sumo, j)
             cyc_el = self._tick_i - self.cycle_start_t[j]
             main_hold_target = min(float(self.main_min_hold_by_j[j]), float(self.max_green))
+            cross_hold_target = min(float(self.cross_min_hold_by_j[j]), float(self.max_green))
 
-            # Check retirements for currently active entries
+            # Check retirements for currently active entries.
+            # NOTE (v8.1 fix): k.elapsed[i] is incremented at the END of step_second(),
+            # so on the check tick the elapsed green duration entering this tick is
+            # el_eff = k.elapsed[i] + 1. Using el_eff guarantees a cap of N s emits
+            # EXACTLY N seconds of green (instead of N + 1 s).
             for i in list(self.active_req[j]):
                 if k.states[i] != "GREEN":
                     if k.states[i] in ("YELLOW", "ALL_RED"):
                         self.active_req[j].discard(i)
                     continue
+                el_eff = k.elapsed[i] + 1
                 gapped = self._should_gap_out(sumo, j, i)
                 # Hold MAIN up to main_min_hold_s (or min_cycle_s) when not blocked/fairness-overridden
                 hold_main = (
@@ -718,34 +738,87 @@ class ActuatedRoundaboutController:
                     and (not self._active_is_recall[j][i])
                     and (not cross_fair)
                     and (
-                        k.elapsed[i] < main_hold_target
-                        or (self.min_cycle_by_j[j] > 0.0 and cyc_el < self.min_cycle_by_j[j] and k.elapsed[i] < min(55.0, float(self.entry_max_greens[j][i])))
+                        el_eff < main_hold_target
+                        or (self.min_cycle_by_j[j] > 0.0 and cyc_el < self.min_cycle_by_j[j] and el_eff < min(self.hold_clamp_max_s, float(self.entry_max_greens[j][i])))
                     )
                 )
+                hold_cross = (
+                    self.active_group[j] == "CROSS"
+                    and (not self._active_is_recall[j][i])
+                    and (el_eff < cross_hold_target)
+                )
+                if self.force_serve_cross_in_sync and self.coord_cycle_s > 0.0:
+                    # Exact cycle-position cap when emulating non-zero offsets from tick 0
+                    clr = self.yellow_time + self.all_red_time
+                    gm_i = int(self.entry_max_greens[j][0])
+                    gc_i = int(self.entry_max_greens[j][2])
+                    cyc_i = max(1, int(round(self.coord_cycle_s)))
+                    pos = int(round(self._tick_i - self.offsets_by_j[j])) % cyc_i
+                    if self.active_group[j] == "MAIN":
+                        hold_main = pos < gm_i
+                        if pos >= gm_i and el_eff >= self.min_green:
+                            self.active_req[j].discard(i)
+                            partner = (1 - i) if i < 2 else (5 - i)
+                            self.active_req[j].discard(partner)
+                            continue
+                    else:
+                        hold_cross = (gm_i + clr <= pos < gm_i + clr + gc_i)
+                        if pos >= gm_i + clr + gc_i or pos < gm_i + clr:
+                            if el_eff >= self.min_green:
+                                self.active_req[j].discard(i)
+                                partner = (1 - i) if i < 2 else (5 - i)
+                                self.active_req[j].discard(partner)
+                                continue
                 # Do not throw away free concurrent green while the non-conflicting opposite partner is still running
                 partner = (1 - i) if i < 2 else (5 - i)
                 partner_active = (not self._active_is_recall[j][i]) and (k.states[partner] == "GREEN" and partner in self.active_req[j])
-                capped = (k.elapsed[i] >= self.entry_max_greens[j][i] and k.elapsed[i] >= self.min_green)
-                ring_blk = (k.elapsed[i] >= self.min_green and k.is_ring_full_blocked(sumo, i, vsc))
-                c_cut = (self.active_group[j] == "CROSS" and should_yield and k.elapsed[i] >= self.min_green)
-                if (gapped and not partner_active and not hold_main) or capped or ring_blk or c_cut:
+                partner_el_eff = k.elapsed[partner] + 1
+                capped = (el_eff >= self.entry_max_greens[j][i] and el_eff >= self.min_green)
+                ring_blk = (el_eff >= self.min_green and k.is_ring_full_blocked(sumo, i, vsc))
+                c_cut = (self.active_group[j] == "CROSS" and should_yield and el_eff >= self.min_green)
+                if (gapped and not partner_active and not hold_main and not hold_cross) or capped or ring_blk or c_cut:
                     if ring_blk:
                         k._tick_cut[i] = True
                     self.active_req[j].discard(i)
                     # Avoid staggered 4s yellow transition when an entry hits its cap while its partner started later
-                    if capped and partner_active and k.elapsed[partner] >= self.min_green:
+                    if capped and partner_active and partner_el_eff >= self.min_green:
+                        self.active_req[j].discard(partner)
+                    if self.synchronized_pairs and (gapped or capped or c_cut) and partner_active and partner_el_eff >= self.min_green:
                         self.active_req[j].discard(partner)
 
             # Choose or switch group {MAIN=(NW,SE), CROSS=(NE,SW)}
             grp = self.active_group[j]
+            just_from_idle = False
             if grp == "IDLE":
-                mc = any(self._has_call(sumo, j, i, vsc) for i in PAIR_MAIN)
-                cc = any(self._has_call(sumo, j, i, vsc) for i in PAIR_CROSS)
-                if mc:
-                    self.active_group[j] = "MAIN"; grp = "MAIN"; self.served_in_visit[j].clear()
-                    self.cycle_start_t[j] = self._tick_i
-                elif cc:
-                    self.active_group[j] = "CROSS"; grp = "CROSS"; self.served_in_visit[j].clear()
+                if self.force_serve_cross_in_sync and self.coord_cycle_s > 0.0:
+                    clr = self.yellow_time + self.all_red_time
+                    gm = int(self.entry_max_greens[j][0])
+                    gc = int(self.entry_max_greens[j][2])
+                    cyc_i = max(1, int(round(self.coord_cycle_s)))
+                    pos = int(round(self._tick_i - self.offsets_by_j[j])) % cyc_i
+                    if pos < gm:
+                        self.active_group[j] = "MAIN"; grp = "MAIN"; self.served_in_visit[j].clear()
+                        self.cycle_start_t[j] = self._tick_i
+                        just_from_idle = True
+                    elif gm + clr <= pos < gm + clr + gc:
+                        self.active_group[j] = "CROSS"; grp = "CROSS"; self.served_in_visit[j].clear()
+                        just_from_idle = True
+                elif self.rest_in_main and self.coord_cycle_s > 0.0:
+                    pos = int(round(self._tick_i - self.offsets_by_j[j])) % max(1, int(round(self.coord_cycle_s)))
+                    if pos == 0:
+                        self.active_group[j] = "MAIN"; grp = "MAIN"; self.served_in_visit[j].clear()
+                        self.cycle_start_t[j] = self._tick_i
+                        just_from_idle = True
+                if grp == "IDLE" and not self.force_serve_cross_in_sync:
+                    mc = any(self._has_call(sumo, j, i, vsc) for i in PAIR_MAIN)
+                    cc = any(self._has_call(sumo, j, i, vsc) for i in PAIR_CROSS)
+                    if mc:
+                        self.active_group[j] = "MAIN"; grp = "MAIN"; self.served_in_visit[j].clear()
+                        self.cycle_start_t[j] = self._tick_i
+                        just_from_idle = True
+                    elif cc:
+                        self.active_group[j] = "CROSS"; grp = "CROSS"; self.served_in_visit[j].clear()
+                        just_from_idle = True
 
             if grp in ("MAIN", "CROSS"):
                 pair = PAIR_MAIN if grp == "MAIN" else PAIR_CROSS
@@ -755,12 +828,15 @@ class ActuatedRoundaboutController:
                     k.states[i] == "RED" or (k.states[i] == "ALL_RED" and k.elapsed[i] + 1 >= k.all_red_time)
                     for i in pair
                 )
-                if not self.active_req[j] and pair_clear:
-                    other_ok = (
-                        self._cross_switch_allowed(sumo, j, vsc) and not should_yield
-                        if other_grp == "CROSS"
-                        else any(self._has_call(sumo, j, i, vsc) for i in other_pair)
-                    )
+                if (not just_from_idle) and (not self.active_req[j]) and pair_clear:
+                    if self.force_serve_cross_in_sync and self.coord_cycle_s > 0.0:
+                        other_ok = True
+                    else:
+                        other_ok = (
+                            self._cross_switch_allowed(sumo, j, vsc) and not should_yield
+                            if other_grp == "CROSS"
+                            else any(self._has_call(sumo, j, i, vsc) for i in other_pair)
+                        )
                     if other_ok:
                         self.active_group[j] = other_grp
                         grp = other_grp
@@ -775,29 +851,61 @@ class ActuatedRoundaboutController:
                         grp = "IDLE"
                         self.served_in_visit[j].clear()
                 if grp in ("MAIN", "CROSS"):
-                    # Only activate unserved entries in `pair` that have a waiting call or recall due
-                    for i in pair:
-                        l1 = self._l1_due(sumo, j, i, vsc)
-                        l2 = (not l1) and self._l2_due(sumo, j, i, vsc)
-                        if i in self.served_in_visit[j] and not (l1 or l2):
-                            continue
-                        if i not in self.active_req[j] and k.states[i] == "RED" and k.cooldown_s[i] == 0:
-                            foes_clear = all(
+                    if self.synchronized_pairs:
+                        # Synchronised-pair mode: release BOTH opposite entries together on the exact same tick
+                        # when the group has any active call (or recall) and is not already served in this visit.
+                        # Never stagger them when one entry is empty. Hard safety rules remain enforced in kernel.
+                        unserved_pair = [i for i in pair if i not in self.served_in_visit[j]]
+                        pair_ready = (
+                            len(unserved_pair) == len(pair)
+                            and all(i not in self.active_req[j] and k.states[i] == "RED" and k.cooldown_s[i] == 0 for i in pair)
+                            and all(
                                 k.states[f] == "RED" or (k.states[f] == "ALL_RED" and k.elapsed[f] + 1 >= k.all_red_time)
+                                for i in pair
                                 for f in ADJACENT_FOES[i]
                             )
-                            if self._has_call(sumo, j, i, vsc) and foes_clear:
-                                raw = k.entry_has_call(sumo, i, self.sensor)
-                                is_l1 = (not raw) and l1
-                                is_l2 = (not raw) and l2
-                                self._active_is_recall[j][i] = is_l1 or is_l2
-                                self._probe_saw_motion[j][i] = False
-                                if is_l2:
-                                    self.backstop_triggers += 1
-                                elif is_l1:
-                                    self.recall_triggers += 1
-                                self.active_req[j].add(i)
-                                self.served_in_visit[j].add(i)
+                        )
+                        if pair_ready:
+                            any_grp_call = self.force_serve_cross_in_sync or (self.rest_in_main and grp == "MAIN") or any(self._has_call(sumo, j, i, vsc) for i in pair)
+                            if any_grp_call:
+                                for i in pair:
+                                    l1 = self._l1_due(sumo, j, i, vsc)
+                                    l2 = (not l1) and self._l2_due(sumo, j, i, vsc)
+                                    raw = k.entry_has_call(sumo, i, self.sensor)
+                                    is_l1 = (not raw) and l1
+                                    is_l2 = (not raw) and l2
+                                    self._active_is_recall[j][i] = is_l1 or is_l2
+                                    self._probe_saw_motion[j][i] = False
+                                    if is_l2:
+                                        self.backstop_triggers += 1
+                                    elif is_l1:
+                                        self.recall_triggers += 1
+                                    self.active_req[j].add(i)
+                                    self.served_in_visit[j].add(i)
+                    else:
+                        # Default per-entry mode (backward compatible with v5 runs)
+                        for i in pair:
+                            l1 = self._l1_due(sumo, j, i, vsc)
+                            l2 = (not l1) and self._l2_due(sumo, j, i, vsc)
+                            if i in self.served_in_visit[j] and not (l1 or l2):
+                                continue
+                            if i not in self.active_req[j] and k.states[i] == "RED" and k.cooldown_s[i] == 0:
+                                foes_clear = all(
+                                    k.states[f] == "RED" or (k.states[f] == "ALL_RED" and k.elapsed[f] + 1 >= k.all_red_time)
+                                    for f in ADJACENT_FOES[i]
+                                )
+                                if self._has_call(sumo, j, i, vsc) and foes_clear:
+                                    raw = k.entry_has_call(sumo, i, self.sensor)
+                                    is_l1 = (not raw) and l1
+                                    is_l2 = (not raw) and l2
+                                    self._active_is_recall[j][i] = is_l1 or is_l2
+                                    self._probe_saw_motion[j][i] = False
+                                    if is_l2:
+                                        self.backstop_triggers += 1
+                                    elif is_l1:
+                                        self.recall_triggers += 1
+                                    self.active_req[j].add(i)
+                                    self.served_in_visit[j].add(i)
 
             out[j] = k.step_second(sumo, frozenset(self.active_req[j]), vsc)
         self._tick_started = True

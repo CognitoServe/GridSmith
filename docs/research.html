@@ -71,7 +71,7 @@
       <a href="#sharing">03 What worked: sharing</a>
       <a href="#ablations">04 Ablations</a>
       <a href="#unseen">05 Unseen demand</a>
-      <a href="#roundabouts">06 Why roundabouts lost</a>
+      <a href="#roundabouts">06 Roundabout defects &amp; fix</a>
       <a href="#failures">07 What failed and why</a>
       <a href="#next">08 What comes next</a>
     </aside>
@@ -172,11 +172,12 @@
 
       <section class="article-sec" id="roundabouts">
         <span class="sec-idx">06</span>
-        <h2>Why roundabouts lost</h2>
-        <p>Over a simulated 24 h day on the 6 signalised roundabouts, the tuned fixed-time plan beat the adaptive controller by roughly 9% (0 of 3 days won by adaptive). Phase R diagnosis (10 validation seeds) traced this to four causes: the original off-peak search only tried 55–110 s cycles (missing the 34 s optimum), a pre-step <code>elapsed</code> check added +1 s per phase (+2 s/cycle), skipping empty opposite entries staggered pair transitions (adding 2.9 s in morning peak), and Rule 12 fired 373 overrides/h under high cross-call thresholds. Widening the search and warm-starting cut the off-peak gap from 19.25 s to 15.45 s, yet tuned fixed-time still won all three scenarios (14.57 s off-peak, 32.15 s evening, 36.41 s morning)—so the roundabout finding stands unchanged. The 80% ring-full gate caused 0 skips and 0 cuts.</p>
-        <div class="callout-line is-grey" id="rb-diag-line">See the full emulation ablation and warm-start diagnostic in <code>notes/ROUNDABOUT_DIAGNOSIS.md</code>.</div>
+        <h2>Roundabout controller defects &amp; v8.1 fix</h2>
+        <p>Earlier v5 runs showed <code>ft_best_val</code> beating our roundabout controller (<code>bb_opt_widened</code>) by ~9% over 24 h. Phase R diagnosis proved that was a <strong>defect in our controller</strong>, not proof against adaptive control: (1) a pre-step <code>elapsed</code> check added +1 s per phase (+2 s/cycle), (2) empty-entry skipping staggered opposite pairs (+2.9 s morning), (3) the off-peak search skipped cycles below 55 s, and (4) random warmup calls drifted junctions out of phase.</p>
+        <p>In <strong>v8.1</strong> we fixed the off-by-one (unit-tested for exact 8–60 s greens), added optional synchronised pairs and rest-in-main alignment, and passed an exact <strong>0.000 s equivalence test across 30/30 validation episodes</strong> (<code>960.0</code> and <code>2,544.0</code> switches/h). Re-optimising honestly (Rule 12 on, no forced clock) and testing once on reserved fresh seeds cut 24 h delay from <strong>29.46 s → 26.55 s (−9.86%, 3/3 wins, OAC wins &lt;10%)</strong> versus 33.79 s for the pre-fix v5 controller. Off-peak improved <strong>−12.90% (way better, 15/15)</strong>, evening <strong>−2.46%</strong>, morning tied (<strong>+1.25%</strong>, 7/15), and at <strong>1.5× assumed demand</strong> both controllers collapsed 10/10 at just 11% ring occupancy because approaches saturated first.</p>
+        <div class="callout-line is-grey" id="rb-diag-line">Loading v8.1 fresh-seed summary…</div>
         <details class="data-details">
-          <summary>Show the numbers: roundabout 24 h and scenario table</summary>
+          <summary>Show the numbers: roundabout v8.1 fresh-seed &amp; stress table</summary>
           <div class="tbl-scroll" id="tbl-rb-wrap"></div>
         </details>
       </section>
@@ -315,7 +316,7 @@ function barHtml(rows, maxV) {
   const rb24 = c.roundabouts_table.find(r => r.label.includes('24 h'));
   if (rb24) {
     document.getElementById('rb-diag-line').textContent =
-      `24 h roundabout delay: tuned fixed-time ${rb24.ft_s.toFixed(2)} s vs GridSmith OAC ${rb24.adaptive_s.toFixed(2)} s (+${rb24.pct_change.toFixed(1)}%, ${rb24.wins} wins). Full diagnosis in notes/ROUNDABOUT_DIAGNOSIS.md.`;
+      `24 h roundabout delay (v8.1 fixed ActuatedRoundaboutController): ${rb24.adaptive_s.toFixed(2)} s vs tuned fixed-time ${rb24.ft_s.toFixed(2)} s (${rb24.pct_change >= 0 ? '+' : ''}${rb24.pct_change.toFixed(1)}%, ${rb24.wins} wins, ${rb24.verdict}). Raw audit: 0 violations in ${c.roundabout_v81_audit.total_phase_changes_checked.toLocaleString('en-US')} checks.`;
   }
   document.getElementById('tbl-rb-wrap').innerHTML = `<table class="v8-table">
     <thead><tr><th>Scenario</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Change</th><th class="num">Wins</th><th>Verdict</th></tr></thead>

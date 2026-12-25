@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 CLAIMS_PATH = Path(__file__).resolve().parent.parent / "docs" / "data" / "claims.json"
-ALLOWED_BADGES = {"way better", "FT wins", "within noise / tie", "under 10%", "disqualified (bad events)"}
+ALLOWED_BADGES = {"way better", "OAC wins (<10%)", "FT wins", "within noise / tie", "under 10%", "disqualified (bad events)"}
 
 
 class TestClaimsBadges(unittest.TestCase):
@@ -36,14 +36,17 @@ class TestClaimsBadges(unittest.TestCase):
                 self.assertIn(row["verdict"], ALLOWED_BADGES)
                 self.assertEqual(row.get("compared_against"), "dr_ft", f"Bad baseline in scale={row['scale']}")
 
-    def test_roundabouts_badges_compare_only_vs_ft_best_val_and_zero_way_better(self) -> None:
+    def test_roundabouts_badges_compare_only_vs_ft_best_val_strict_way_better(self) -> None:
         best = self.claims["best_ft_baselines"]["roundabouts"]
         self.assertEqual(best, "ft_best_val")
         for row in self.claims["roundabouts_table"]:
             if row.get("verdict"):
                 self.assertIn(row["verdict"], ALLOWED_BADGES)
                 self.assertEqual(row.get("compared_against"), "ft_best_val", f"Bad baseline in {row['label']}")
-            self.assertNotEqual(row.get("verdict"), "way better", f"Misleading 'way better' in {row['label']}")
+            if row.get("verdict") == "way better":
+                self.assertLess(row["ci95_s"][1], 0.0, f"way better without CI<0 in {row['label']}")
+                self.assertLessEqual(row["pct_change"], -10.0, f"way better with <10% gain in {row['label']}")
+                self.assertEqual(row["bad"], 0, f"way better with bad events in {row['label']}")
 
     def test_reference_baselines_have_no_badges(self) -> None:
         refs = self.claims["reference_baselines"]
@@ -54,11 +57,10 @@ class TestClaimsBadges(unittest.TestCase):
     def test_roundabout_banner_matches_table(self) -> None:
         banner = self.claims["roundabout_banner"]
         rb = self.claims["roundabouts_table"]
-        ft_wins = sum(1 for r in rb if r["verdict"] == "FT wins")
-        ties = sum(1 for r in rb if r["verdict"] == "within noise / tie")
+        h24 = next(r for r in rb if "24 h" in r["label"])
         self.assertIn("ft_best_val", banner)
-        self.assertIn(f"FT wins {ft_wins}/{len(rb)}", banner)
-        self.assertIn(f"ties {ties}/{len(rb)}", banner)
+        self.assertIn(h24["verdict"], banner)
+        self.assertIn(f"{h24['adaptive_s']:.2f}", banner)
 
     def test_rl_study_badges_strict_when_present(self) -> None:
         rs = self.claims.get("rl_study")

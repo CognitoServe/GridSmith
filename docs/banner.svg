@@ -20,7 +20,7 @@
   <text x="64" y="192" fill="#A1A1A6" font-family="system-ui, -apple-system, sans-serif" font-size="20">Chandigarh-style simulation on real roundabout and crossing geometry.</text>
   <text x="64" y="256" fill="#FF6A1A" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">-23.2% crossings</text>
   <text x="278" y="256" fill="#323238" font-family="ui-monospace, Consolas, monospace" font-size="20">|</text>
-  <text x="304" y="256" fill="#8A8A90" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">+8.9% roundabouts (FT wins)</text>
+  <text x="304" y="256" fill="#8A8A90" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">-9.9% roundabouts (v8.1)</text>
   <text x="668" y="256" fill="#323238" font-family="ui-monospace, Consolas, monospace" font-size="20">|</text>
   <text x="694" y="256" fill="#F2F2F0" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">0 violations / 4.5M checks</text>
 </svg>
