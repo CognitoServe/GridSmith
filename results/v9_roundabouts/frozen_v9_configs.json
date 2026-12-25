@@ -1,0 +1,329 @@
+{
+  "note": "Frozen STRICTLY from validation seeds (Steps C & D) BEFORE touching any v9 fresh test seed.",
+  "ft_best_val_v9": {
+    "morning": {
+      "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+      "plan_id": "C90_D58_U56_O0",
+      "cycle_s": 90,
+      "offset_step_s": 0,
+      "greens_by_j": {
+        "D1": [
+          58,
+          20
+        ],
+        "D2": [
+          58,
+          20
+        ],
+        "D3": [
+          58,
+          20
+        ],
+        "U1": [
+          56,
+          22
+        ],
+        "U2": [
+          56,
+          22
+        ],
+        "U3": [
+          56,
+          22
+        ]
+      },
+      "offsets_by_j": {
+        "D3": 0,
+        "D2": 0,
+        "D1": 0,
+        "U3": 0,
+        "U2": 0,
+        "U1": 0
+      },
+      "val_bl_s": 36.778,
+      "val_wait_s": 36.574,
+      "val_col": 0,
+      "val_bad": 0
+    },
+    "evening": {
+      "assumption": "ASSUMPTION: current-style fixed-time plan (cycle 90-120s, Webster splits, tuned on v5_val_5)",
+      "plan_id": "C90_D53_U56_O0",
+      "cycle_s": 90,
+      "offset_step_s": 0,
+      "greens_by_j": {
+        "D1": [
+          53,
+          25
+        ],
+        "D2": [
+          53,
+          25
+        ],
+        "D3": [
+          53,
+          25
+        ],
+        "U1": [
+          56,
+          22
+        ],
+        "U2": [
+          56,
+          22
+        ],
+        "U3": [
+          56,
+          22
+        ]
+      },
+      "offsets_by_j": {
+        "D1": 0,
+        "D2": 0,
+        "D3": 0,
+        "U1": 0,
+        "U2": 0,
+        "U3": 0
+      },
+      "val_bl_s": 32.225,
+      "val_wait_s": 32.46,
+      "val_col": 0,
+      "val_bad": 0
+    },
+    "offpeak": {
+      "assumption": "ASSUMPTION: fair fixed-time plan (cycle 30-120s, same 128-eval budget as bb_opt_widened, tuned on v5_val_5 only)",
+      "cycle_s": 34,
+      "greens_by_j": {
+        "D1": [
+          12,
+          10
+        ],
+        "D2": [
+          12,
+          10
+        ],
+        "D3": [
+          12,
+          10
+        ],
+        "U1": [
+          12,
+          10
+        ],
+        "U2": [
+          12,
+          10
+        ],
+        "U3": [
+          12,
+          10
+        ]
+      },
+      "offsets_by_j": {
+        "D1": 0,
+        "D2": 19,
+        "D3": 16,
+        "U1": 33,
+        "U2": 15,
+        "U3": 15
+      },
+      "val_bl_s": 14.591,
+      "val_wait_s": 14.368,
+      "val_col": 0,
+      "val_bad": 0
+    }
+  },
+  "ft_best_val_v9_source": {
+    "morning": "ft_old",
+    "evening": "ft_old",
+    "offpeak": "ft_old"
+  },
+  "bb_opt_v9": {
+    "morning": {
+      "synchronized_pairs": true,
+      "rest_in_main": false,
+      "queue_adaptive_hold": false,
+      "qah_wait_thr_veh": 2,
+      "upstream_platoon_hold": true,
+      "platoon_zone_m": 140.0,
+      "platoon_min_veh": 2,
+      "platoon_max_extra_s": 8.0,
+      "caps_by_j": {
+        "D1": [
+          54,
+          53,
+          18,
+          19
+        ],
+        "D2": [
+          60,
+          58,
+          21,
+          21
+        ],
+        "D3": [
+          54,
+          57,
+          21,
+          17
+        ],
+        "U1": [
+          55,
+          58,
+          25,
+          23
+        ],
+        "U2": [
+          52,
+          57,
+          19,
+          19
+        ],
+        "U3": [
+          55,
+          53,
+          20,
+          24
+        ]
+      },
+      "ext_by_j": {
+        "D1": 1.5,
+        "D2": 1.5,
+        "D3": 1.5,
+        "U1": 1.5,
+        "U2": 1.5,
+        "U3": 2.5
+      },
+      "gap_by_j": {
+        "D1": 2.0,
+        "D2": 2.0,
+        "D3": 2.0,
+        "U1": 3.0,
+        "U2": 2.0,
+        "U3": 2.0
+      },
+      "main_hold_by_j": {
+        "D1": 56,
+        "D2": 57,
+        "D3": 60,
+        "U1": 58,
+        "U2": 51,
+        "U3": 57
+      },
+      "cross_hold_by_j": {
+        "D1": 20,
+        "D2": 22,
+        "D3": 18,
+        "U1": 24,
+        "U2": 25,
+        "U3": 22
+      },
+      "cross_thr_by_j": {
+        "D1": 1,
+        "D2": 1,
+        "D3": 2,
+        "U1": 1,
+        "U2": 1,
+        "U3": 1
+      },
+      "min_cycle_s": 0,
+      "cycle_s": 94,
+      "coord_strength": 0.0,
+      "offsets_by_j": {
+        "D1": 0.0,
+        "D2": 93.4,
+        "D3": 5.6,
+        "U1": 91.1,
+        "U2": 92.9,
+        "U3": 2.6
+      }
+    },
+    "evening": {
+      "synchronized_pairs": true,
+      "rest_in_main": true,
+      "d_ext": 2.0,
+      "u_ext": 2.0,
+      "d_gap": 3.0,
+      "u_gap": 3.0,
+      "d_caps": [
+        51,
+        59,
+        24,
+        30
+      ],
+      "u_caps": [
+        50,
+        60,
+        21,
+        26
+      ],
+      "d_main_hold_s": 52,
+      "u_main_hold_s": 57,
+      "d_cross_hold_s": 16,
+      "u_cross_hold_s": 26,
+      "d_cross_thr": 2,
+      "u_cross_thr": 1,
+      "min_cycle_s": 5,
+      "cycle_s": 82,
+      "coord_strength": 0.106,
+      "off_d2": 11.2,
+      "off_d3": 75.9,
+      "off_u1": 0.5,
+      "off_u2": 13.7,
+      "off_u3": 3.9,
+      "val_bl_s": 30.966,
+      "val_occ_mean": 0.0828,
+      "val_occ_max": 0.2821,
+      "val_col": 0,
+      "val_tel": 0,
+      "val_viol": 0,
+      "val_bad": 0
+    },
+    "offpeak": {
+      "synchronized_pairs": true,
+      "rest_in_main": true,
+      "d_ext": 2.0,
+      "u_ext": 2.0,
+      "d_gap": 3.0,
+      "u_gap": 3.0,
+      "d_caps": [
+        8,
+        10,
+        8,
+        13
+      ],
+      "u_caps": [
+        10,
+        8,
+        8,
+        12
+      ],
+      "d_main_hold_s": 13,
+      "u_main_hold_s": 12,
+      "d_cross_hold_s": 10,
+      "u_cross_hold_s": 11,
+      "d_cross_thr": 1,
+      "u_cross_thr": 2,
+      "min_cycle_s": 0,
+      "cycle_s": 44,
+      "coord_strength": 0.0,
+      "off_d2": 9.0,
+      "off_d3": 15.1,
+      "off_u1": 26.3,
+      "off_u2": 22.5,
+      "off_u3": 6.5,
+      "val_bl_s": 12.636,
+      "val_occ_mean": 0.0299,
+      "val_occ_max": 0.1824,
+      "val_col": 0,
+      "val_tel": 0,
+      "val_viol": 0,
+      "val_bad": 0
+    }
+  },
+  "bb_opt_v9_source": {
+    "morning": "idea3_per_j_platoon",
+    "evening": "ad_v81",
+    "offpeak": "ad_v81"
+  },
+  "stress_non_collapsing": {}
+}

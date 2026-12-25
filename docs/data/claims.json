@@ -71,7 +71,10 @@
     "violations": 0,
     "v81_runs_audited": 184,
     "v81_phase_changes_checked": 1946212,
-    "v81_violations": 0
+    "v81_violations": 0,
+    "v9_runs_audited": 150,
+    "v9_phase_changes_checked": 3073684,
+    "v9_violations": 0
   },
   "crossings_table": [
     {
@@ -376,6 +379,12 @@
       "baseline": "bb_opt_widened (v5 defective ref)",
       "delay_s": 33.787,
       "note": "Pre-v8.1 controller (+1 s off-by-one + staggered pairs + narrow off-peak search) on v8_rb_24h_3 seeds; NO badge"
+    },
+    {
+      "network": "roundabouts",
+      "baseline": "bb_opt_v9 (Round 2, not promoted)",
+      "delay_s": 27.022,
+      "note": "Round 2 on v9_rb_24h_5 (5 of 5 days vs FT 30.93 s; v8.1 on same 5 days = 26.95 s); NO badge"
     }
   ],
   "does_not_show": [
@@ -2206,5 +2215,118 @@
     "total_collisions": 0
   },
   "roundabout_v81_equivalence": true,
-  "crossings_controller_version": "v1-capsemantics"
+  "crossings_controller_version": "v1-capsemantics",
+  "roundabout_test_rounds": {
+    "count": 2,
+    "summary_sentence": "Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result.",
+    "rounds": [
+      {
+        "round": 1,
+        "version": "v8.1",
+        "status": "current (headline)",
+        "day_24h_n": 3,
+        "day_24h_ft_s": 29.455,
+        "day_24h_ad_s": 26.551,
+        "day_24h_pct_change": -9.86,
+        "day_24h_days": "3 of 3 days",
+        "morning_n": 15,
+        "morning_pct_change": 1.25,
+        "morning_verdict": "within noise / tie",
+        "note": "Fixed +1 s pre-step off-by-one, added sync pairs & rest-in-main; 0.000 s equivalence proof; 0 violations / 1,946,212 checks."
+      },
+      {
+        "round": 2,
+        "version": "v9",
+        "status": "equal / worse (not promoted)",
+        "day_24h_n": 5,
+        "day_24h_ft_s": 30.926,
+        "day_24h_ad_s": 27.022,
+        "day_24h_v81_same_seeds_s": 26.948,
+        "day_24h_pct_change": -12.62,
+        "day_24h_days": "5 of 5 days",
+        "morning_n": 15,
+        "morning_ft_s": 38.12,
+        "morning_ad_s": 41.743,
+        "morning_v81_same_seeds_s": 39.379,
+        "morning_pct_change": 9.5,
+        "morning_ci95_s": [
+          1.545,
+          5.91
+        ],
+        "morning_wins": "2/15",
+        "morning_verdict": "disqualified (bad events)",
+        "evening_n": 15,
+        "evening_pct_change": -3.86,
+        "evening_verdict": "OAC wins (<10%)",
+        "offpeak_n": 15,
+        "offpeak_pct_change": -14.05,
+        "offpeak_verdict": "way better",
+        "raw_audit_checks": 3073684,
+        "raw_audit_violations": 0,
+        "raw_audit_teleports": 0,
+        "raw_audit_collisions": 0,
+        "frozen_sha256": "d1e9f2b0f9a8f3d10b12b129614da30a4b7fe3be71f8460883fe67833c4c9329",
+        "note": "Tested per-j params, queue-adaptive hold, and upstream platoon lookahead (equal 63-eval budget); morning regressed (+9.5%, 1/15 collapsed on seed 6216429; v8.1 also 1/15 collapsed). 0 violations / 3,073,684 checks."
+      }
+    ],
+    "demand_sweep_v9_val": {
+      "note": "Demand multipliers (1.1x-1.4x) are ASSUMED simulation settings, NOT real Chandigarh counts.",
+      "ft_collapse_starts_at": "1.1x",
+      "ad_collapse_starts_at": "1.1x",
+      "adaptive_raises_collapse_point": false,
+      "levels": [
+        {
+          "label": "1.1x",
+          "ft_bl_s": 61.465,
+          "ad_bl_s": 63.715,
+          "ft_occ_mean": 0.0934,
+          "ad_occ_mean": 0.0936,
+          "ft_col": 8,
+          "ad_col": 6,
+          "ft_tel": 0,
+          "ad_tel": 0
+        },
+        {
+          "label": "1.2x",
+          "ft_bl_s": 106.288,
+          "ad_bl_s": 107.149,
+          "ft_occ_mean": 0.1005,
+          "ad_occ_mean": 0.1007,
+          "ft_col": 10,
+          "ad_col": 10,
+          "ft_tel": 0,
+          "ad_tel": 0
+        },
+        {
+          "label": "1.3x",
+          "ft_bl_s": 167.107,
+          "ad_bl_s": 168.297,
+          "ft_occ_mean": 0.1084,
+          "ad_occ_mean": 0.108,
+          "ft_col": 10,
+          "ad_col": 10,
+          "ft_tel": 0,
+          "ad_tel": 0
+        },
+        {
+          "label": "1.4x",
+          "ft_bl_s": 229.192,
+          "ad_bl_s": 222.644,
+          "ft_occ_mean": 0.1116,
+          "ad_occ_mean": 0.1143,
+          "ft_col": 10,
+          "ad_col": 10,
+          "ft_tel": 0,
+          "ad_tel": 0
+        }
+      ]
+    }
+  },
+  "roundabout_v9_audit": {
+    "total_runs_audited": 150,
+    "total_phase_changes_checked": 3073684,
+    "total_safety_violations": 0,
+    "total_teleports": 0,
+    "total_collisions": 0
+  }
 }

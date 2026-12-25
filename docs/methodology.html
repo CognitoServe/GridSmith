@@ -103,6 +103,8 @@
         <p><strong>Disqualification:</strong> any run with teleports, collisions, safety violations, or collapse (throughput under 95% of demand or growing entry backlog) is flagged and cannot be counted as a win.</p>
         <p><strong>Backlog-inclusive delay:</strong> vehicles waiting to spawn outside the road edges are counted in the delay metric so a gridlocked controller cannot hide queues off-map.</p>
         <p><strong>Raw-log audit:</strong> independent scripts check raw SUMO outputs directly—verifying yellow, all-red, minimum/maximum green, and conflicts across millions of transitions.</p>
+        <p id="rb-rounds-line"><strong>Roundabout controller test rounds: 2.</strong> Loading round results…</p>
+        <div class="tbl-scroll" id="rb-rounds-wrap" style="overflow-x:auto;"></div>
       </section>
 
       <section class="article-sec" id="not-claimed">
@@ -178,6 +180,22 @@ document.getElementById('menu-btn').addEventListener('click', (e) => {
   document.getElementById('eq-drft').textContent = String(c.phase_parity.equal_budget_evals_dr_ft);
   document.getElementById('eq-bbopt').textContent = String(c.phase_parity.equal_budget_evals_bb_opt);
   document.getElementById('way-better-rule').textContent = c.way_better_rule;
+  if (c.roundabout_test_rounds) {
+    const rt = c.roundabout_test_rounds;
+    document.getElementById('rb-rounds-line').innerHTML = `<strong>Roundabout controller test rounds: ${rt.count}.</strong> ${rt.summary_sentence}`;
+    document.getElementById('rb-rounds-wrap').innerHTML = `<table class="v8-table">
+      <thead><tr><th>Round</th><th>Version</th><th>Status</th><th class="num">24 h FT</th><th class="num">24 h OAC</th><th class="num">Δ % / Days</th><th class="num">Morning (n=15)</th><th>Audit</th></tr></thead>
+      <tbody>${rt.rounds.map(r => `<tr>
+        <td class="num">${r.round}</td>
+        <td class="v8-code">${r.version}</td>
+        <td>${r.status}</td>
+        <td class="num">${r.day_24h_ft_s.toFixed(2)} s</td>
+        <td class="num">${r.day_24h_ad_s.toFixed(2)} s</td>
+        <td class="num">${r.day_24h_pct_change >= 0 ? '+' : '−'}${Math.abs(r.day_24h_pct_change).toFixed(1)}% (${r.day_24h_days})</td>
+        <td class="num">${r.morning_pct_change >= 0 ? '+' : '−'}${Math.abs(r.morning_pct_change).toFixed(1)}% (${r.morning_verdict})</td>
+        <td>${r.raw_audit_violations !== undefined ? `0 / ${r.raw_audit_checks.toLocaleString('en-US')}` : '0 / 1,946,212'}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
   document.getElementById('not-claimed-list').innerHTML = [...c.does_not_show, ...c.limitations].map(x => `<li>${x}</li>`).join('');
 })();
 </script>

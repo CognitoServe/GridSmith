@@ -125,7 +125,9 @@
 | Random ±25% Morning (n=10) | **49.13 s** | 52.95 s | +7.78% | [-1.15, +7.56] | 1/10 | `within noise / tie` |
 | Random ±25% Evening (n=10) | **39.19 s** | 39.96 s | +1.96% | [-2.17, +3.29] | 2/10 | `within noise / tie` |
 
-*Independent raw-SUMO timing audit (Roundabouts): **`0 / 32,079`** violations.*
+*Independent raw-SUMO timing audit (Roundabouts): Round 1 (`v8.1`) **`0 / 1,946,212`**; Round 2 (`v9`) **`0 / 3,073,684`** violations (`0` teleports, `0` collisions).*
+
+*Round 2 (`v9`) did not beat Round 1 (`v8.1`): on 5 fresh 24 h days `v9` scored **`27.02 s`** vs `v8.1` **`26.95 s`** (`5 of 5 days` vs `FT 30.93 s`, no CI for `n < 10`), and on 15 fresh morning seeds `v9` scored **`41.74 s`** vs `v8.1` **`39.38 s`** (`1/15` collapsed on both). Validation sweep (assumed multipliers) confirmed collapse starts at **`1.1x`** for both controllers (`FT 8/10`, `AD 6/10`) at `9.3–9.4%` ring occupancy. **`v8.1` remains the current result.***
 
 </details>
 
