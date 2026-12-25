@@ -1,32 +1,331 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Research — GridSmith</title>
-  <link rel="stylesheet" href="./assets/v8.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GridSmith — Research &amp; RL Study</title>
+<meta name="description" content="Reinforcement learning study on signalised crossings and roundabouts: formulation, parameter sharing, ablations, unseen demand, and honest failures." />
+<meta property="og:title" content="GridSmith — Research &amp; RL Study" />
+<meta property="og:image" content="./social_preview.png" />
+<link rel="preload" href="./assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="./assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="./assets/v8.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0B0C'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='%23FF6A1A'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="./index.html">GridSmith</a>
-      <nav class="nav-links" aria-label="Primary navigation">
-        <a href="./simulation.html">Simulation</a>
-        <a href="./index.html#compare">Results</a>
-        <a href="./research.html" aria-current="page">Research</a>
-        <a href="./methodology.html">Methodology</a>
-      </nav>
-      <div class="nav-actions">
-        <a class="btn btn-secondary btn-sm" href="https://github.com/CognitoServe/GridSmith" rel="noopener noreferrer">GitHub</a>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="./index.html" aria-label="GridSmith home">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#131315" stroke="#323238" stroke-width="1.5" />
+        <path d="M6 12h12M12 6v12" stroke="#8A8A90" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="12" cy="12" r="3" fill="#FF6A1A" />
+      </svg>
+      <span>GridSmith</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a href="./simulation.html">Simulation</a>
+      <a href="./index.html#compare">Results</a>
+      <a href="./research.html" aria-current="page">Research</a>
+      <a href="./methodology.html">Methodology</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-primary btn-sm" href="./simulation.html">Open simulation</a>
+    </div>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu">Menu</button>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+    <a href="./index.html">Overview</a>
+    <a href="./simulation.html">Simulation</a>
+    <a href="./research.html" aria-current="page">Research</a>
+    <a href="./methodology.html">Methodology</a>
+  </nav>
+</header>
+<div class="honesty-strip">
+  <div class="container honesty-strip-inner">
+    <span><span class="honesty-dot" aria-hidden="true"></span>Simulation. Not validated against real Chandigarh data.</span>
+  </div>
+</div>
+
+<main id="main">
+  <section class="article-hero">
+    <div class="container">
+      <div class="eyebrow">Research study</div>
+      <h1>Where learning helped, and where a simpler optimiser won.</h1>
+      <p>We trained multi-agent PPO policies alongside black-box-optimised adaptive timers and tuned fixed-time plans across real Chandigarh road geometry. Every number below is read directly from the results files.</p>
+      <div class="art-kpis" id="research-kpis">
+        <div class="art-kpi"><div class="v">—</div><div class="k">Simulation runs logged</div></div>
+        <div class="art-kpi"><div class="v">—</div><div class="k">Distinct seeds</div></div>
+        <div class="art-kpi"><div class="v">—</div><div class="k">Audited signal changes</div></div>
+        <div class="art-kpi"><div class="v">—</div><div class="k">Automated tests</div></div>
       </div>
     </div>
-  </header>
-  <div class="honesty-strip"><div class="container honesty-strip-inner"><span><span class="honesty-dot" aria-hidden="true"></span>Simulation. Not validated against real Chandigarh data.</span></div></div>
-  <main class="container" style="padding: 80px 24px; max-width: 720px;">
-    <div class="eyebrow">Phase 4 placeholder</div>
-    <h1 style="font-size: 40px;">Research article.</h1>
-    <p style="margin-top: 16px;">Full redesigned article layout with redrawn charts ships in Phase 4 after Gate D1 approval. All current v7 RL study results are still viewable inside the existing Simulation page.</p>
-    <div class="hero-ctas"><a class="btn btn-primary" href="./simulation.html">Open Simulation &amp; RL study</a><a class="btn btn-secondary" href="./index.html">Back home</a></div>
-  </main>
+  </section>
+
+  <div class="container article-layout">
+    <aside class="article-toc" aria-label="Table of contents">
+      <div class="article-toc-title">On this page</div>
+      <a href="#question">01 The question</a>
+      <a href="#control">02 What the policy controls</a>
+      <a href="#sharing">03 What worked: sharing</a>
+      <a href="#ablations">04 Ablations</a>
+      <a href="#unseen">05 Unseen demand</a>
+      <a href="#roundabouts">06 Why roundabouts lost</a>
+      <a href="#failures">07 What failed and why</a>
+      <a href="#next">08 What comes next</a>
+    </aside>
+
+    <article class="article-body">
+      <section class="article-sec" id="question">
+        <span class="sec-idx">01</span>
+        <h2>The question</h2>
+        <p>Can a reinforcement learning policy beat both a fair tuned fixed-time plan and an equally budgeted black-box optimiser once every controller obeys the exact same safety rules?</p>
+        <p>The short answer is <strong>no</strong>. Learning beat tuned fixed-time plans on unseen 4-way crossing demand, yet a non-AI optimiser beat learning over both normal 24 h days and unseen demand mixes. On signalised roundabouts, a tuned fixed-time plan beat adaptive control outright over a full 24 h day.</p>
+      </section>
+
+      <section class="article-sec" id="control">
+        <span class="sec-idx">02</span>
+        <h2>What the policy controls</h2>
+        <p>Rather than switching individual lamps directly every second, the cycle-level policy tunes the parameters of a 1-second actuated controller underneath: movement green caps, gap timers, phase pair order, cycle target, and junction offsets. Hard safety rules always sit between the controller and the lamps.</p>
+        <div class="art-fig">
+          <svg viewBox="0 0 680 186" role="img" aria-label="Control and safety loop diagram">
+            <rect x="8" y="34" width="140" height="84" rx="10" fill="#0E0E10" stroke="#2D2D33"/>
+            <text x="78" y="70" text-anchor="middle" fill="#F2F2F0" font-family="Geist, sans-serif" font-size="15" font-weight="600">SUMO traffic</text>
+            <text x="78" y="92" text-anchor="middle" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="14">queues · waits</text>
+
+            <line x1="148" y1="76" x2="184" y2="76" stroke="#8A8A90" stroke-width="2"/>
+            <polygon points="184,71 194,76 184,81" fill="#8A8A90"/>
+
+            <rect x="194" y="34" width="148" height="84" rx="10" fill="#0E0E10" stroke="#FF6A1A"/>
+            <text x="268" y="70" text-anchor="middle" fill="#F2F2F0" font-family="Geist, sans-serif" font-size="15" font-weight="600">PPO / Optimiser</text>
+            <text x="268" y="92" text-anchor="middle" fill="#FF6A1A" font-family="Geist Mono, monospace" font-size="14">once per cycle</text>
+
+            <line x1="342" y1="76" x2="378" y2="76" stroke="#FF6A1A" stroke-width="2"/>
+            <polygon points="378,71 388,76 378,81" fill="#FF6A1A"/>
+
+            <rect x="388" y="34" width="136" height="84" rx="10" fill="#0E0E10" stroke="#2D2D33"/>
+            <text x="456" y="70" text-anchor="middle" fill="#F2F2F0" font-family="Geist, sans-serif" font-size="15" font-weight="600">Safety shield</text>
+            <text x="456" y="92" text-anchor="middle" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="14">4/2/8/60 · 80%</text>
+
+            <line x1="524" y1="76" x2="554" y2="76" stroke="#8A8A90" stroke-width="2"/>
+            <polygon points="554,71 564,76 554,81" fill="#8A8A90"/>
+
+            <rect x="564" y="34" width="108" height="84" rx="10" fill="#0E0E10" stroke="#2D2D33"/>
+            <text x="618" y="70" text-anchor="middle" fill="#F2F2F0" font-family="Geist, sans-serif" font-size="15" font-weight="600">Lights</text>
+            <text x="618" y="92" text-anchor="middle" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="14">1 s tick</text>
+
+            <path d="M 618 118 L 618 156 L 78 156 L 78 124" fill="none" stroke="#8A8A90" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <polygon points="73,126 78,118 83,126" fill="#8A8A90"/>
+            <text x="348" y="148" text-anchor="middle" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="14">reward and next cycle observation</text>
+          </svg>
+          <div class="art-fig-cap">Every controller—fixed-time, optimiser, and PPO—passes through the exact same hard safety layer.</div>
+        </div>
+        <details class="data-details">
+          <summary>Show the numbers: policy architecture</summary>
+          <div class="tbl-scroll" id="tbl-e1-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="sharing">
+        <span class="sec-idx">03</span>
+        <h2>What worked: parameter sharing</h2>
+        <p>The clearest positive RL finding was architectural. Sharing one compact policy across all 6 crossing junctions (using a road-type flag and 4 masked neighbour slots) beat a single joint policy across both mean delay and seed stability.</p>
+        <div class="art-fig">
+          <div id="chart-e2"></div>
+          <div class="art-fig-cap">Mean best validation delay across 3 training seeds (lower is better). Orange = shared policy, grey = joint policy.</div>
+        </div>
+        <details class="data-details">
+          <summary>Show the numbers: training evidence by group</summary>
+          <div class="tbl-scroll" id="tbl-e2-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="ablations">
+        <span class="sec-idx">04</span>
+        <h2>Ablations</h2>
+        <p>With equal training budgets (3 seeds each), predicting small residual tweaks around the tuned optimiser beat direct parameter control and lowered run-to-run spread sharply—yet still landed within noise of the optimiser it started from.</p>
+        <div class="art-fig">
+          <div id="chart-e3"></div>
+          <div class="art-fig-cap">Equal-budget 3-seed validation delay (lower is better). Residual control matches the optimiser reference closely.</div>
+        </div>
+        <details class="data-details">
+          <summary>Show the numbers: ablation runs</summary>
+          <div class="tbl-scroll" id="tbl-e3-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="unseen">
+        <span class="sec-idx">05</span>
+        <h2>Unseen demand</h2>
+        <p>On four held-out 1-hour crossing patterns never seen during training or tuning (60 runs total, Safe mode active, raw-log audited with 0 violations), the randomised-demand PPO policy beat both fixed-time plans clearly—yet still trailed the equally budgeted optimiser.</p>
+        <div class="art-fig">
+          <div id="chart-e4"></div>
+          <div class="art-fig-cap">Mean backlog-inclusive delay across 60 unseen 1 h crossing runs (lower is better).</div>
+        </div>
+        <div class="callout-line is-grey" id="e4-honest-line">Loading comparison summary…</div>
+        <details class="data-details">
+          <summary>Show the numbers: all unseen demand patterns &amp; 24 h day</summary>
+          <div class="tbl-scroll" id="tbl-e4-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="roundabouts">
+        <span class="sec-idx">06</span>
+        <h2>Why roundabouts lost</h2>
+        <p>Over a simulated 24 h day on the 6 signalised roundabouts, the tuned fixed-time plan beat the adaptive controller by roughly 9% (0 of 3 days won by adaptive). Phase R diagnosis (10 validation seeds) traced this to four causes: the original off-peak search only tried 55–110 s cycles (missing the 34 s optimum), a pre-step <code>elapsed</code> check added +1 s per phase (+2 s/cycle), skipping empty opposite entries staggered pair transitions (adding 2.9 s in morning peak), and Rule 12 fired 373 overrides/h under high cross-call thresholds. Widening the search and warm-starting cut the off-peak gap from 19.25 s to 15.45 s, yet tuned fixed-time still won all three scenarios (14.57 s off-peak, 32.15 s evening, 36.41 s morning)—so the roundabout finding stands unchanged. The 80% ring-full gate caused 0 skips and 0 cuts.</p>
+        <div class="callout-line is-grey" id="rb-diag-line">See the full emulation ablation and warm-start diagnostic in <code>notes/ROUNDABOUT_DIAGNOSIS.md</code>.</div>
+        <details class="data-details">
+          <summary>Show the numbers: roundabout 24 h and scenario table</summary>
+          <div class="tbl-scroll" id="tbl-rb-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="failures">
+        <span class="sec-idx">07</span>
+        <h2>What failed and why</h2>
+        <ul>
+          <li><strong>Unseen 24 h day for RL:</strong> one training seed entered a severe entry backlog during the peak surge, showing why a single lucky seed never tells the full story.</li>
+          <li><strong>Short episodes hid spillover:</strong> policies evaluated only on short quiet slices struggled when queues built across consecutive peak hours.</li>
+          <li><strong>Fixed loop settings constrained RL:</strong> the residual policy could not always adjust the underlying extension timer fast enough to beat a dedicated parameter search.</li>
+          <li><strong>Dynamic countdowns wasted tail green:</strong> locking the final 8 s of adaptive greens reduced efficiency and was dropped.</li>
+          <li><strong>Blind periodic recall cost too much:</strong> firing empty approaches every 120 s added roughly 20% extra normal-traffic delay; vehicle accounting replaced it as default.</li>
+        </ul>
+        <details class="data-details">
+          <summary>Show the full mistakes timeline</summary>
+          <div class="tbl-scroll" id="tbl-mistakes-wrap"></div>
+        </details>
+      </section>
+
+      <section class="article-sec" id="next">
+        <span class="sec-idx">08</span>
+        <h2>What comes next</h2>
+        <p>Real-world credibility requires field data before any deployment claim: phone-video classified counts across morning and evening peaks in 15-minute bins, calibrated sublane mixed traffic (two-wheelers, autos, cars, buses), measured real-world signal timings, pedestrian crossings, and realistic detector dropouts.</p>
+        <p><a class="section-link" href="./methodology.html">Read the safety rules, seed hygiene &amp; credits</a></p>
+      </section>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div><strong>GridSmith</strong> — open-source traffic signal benchmark</div>
+      <div class="footer-links">
+        <a href="./index.html">Overview</a>
+        <a href="./simulation.html">Simulation</a>
+        <a href="./research.html">Research</a>
+        <a href="./methodology.html">Methodology</a>
+        <a href="https://github.com/CognitoServe/GridSmith">GitHub</a>
+      </div>
+    </div>
+    <p class="footer-claim" id="footer-claim">Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.</p>
+    <p style="margin-top:10px;">MIT licence · Geometry © OpenStreetMap contributors (ODbL) · SUMO · Three.js · Geist OFL.</p>
+  </div>
+</footer>
+
+<script>
+document.getElementById('menu-btn').addEventListener('click', (e) => {
+  const nav = document.getElementById('mobile-menu');
+  const open = nav.classList.toggle('open');
+  e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+
+function barHtml(rows, maxV) {
+  return '<div class="bars">' + rows.map((r) => {
+    const pct = Math.max(4, Math.min(100, (r.val / maxV) * 100));
+    return `<div class="bar-row">
+      <div class="bar-meta"><span class="bar-name${r.cls === 'is-ft' ? ' is-muted' : ''}">${r.label}</span><span class="bar-val">${r.val.toFixed(2)} s</span></div>
+      <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+(async () => {
+  const c = await (await fetch('./data/claims.json')).json();
+  document.getElementById('footer-claim').textContent = c.claim_label;
+  const rl = c.rl_study;
+  const bn = rl.by_the_numbers;
+  document.getElementById('research-kpis').innerHTML = [
+    [bn.total_sim_run_rows_logged.toLocaleString('en-US'), 'Simulation runs logged'],
+    [bn.distinct_seeds_in_results.toLocaleString('en-US'), 'Distinct seeds'],
+    [`${(bn.phase_changes_raw_audited / 1e6).toFixed(1)} M`, 'Audited signal changes'],
+    [String(bn.unit_tests_defined), 'Automated tests'],
+  ].map(([v, k]) => `<div class="art-kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+
+  // E1 table
+  const e1 = rl.e1_formulation.crossings_shared_ppo;
+  document.getElementById('tbl-e1-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Component</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Observation size</td><td class="num">${e1.obs_dim} values</td></tr>
+      <tr><td>Action size</td><td class="num">${e1.act_dim} values</td></tr>
+      <tr><td>Parameters</td><td class="num">${e1.param_counts.total_params.toLocaleString('en-US')} total (${e1.param_counts.actor_params.toLocaleString('en-US')} actor)</td></tr>
+      <tr><td>Sharing</td><td>${e1.parameter_sharing}</td></tr>
+    </tbody></table>`;
+
+  // E2 sharing comparison
+  const gShared = rl.e2_training_evidence.groups.find(g => g.id === 'crossings_shared_ppo');
+  const gJoint = rl.e2_training_evidence.groups.find(g => g.id === 'crossings_joint_ppo');
+  const e2Max = Math.max(gShared.mean_best_val_s, gJoint.mean_best_val_s) * 1.12;
+  document.getElementById('chart-e2').innerHTML = barHtml([
+    { label: 'Shared policy (1 across 6 junctions)', val: gShared.mean_best_val_s, cls: 'is-oac' },
+    { label: 'Joint single policy (all 6 together)', val: gJoint.mean_best_val_s, cls: 'is-ft' },
+  ], e2Max);
+  document.getElementById('tbl-e2-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Group (internal ID)</th><th class="num">Seeds</th><th class="num">Mean best val</th><th class="num">SD</th><th class="num">Train min</th></tr></thead>
+    <tbody>${rl.e2_training_evidence.groups.map(g => `<tr><td>${g.title} <span class="v8-code">(${g.id})</span></td><td class="num">${g.n_qualified}/${g.n_seeds}</td><td class="num">${g.mean_best_val_s.toFixed(2)} s</td><td class="num">±${g.sd_best_val_s.toFixed(2)} s</td><td class="num">${g.total_train_minutes.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
+
+  // E3 ablations
+  const e3 = rl.e3_ablations;
+  const e3Names = {
+    residual_bbopt: 'Residual tweaks around optimiser',
+    direct_queue_rew: 'Direct control (queue reward)',
+    direct_delay_rew: 'Direct control (delay reward)',
+  };
+  const e3Rows = [
+    { label: 'Optimiser reference (non-RL)', val: e3.bb_opt_val_mean_ref_s, cls: 'is-ft' },
+    ...e3.variants.map(v => ({ label: e3Names[v.mode] || v.mode, val: v.mean_val_bl_s, cls: v.mode === 'residual_bbopt' ? 'is-oac' : 'is-rl' })),
+  ].sort((a, b) => a.val - b.val);
+  document.getElementById('chart-e3').innerHTML = barHtml(e3Rows, Math.max(...e3Rows.map(r => r.val)) * 1.12);
+  document.getElementById('tbl-e3-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Variant (internal ID)</th><th class="num">Mean val delay</th><th class="num">SD</th><th class="num">Qualified</th></tr></thead>
+    <tbody>${e3.variants.map(v => `<tr><td>${e3Names[v.mode] || v.mode} <span class="v8-code">(${v.mode})</span></td><td class="num">${v.mean_val_bl_s.toFixed(2)} s</td><td class="num">±${v.sd_val_bl_s.toFixed(2)} s</td><td class="num">${v.n_qualified}/${v.n_seeds}</td></tr>`).join('')}</tbody></table>`;
+
+  // E4 unseen demand
+  const ov = rl.e4_generalisation.overall_60_1h_rl_vs;
+  const e4Rows = [
+    { label: 'GridSmith OAC (mixed demand)', val: ov.bb_opt_mix.ref_mean_s, cls: 'is-oac' },
+    { label: 'GridSmith-RL (experimental)', val: ov.bb_opt_mix.rl_mean_s, cls: 'is-rl' },
+    { label: 'Tuned fixed-time (mixed demand)', val: ov.dr_ft_mix.ref_mean_s, cls: 'is-ft' },
+    { label: 'Tuned fixed-time (nominal demand)', val: ov.dr_ft_nom.ref_mean_s, cls: 'is-ft' },
+  ];
+  document.getElementById('chart-e4').innerHTML = barHtml(e4Rows, Math.max(...e4Rows.map(r => r.val)) * 1.1);
+  document.getElementById('e4-honest-line').textContent =
+    `vs tuned fixed-time (mixed): ${ov.dr_ft_mix.pct_change.toFixed(1)}% (${ov.dr_ft_mix.wins_rl} wins). vs optimiser (mixed): +${ov.bb_opt_mix.pct_change.toFixed(1)}% (${ov.bb_opt_mix.wins_rl} wins). Optimiser wins.`;
+
+  document.getElementById('tbl-e4-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Pattern (internal ID)</th><th class="num">FT (mix)</th><th class="num">OAC (mix)</th><th class="num">RL (3-seed)</th></tr></thead>
+    <tbody>${rl.e4_generalisation.patterns.map(p => {
+      const m = p.means;
+      return `<tr><td><span class="v8-code">${p.pattern}</span></td><td class="num">${m.dr_ft_mix.bl_s.toFixed(2)} s</td><td class="num">${m.bb_opt_mix.bl_s.toFixed(2)} s</td><td class="num">${m.rl_randmix_3seed.bl_s.toFixed(2)} s</td></tr>`;
+    }).join('')}</tbody></table>`;
+
+  // Roundabouts table
+  const rb24 = c.roundabouts_table.find(r => r.label.includes('24 h'));
+  if (rb24) {
+    document.getElementById('rb-diag-line').textContent =
+      `24 h roundabout delay: tuned fixed-time ${rb24.ft_s.toFixed(2)} s vs GridSmith OAC ${rb24.adaptive_s.toFixed(2)} s (+${rb24.pct_change.toFixed(1)}%, ${rb24.wins} wins). Full diagnosis in notes/ROUNDABOUT_DIAGNOSIS.md.`;
+  }
+  document.getElementById('tbl-rb-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Scenario</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Change</th><th class="num">Wins</th><th>Verdict</th></tr></thead>
+    <tbody>${c.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${r.wins}</td><td>${r.verdict}</td></tr>`).join('')}</tbody></table>`;
+
+  // Mistakes timeline
+  document.getElementById('tbl-mistakes-wrap').innerHTML = `<table class="v8-table">
+    <thead><tr><th>Phase</th><th>What went wrong</th></tr></thead>
+    <tbody>${rl.mistakes_timeline.map(m => `<tr><td class="v8-code">${m.version || m.phase || ''}</td><td><strong>${m.title || ''}</strong> ${m.lesson || m.summary || ''}</td></tr>`).join('')}</tbody></table>`;
+})();
+</script>
 </body>
 </html>

@@ -1,0 +1,173 @@
+{
+  "elapsed_min": 67.01,
+  "val_10": {
+    "morning": {
+      "ft_best_val_s": 36.413,
+      "bb_opt_widened_s": 38.814,
+      "bb_opt_v8_warm_s": 38.23,
+      "orig_vs_ft": {
+        "n": 10,
+        "mean_a": 38.814,
+        "mean_b": 36.413,
+        "delta_s": 2.4,
+        "pct_change": 6.59,
+        "ci95_lo_s": 0.591,
+        "ci95_hi_s": 3.917,
+        "ci95_lo_pct": 1.62,
+        "ci95_hi_pct": 10.76,
+        "wins_a": 3,
+        "ties": 0,
+        "wins_b": 7
+      },
+      "warm_vs_ft": {
+        "n": 10,
+        "mean_a": 38.23,
+        "mean_b": 36.413,
+        "delta_s": 1.817,
+        "pct_change": 4.99,
+        "ci95_lo_s": 0.079,
+        "ci95_hi_s": 3.764,
+        "ci95_lo_pct": 0.22,
+        "ci95_hi_pct": 10.34,
+        "wins_a": 2,
+        "ties": 0,
+        "wins_b": 8
+      },
+      "warm_vs_orig": {
+        "n": 10,
+        "mean_a": 38.23,
+        "mean_b": 38.814,
+        "delta_s": -0.584,
+        "pct_change": -1.5,
+        "ci95_lo_s": -2.083,
+        "ci95_hi_s": 0.983,
+        "ci95_lo_pct": -5.37,
+        "ci95_hi_pct": 2.53,
+        "wins_a": 6,
+        "ties": 0,
+        "wins_b": 4
+      },
+      "emulation_means": {
+        "ft_best_val": 36.413,
+        "bb_opt_widened": 38.814,
+        "emu_unmodified": 41.422,
+        "emu_no_r12": 41.627,
+        "emu_full_hold_no_r12": 40.364,
+        "emu_noskip_full_hold_no_r12": 37.475
+      }
+    },
+    "evening": {
+      "ft_best_val_s": 32.148,
+      "bb_opt_widened_s": 33.765,
+      "bb_opt_v8_warm_s": 33.765,
+      "orig_vs_ft": {
+        "n": 10,
+        "mean_a": 33.765,
+        "mean_b": 32.148,
+        "delta_s": 1.617,
+        "pct_change": 5.03,
+        "ci95_lo_s": 0.584,
+        "ci95_hi_s": 2.765,
+        "ci95_lo_pct": 1.82,
+        "ci95_hi_pct": 8.6,
+        "wins_a": 1,
+        "ties": 0,
+        "wins_b": 9
+      },
+      "warm_vs_ft": {
+        "n": 10,
+        "mean_a": 33.765,
+        "mean_b": 32.148,
+        "delta_s": 1.617,
+        "pct_change": 5.03,
+        "ci95_lo_s": 0.584,
+        "ci95_hi_s": 2.765,
+        "ci95_lo_pct": 1.82,
+        "ci95_hi_pct": 8.6,
+        "wins_a": 1,
+        "ties": 0,
+        "wins_b": 9
+      },
+      "warm_vs_orig": {
+        "n": 10,
+        "mean_a": 33.765,
+        "mean_b": 33.765,
+        "delta_s": 0.0,
+        "pct_change": 0.0,
+        "ci95_lo_s": 0.0,
+        "ci95_hi_s": 0.0,
+        "ci95_lo_pct": 0.0,
+        "ci95_hi_pct": 0.0,
+        "wins_a": 0,
+        "ties": 10,
+        "wins_b": 0
+      },
+      "emulation_means": {
+        "ft_best_val": 32.148,
+        "bb_opt_widened": 33.765,
+        "emu_unmodified": 35.609,
+        "emu_no_r12": 35.961,
+        "emu_full_hold_no_r12": 35.623,
+        "emu_noskip_full_hold_no_r12": 34.029
+      }
+    },
+    "offpeak": {
+      "ft_best_val_s": 14.572,
+      "bb_opt_widened_s": 19.248,
+      "bb_opt_v8_warm_s": 15.454,
+      "orig_vs_ft": {
+        "n": 10,
+        "mean_a": 19.248,
+        "mean_b": 14.572,
+        "delta_s": 4.676,
+        "pct_change": 32.09,
+        "ci95_lo_s": 4.407,
+        "ci95_hi_s": 4.949,
+        "ci95_lo_pct": 30.24,
+        "ci95_hi_pct": 33.96,
+        "wins_a": 0,
+        "ties": 0,
+        "wins_b": 10
+      },
+      "warm_vs_ft": {
+        "n": 10,
+        "mean_a": 15.454,
+        "mean_b": 14.572,
+        "delta_s": 0.882,
+        "pct_change": 6.06,
+        "ci95_lo_s": 0.504,
+        "ci95_hi_s": 1.219,
+        "ci95_lo_pct": 3.46,
+        "ci95_hi_pct": 8.37,
+        "wins_a": 1,
+        "ties": 0,
+        "wins_b": 9
+      },
+      "warm_vs_orig": {
+        "n": 10,
+        "mean_a": 15.454,
+        "mean_b": 19.248,
+        "delta_s": -3.794,
+        "pct_change": -19.71,
+        "ci95_lo_s": -4.181,
+        "ci95_hi_s": -3.393,
+        "ci95_lo_pct": -21.72,
+        "ci95_hi_pct": -17.63,
+        "wins_a": 10,
+        "ties": 0,
+        "wins_b": 0
+      },
+      "emulation_means": {
+        "ft_best_val": 14.572,
+        "bb_opt_widened": 19.248,
+        "emu_unmodified": 16.164,
+        "emu_no_r12": 16.164,
+        "emu_full_hold_no_r12": 16.043,
+        "emu_noskip_full_hold_no_r12": 15.396
+      }
+    }
+  },
+  "trip_weighted_24h_proxy_ft_best_val_s": 25.521,
+  "trip_weighted_24h_proxy_bb_opt_widened_s": 28.716,
+  "trip_weighted_24h_proxy_bb_opt_v8_warm_s": 26.867
+}

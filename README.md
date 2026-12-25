@@ -17,14 +17,14 @@
 > **CLAIM LABEL:** *Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.*
 
 <p align="center">
-  <img src="docs/preview.gif" alt="GridSmith 20-second side-by-side preview (Morning Peak, Seed 2231203)" width="100%" />
+  <img src="docs/preview.gif" alt="GridSmith side-by-side preview (Roundabout D2, Seed 1160113, 2x speed)" width="100%" />
 </p>
 
 <p align="center">
-  <a href="docs/preview.mp4">MP4 video (0.56 MB)</a> ·
+  <a href="docs/preview.mp4">MP4 video (0.20 MB)</a> ·
   <a href="docs/social_preview.png">Social card</a> ·
-  <a href="notes/v61_minimap_crossings.png">Crossings screenshot</a> ·
-  <a href="notes/v61_minimap_roundabouts.png">Roundabouts screenshot</a>
+  <a href="notes/v8_screens/p2_home_1440_hero.png">v8 Home screenshot</a> ·
+  <a href="notes/ROUNDABOUT_DIAGNOSIS.md">Roundabout diagnosis</a>
 </p>
 
 ## Table of Contents

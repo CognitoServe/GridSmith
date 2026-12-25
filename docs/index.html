@@ -4,15 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GridSmith — Same traffic. Two signal systems.</title>
-  <meta name="description" content="A Chandigarh-style traffic simulation comparing a tuned fixed-time plan with GridSmith's optimised adaptive lights. Simulation only; not validated against real Chandigarh data." />
+  <meta name="description" content="A Chandigarh-style traffic simulation comparing a tuned fixed-time plan with GridSmith's optimised adaptive lights on real roundabout and crossing geometry. Simulation only." />
   <meta property="og:title" content="GridSmith — Same traffic. Two signal systems." />
-  <meta property="og:description" content="-23% average delay on 4-way crossings, 0 safety violations across 4.5M audited changes, and +9% loss on roundabouts. Simulation only." />
+  <meta property="og:description" content="Real roundabout and 4-way crossing geometry from Chandigarh. -23% delay on crossings, 0 safety violations in 4.5M audited changes, +9% loss on roundabouts. Simulation only." />
   <meta property="og:image" content="./social_preview.png" />
   <meta property="og:type" content="website" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0B0C'/%3E%3Cpath d='M8 16h16M16 8v16' stroke='%238A8A90' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23FF6A1A'/%3E%3C/svg%3E" />
   <link rel="preload" href="./assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="./assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./assets/v8.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -54,46 +57,56 @@
   </div>
 
   <main id="main">
-    <!-- 1. Hero -->
+    <!-- 1. Hero: live dual-board 3D signalised roundabout -->
     <section class="hero">
       <div class="container">
         <div class="hero-grid">
           <div class="hero-copy">
             <h1>Same traffic. Two signal systems.</h1>
-            <p>A Chandigarh-style simulation that compares a tuned fixed-time plan with GridSmith's optimised adaptive lights.</p>
+            <p>A Chandigarh-style simulation comparing a tuned fixed-time plan with GridSmith's optimised adaptive lights—starting with the city's signalised roundabouts.</p>
             <div class="hero-ctas">
               <a class="btn btn-primary" href="./simulation.html">Watch the simulation</a>
               <a class="btn btn-secondary" href="#compare">Read the results</a>
             </div>
           </div>
 
-          <div class="hero-visual">
+          <div class="hero-visual" id="hero-visual">
             <div class="hero-visual-bar">
-              <span><strong>Real simulation output.</strong> Morning rush.</span>
-              <span class="mono" id="hero-frame-time">t = —</span>
+              <span><strong>Real simulation</strong> · Roundabout D2</span>
+              <span class="mono" id="hero-frame-time">t = 0.0 s</span>
             </div>
-            <img src="./assets/hero-poster.svg" width="960" height="460" alt="Isometric circuit-board view of the Chandigarh 3x2 road network showing tuned fixed-time plan on the left in grey and GridSmith OAC on the right in orange during morning rush" />
+
+            <div class="hero-boards" id="hero-boards">
+              <div class="hero-board" id="hero-left-stage">
+                <span class="hero-board-tag is-ft">Tuned FT</span>
+              </div>
+              <div class="hero-board" id="hero-right-stage">
+                <span class="hero-board-tag is-oac">GridSmith OAC</span>
+              </div>
+            </div>
+            <img class="hero-fallback" id="hero-fallback" src="./assets/hero-rb-poster.svg" width="960" height="440" alt="Side-by-side comparison of Chandigarh signalised roundabout D2 showing tuned fixed-time plan on the left in grey and GridSmith OAC on the right in orange" style="display:none;" />
+
             <div class="hero-readout" aria-live="polite">
               <div class="hero-readout-side">
                 <span class="hero-readout-label">Tuned fixed-time plan</span>
-                <span class="hero-readout-nums" id="hero-left-nums">Loading…</span>
-                <span class="hero-readout-label" id="hero-left-wait"></span>
+                <span class="hero-readout-nums" id="hero-left-nums">—</span>
+                <span class="hero-readout-label" id="hero-left-run">Full 24 h: —</span>
               </div>
               <div class="hero-readout-side">
                 <span class="hero-readout-label is-oac">GridSmith OAC</span>
-                <span class="hero-readout-nums" id="hero-right-nums">Loading…</span>
-                <span class="hero-readout-label" id="hero-right-wait"></span>
+                <span class="hero-readout-nums" id="hero-right-nums">—</span>
+                <span class="hero-readout-label" id="hero-right-run">Full 24 h: —</span>
               </div>
             </div>
           </div>
         </div>
 
         <div class="tech-row" aria-label="Technology stack">
-          <div class="tech-chip">SUMO</div>
-          <div class="tech-chip">Python</div>
-          <div class="tech-chip">PPO</div>
-          <div class="tech-chip">Three.js</div>
-          <div class="tech-chip">OpenStreetMap</div>
+          <span class="tech-chip">SUMO</span>
+          <span class="tech-chip">Python</span>
+          <span class="tech-chip">PPO</span>
+          <span class="tech-chip">Three.js</span>
+          <span class="tech-chip">OpenStreetMap</span>
         </div>
       </div>
     </section>
@@ -103,9 +116,9 @@
       <div class="container">
         <div class="metrics-grid">
           <div class="metric-item">
-            <div class="metric-num is-accent" id="kpi-crossings">−23%</div>
-            <p class="metric-desc" id="kpi-crossings-desc">Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (3 of 3 days).</p>
-            <div class="metric-badge"><span class="badge badge-gain">Crossings win</span></div>
+            <div class="metric-num is-loss" id="kpi-roundabouts">+9%</div>
+            <p class="metric-desc" id="kpi-roundabouts-desc">On roundabouts, the tuned fixed-time plan wins. A clear loss for GridSmith.</p>
+            <div class="metric-badge"><span class="badge badge-loss">Roundabouts loss</span></div>
           </div>
           <div class="metric-item">
             <div class="metric-num" id="kpi-safety">0</div>
@@ -113,9 +126,9 @@
             <div class="metric-badge"><span class="badge badge-neutral">Raw SUMO audit</span></div>
           </div>
           <div class="metric-item">
-            <div class="metric-num is-loss" id="kpi-roundabouts">+9%</div>
-            <p class="metric-desc" id="kpi-roundabouts-desc">On roundabouts, the tuned fixed-time plan wins. A clear loss for GridSmith.</p>
-            <div class="metric-badge"><span class="badge badge-loss">Roundabouts loss</span></div>
+            <div class="metric-num is-accent" id="kpi-crossings">−23%</div>
+            <p class="metric-desc" id="kpi-crossings-desc">Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (3 of 3 days).</p>
+            <div class="metric-badge"><span class="badge badge-gain">Crossings win</span></div>
           </div>
         </div>
       </div>
@@ -138,19 +151,19 @@
       </div>
     </section>
 
-    <!-- 4. Try the demand interactive -->
+    <!-- 4. Try the demand interactive (Morning sweep only — every visible option works) -->
     <section id="demand" class="section-rule reveal">
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="eyebrow">Demand sweep</div>
+            <div class="eyebrow">Demand sweep · Morning</div>
             <h2>Try the demand.</h2>
           </div>
         </div>
         <div class="calc-grid">
           <div class="calc-controls">
             <div>
-              <span class="seg-label" id="lbl-scale">Demand level</span>
+              <span class="seg-label" id="lbl-scale">Morning demand level (4-way crossings, 10 fresh seeds each)</span>
               <div class="seg-group" role="group" aria-labelledby="lbl-scale" id="grp-scale">
                 <button class="seg-btn" type="button" data-scale="0.5" aria-pressed="false">50%</button>
                 <button class="seg-btn" type="button" data-scale="0.65" aria-pressed="false">65%</button>
@@ -158,16 +171,7 @@
                 <button class="seg-btn" type="button" data-scale="0.9" aria-pressed="false">90%</button>
               </div>
             </div>
-            <div>
-              <span class="seg-label" id="lbl-sc">Scenario</span>
-              <div class="seg-group" role="group" aria-labelledby="lbl-sc" id="grp-sc">
-                <button class="seg-btn" type="button" data-sc="morning" aria-pressed="true">Morning</button>
-                <button class="seg-btn" type="button" data-sc="evening" aria-pressed="false">Evening</button>
-                <button class="seg-btn" type="button" data-sc="offpeak" aria-pressed="false">Off-peak</button>
-                <button class="seg-btn" type="button" data-sc="24h" aria-pressed="false">24 h</button>
-              </div>
-            </div>
-            <p class="compare-foot" id="calc-hint">Stored simulation runs only. Unsimulated demand levels are disabled — nothing is interpolated.</p>
+            <p class="compare-foot">Every button loads a stored Morning simulation point from the crossings demand sweep. Fixed-time is re-tuned on validation seeds at each level. Nothing is interpolated.</p>
           </div>
 
           <div class="calc-output" aria-live="polite">
@@ -224,7 +228,7 @@
       </div>
     </section>
 
-    <!-- 6. Built to be safe (borderless 3x2 grid) -->
+    <!-- 6. Built to be safe -->
     <section class="section-rule reveal">
       <div class="container">
         <div class="section-head">
@@ -321,7 +325,7 @@
       <div class="container cta-inner">
         <div>
           <h2>Inspect the replay yourself.</h2>
-          <p style="margin-top: 8px;">Both sides run the same morning, evening, or off-peak seed at 10 Hz.</p>
+          <p style="margin-top: 8px;">Starts on the 6-roundabout network, with 4-way crossings one tab away.</p>
         </div>
         <a class="btn btn-primary" href="./simulation.html">Open the simulation</a>
       </div>
@@ -354,9 +358,17 @@
   </footer>
 
   <script type="module">
+    import * as THREE from 'three';
+    import {
+      makeCircuitGroundTexture,
+      populateDarkNetwork,
+      createVehiclePool,
+      loadReplayBinary,
+    } from './assets/v8_scene.js';
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Mobile menu toggle
+    // Mobile menu
     const menuBtn = document.getElementById('menu-btn');
     const mobileMenu = document.getElementById('mobile-menu');
     menuBtn.addEventListener('click', () => {
@@ -389,8 +401,7 @@
       const tick = (now) => {
         const p = Math.min(1, (now - start) / dur);
         const eased = 1 - Math.pow(1 - p, 3);
-        const v = Math.round(Math.abs(target) * eased);
-        el.textContent = `${prefix}${v}${suffix}`;
+        el.textContent = `${prefix}${Math.round(Math.abs(target) * eased)}${suffix}`;
         if (p < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -406,63 +417,37 @@
       );
     }
 
-    const [claims, heroStats] = await Promise.all([
+    const [claims, heroMeta] = await Promise.all([
       fetch('./data/claims.json').then((r) => r.json()),
-      fetch('./assets/hero-poster-stats.json').then((r) => r.json()),
+      fetch('./data/hero_rb_meta.json').then((r) => r.json()),
     ]);
 
-    // Footer full claim label
     document.getElementById('footer-claim').textContent = claims.claim_label;
 
-    // Hero real simulation frame readout
-    document.getElementById('hero-frame-time').textContent = `t = ${Math.round(heroStats.time_s)} s`;
-    document.getElementById('hero-left-nums').textContent = `${heroStats.left.waiting} cars waiting`;
-    document.getElementById('hero-left-wait').textContent = `${heroStats.left.avg_wait_s.toFixed(1)} s avg wait`;
-    document.getElementById('hero-right-nums').textContent = `${heroStats.right.waiting} cars waiting`;
-    document.getElementById('hero-right-wait').textContent = `${heroStats.right.avg_wait_s.toFixed(1)} s avg wait`;
-
-    // Three headline big numbers (strictly from claims.json)
     const x24 = claims.crossings_table.find((r) => r.label.includes('optA_m6_180 max-safety'));
-    const rb24 = claims.roundabouts_table.find((r) => r.label.includes('24 h'));
-    const rl = claims.rl_study;
-    const auditedTotal = rl.by_the_numbers.phase_changes_raw_audited;
-    const auditedM = (auditedTotal / 1e6).toFixed(1);
-
-    const kpiX = Math.round(Math.abs(x24.pct_change));
-    const kpiR = Math.round(rb24.pct_change);
-    countUp(document.getElementById('kpi-crossings'), kpiX, '−', '%');
-    document.getElementById('kpi-crossings-desc').textContent =
-      `Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (${x24.wins.replace('/', ' of ')} days).`;
-    document.getElementById('kpi-safety').textContent = '0';
-    document.getElementById('kpi-safety-desc').textContent =
-      `Safety violations in ${auditedM} million audited signal changes.`;
-    countUp(document.getElementById('kpi-roundabouts'), kpiR, '+', '%');
-    document.getElementById('kpi-roundabouts-desc').textContent =
-      `On roundabouts, the tuned fixed-time plan wins (${rb24.ft_s.toFixed(2)} s vs ${rb24.adaptive_s.toFixed(2)} s). A clear loss for GridSmith.`;
-
-    // Compare cards (sorted ascending — lower delay is better)
     const xMorn = claims.crossings_table.find((r) => r.label.includes('Normal Morning'));
     const xEve = claims.crossings_table.find((r) => r.label.includes('Normal Evening'));
     const xOff = claims.crossings_table.find((r) => r.label.includes('Normal Off-Peak'));
-    const xMax = Math.max(x24.dr_ft_s, xMorn.dr_ft_s, xEve.dr_ft_s, xOff.dr_ft_s);
-    const xRows = [
-      ['GridSmith OAC · Off-peak', xOff.adaptive_s, 'is-oac', false],
-      ['GridSmith OAC · 24 h', x24.adaptive_s, 'is-oac', false],
-      ['GridSmith OAC · Evening', xEve.adaptive_s, 'is-oac', false],
-      ['Tuned fixed-time · 24 h', x24.dr_ft_s, 'is-ft', true],
-      ['GridSmith OAC · Morning', xMorn.adaptive_s, 'is-oac', false],
-    ].sort((a, b) => a[1] - b[1]);
-    const xCard =
-      `<article class="card">` +
-      `<h3>Crossings (Safe mode)</h3>` +
-      `<div class="card-sub">Average delay · sorted, lower is better</div>` +
-      `<div class="bars">` +
-      xRows.map(([n, v, cls, mut]) => barRowHtml(n, v, xMax, cls, mut)).join('') +
-      `</div>` +
-      `<p class="compare-takeaway">GridSmith OAC wins over 24 h by ${Math.abs(x24.pct_change).toFixed(1)}% (${x24.wins} days) and on every 1 h scenario.</p>` +
-      `<p class="compare-foot">Seeds never used for tuning. 95% intervals on <a href="./methodology.html">Methodology</a>.</p>` +
-      `</article>`;
+    const rb24 = claims.roundabouts_table.find((r) => r.label.includes('24 h'));
+    const rl = claims.rl_study;
+    const auditedM = (rl.by_the_numbers.phase_changes_raw_audited / 1e6).toFixed(1);
 
+    // Hero full-run result lines (always honest, never parked on a flattering frame)
+    document.getElementById('hero-left-run').textContent = `Full 24 h: ${rb24.ft_s.toFixed(2)} s`;
+    document.getElementById('hero-right-run').textContent = `Full 24 h: ${rb24.adaptive_s.toFixed(2)} s`;
+
+    // Three headline numbers
+    countUp(document.getElementById('kpi-roundabouts'), Math.round(rb24.pct_change), '+', '%');
+    document.getElementById('kpi-roundabouts-desc').textContent =
+      `On roundabouts, the tuned fixed-time plan wins (${rb24.ft_s.toFixed(2)} s vs ${rb24.adaptive_s.toFixed(2)} s). A clear loss for GridSmith.`;
+    document.getElementById('kpi-safety').textContent = '0';
+    document.getElementById('kpi-safety-desc').textContent =
+      `Safety violations in ${auditedM} million audited signal changes.`;
+    countUp(document.getElementById('kpi-crossings'), Math.round(Math.abs(x24.pct_change)), '−', '%');
+    document.getElementById('kpi-crossings-desc').textContent =
+      `Average delay on 4-way crossings over a simulated 24 h day vs the tuned fixed-time plan (${x24.wins.replace('/', ' of ')} days).`;
+
+    // Compare cards — Roundabouts first, Crossings PAIRED per scenario (never mixed), Unseen 1 h RL study
     const rbMax = Math.max(rb24.ft_s, rb24.adaptive_s) * 1.15;
     const rbCard =
       `<article class="card">` +
@@ -473,7 +458,32 @@
       barRowHtml('GridSmith OAC', rb24.adaptive_s, rbMax, 'is-oac', true) +
       `</div>` +
       `<p class="compare-takeaway">Tuned fixed-time wins by ${(rb24.adaptive_s - rb24.ft_s).toFixed(2)} s (${rb24.pct_change >= 0 ? '+' : ''}${rb24.pct_change.toFixed(1)}% slower for GridSmith OAC).</p>` +
-      `<p class="compare-foot">Seeds never used for tuning. 95% intervals on <a href="./methodology.html">Methodology</a>.</p>` +
+      `<p class="compare-foot">Same fresh seeds for both controllers. <a href="./research.html#roundabouts">Why it lost</a>.</p>` +
+      `</article>`;
+
+    const xMax = Math.max(x24.dr_ft_s, xMorn.dr_ft_s, xEve.dr_ft_s, xOff.dr_ft_s);
+    const xPairs = [
+      ['24 h day', x24.dr_ft_s, x24.adaptive_s],
+      ['Morning', xMorn.dr_ft_s, xMorn.adaptive_s],
+      ['Evening', xEve.dr_ft_s, xEve.adaptive_s],
+      ['Off-peak', xOff.dr_ft_s, xOff.adaptive_s],
+    ];
+    const xCard =
+      `<article class="card">` +
+      `<h3>Crossings (Safe mode)</h3>` +
+      `<div class="card-sub">Paired delay per scenario · lower is better</div>` +
+      `<div class="bars">` +
+      xPairs.map(([lbl, ftV, oacV]) => {
+        const pw = (v) => Math.max(6, Math.round((v / xMax) * 100));
+        return `<div class="pair-group">
+          <div class="pair-head"><strong>${lbl}</strong><span>${((oacV - ftV) / ftV * 100).toFixed(1)}%</span></div>
+          <div class="pair-row"><span class="pair-lbl">Fixed</span><div class="bar-track"><div class="bar-fill is-ft" style="width:${pw(ftV)}%"></div></div><span class="pair-val">${ftV.toFixed(1)} s</span></div>
+          <div class="pair-row"><span class="pair-lbl is-oac">OAC</span><div class="bar-track"><div class="bar-fill is-oac" style="width:${pw(oacV)}%"></div></div><span class="pair-val">${oacV.toFixed(1)} s</span></div>
+        </div>`;
+      }).join('') +
+      `</div>` +
+      `<p class="compare-takeaway">GridSmith OAC wins over 24 h by ${Math.abs(x24.pct_change).toFixed(1)}% (${x24.wins} days). Safe mode adds a 180 s backstop green for missed sensors.</p>` +
+      `<p class="compare-foot">Never-used seeds. Intervals on <a href="./methodology.html">Methodology</a>.</p>` +
       `</article>`;
 
     const ovMix = rl.e4_generalisation.overall_60_1h_rl_vs.bb_opt_mix;
@@ -482,97 +492,53 @@
     const unseenCard =
       `<article class="card">` +
       `<h3>Unseen 1 h demand</h3>` +
-      `<div class="card-sub">60 runs · lower is better</div>` +
+      `<div class="card-sub">60 crossing runs · lower is better</div>` +
       `<div class="bars">` +
       barRowHtml('GridSmith OAC (mixed)', ovMix.ref_mean_s, uMax, 'is-oac') +
       barRowHtml('GridSmith-RL (experimental)', ovMix.rl_mean_s, uMax, 'is-rl', true) +
       barRowHtml('Tuned fixed-time (mixed)', ovFt.ref_mean_s, uMax, 'is-ft', true) +
       `</div>` +
       `<p class="compare-takeaway">GridSmith OAC beat the RL policy by ${(ovMix.rl_mean_s - ovMix.ref_mean_s).toFixed(2)} s across 60 unseen 1 h runs (RL beat fixed-time by ${Math.abs(ovFt.pct_change).toFixed(1)}%).</p>` +
-      `<p class="compare-foot">Seeds never used for tuning. 95% intervals on <a href="./methodology.html">Methodology</a>.</p>` +
+      `<p class="compare-foot">Full study on <a href="./research.html#unseen">Research</a>.</p>` +
       `</article>`;
 
-    document.getElementById('compare-cards').innerHTML = xCard + rbCard + unseenCard;
+    document.getElementById('compare-cards').innerHTML = rbCard + xCard + unseenCard;
 
-    // Interactive "Try the demand" calculator — strictly stored values only
-    const stored = {
-      morning: {},
-      evening: {
-        '0.75': {
-          ft: xEve.dr_ft_s, oac: xEve.adaptive_s, pct: xEve.pct_change,
-          wins: xEve.wins, verdict: xEve.verdict, note: 'Stored result on 15 fresh test seeds (Safe mode).',
-        },
-      },
-      offpeak: {
-        '0.75': {
-          ft: xOff.dr_ft_s, oac: xOff.adaptive_s, pct: xOff.pct_change,
-          wins: xOff.wins, verdict: xOff.verdict, note: 'Stored result on 15 fresh test seeds (Safe mode).',
-        },
-      },
-      '24h': {
-        '0.75': {
-          ft: x24.dr_ft_s, oac: x24.adaptive_s, pct: x24.pct_change,
-          wins: x24.wins, verdict: x24.verdict, note: 'Stored result over 3 simulated 24 h days (Safe mode).',
-        },
-      },
-    };
+    // Single working demand-level control (Morning sweep, 10 fresh seeds each)
+    const sweepMap = {};
     for (const s of claims.demand_sweep) {
-      stored.morning[String(s.scale)] = {
-        ft: s.dr_ft_bl_s, oac: s.adaptive_m6_180_bl_s, pct: s.pct_change,
-        wins: s.wins, verdict: s.verdict,
-        note: `Stored demand-sweep point at ${Math.round(s.scale * 100)}% (10 fresh seeds, fixed-time re-tuned to ${s.dr_ft_cyc_s} s cycle).`,
-      };
+      sweepMap[String(s.scale)] = s;
     }
-
     let selScale = '0.75';
-    let selSc = 'morning';
-    const scLabels = { morning: 'Morning', evening: 'Evening', offpeak: 'Off-peak', '24h': '24 h' };
-
     function updateCalc() {
-      // Enable/disable scale buttons strictly based on stored data for selected scenario
-      const availScales = Object.keys(stored[selSc]);
-      if (!availScales.includes(selScale)) selScale = availScales[0];
       document.querySelectorAll('#grp-scale .seg-btn').forEach((btn) => {
-        const ok = availScales.includes(btn.dataset.scale);
-        btn.disabled = !ok;
         btn.setAttribute('aria-pressed', String(btn.dataset.scale === selScale));
       });
-      document.querySelectorAll('#grp-sc .seg-btn').forEach((btn) => {
-        btn.setAttribute('aria-pressed', String(btn.dataset.sc === selSc));
-      });
-      const rec = stored[selSc][selScale];
-      document.getElementById('calc-title').textContent = `${scLabels[selSc]} at ${Math.round(Number(selScale) * 100)}% demand`;
-      document.getElementById('calc-ft').textContent = `${rec.ft.toFixed(2)} s`;
-      document.getElementById('calc-oac').textContent = `${rec.oac.toFixed(2)} s`;
+      const rec = sweepMap[selScale];
+      document.getElementById('calc-title').textContent = `Morning at ${Math.round(Number(selScale) * 100)}% demand`;
+      document.getElementById('calc-ft').textContent = `${rec.dr_ft_bl_s.toFixed(2)} s`;
+      document.getElementById('calc-oac').textContent = `${rec.adaptive_m6_180_bl_s.toFixed(2)} s`;
       document.getElementById('calc-wins').textContent = rec.wins;
-      document.getElementById('calc-delta').textContent = `${rec.pct >= 0 ? '+' : '−'}${Math.abs(rec.pct).toFixed(1)}%`;
-      document.getElementById('calc-note').textContent = rec.note;
+      document.getElementById('calc-delta').textContent = `${rec.pct_change >= 0 ? '+' : '−'}${Math.abs(rec.pct_change).toFixed(1)}%`;
+      document.getElementById('calc-note').textContent =
+        `Stored Morning sweep point at ${Math.round(rec.scale * 100)}% (10 fresh seeds, fixed-time re-tuned to ${rec.dr_ft_cyc_s} s cycle).`;
       const badgeEl = document.getElementById('calc-badge');
       badgeEl.textContent = rec.verdict;
       badgeEl.className = rec.verdict === 'under 10%' ? 'badge badge-warn' : 'badge badge-gain';
-      document.getElementById('calc-hint').textContent =
-        availScales.length < 4
-          ? `${scLabels[selSc]} was only simulated at 75% demand. Disabled buttons were not run.`
-          : 'All four morning demand levels were simulated on 10 fresh seeds each. Nothing is interpolated.';
     }
-
     document.querySelectorAll('#grp-scale .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (!btn.disabled) { selScale = btn.dataset.scale; updateCalc(); }
-      });
-    });
-    document.querySelectorAll('#grp-sc .seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selSc = btn.dataset.sc; updateCalc();
+        selScale = btn.dataset.scale;
+        updateCalc();
       });
     });
     updateCalc();
 
-    // RL 3-card preview
+    // RL 3-card preview (fixed anchors matching research.html)
     const sj = rl.e2_training_evidence.shared_vs_joint_comparison;
     const h24Rl = rl.e4_generalisation.patterns.find((p) => p.pattern === 'heldout_24h_unseen').rl_vs_bb_opt_mix;
     document.getElementById('rl-cards').innerHTML =
-      `<a class="rl-card-link" href="./research.html#what-worked">` +
+      `<a class="rl-card-link" href="./research.html#sharing">` +
       `<div class="eyebrow" style="margin-bottom:0;">Biggest RL win</div>` +
       `<div class="rl-card-stat">${sj.shared_bl_mean_s.toFixed(2)} s vs ${sj.joint_bl_mean_s.toFixed(2)} s</div>` +
       `<p>Parameter sharing cut seed spread sharply and eliminated all 6 collapses seen in the monolithic policy.</p>` +
@@ -582,11 +548,140 @@
       `<div class="rl-card-stat">${ovMix.ref_mean_s.toFixed(2)} s vs ${ovMix.rl_mean_s.toFixed(2)} s</div>` +
       `<p>On 60 unseen 1 h runs, the tuned optimiser beat GridSmith-RL because it searches the same knobs plus green extension.</p>` +
       `</a>` +
-      `<a class="rl-card-link" href="./research.html#failed">` +
+      `<a class="rl-card-link" href="./research.html#failures">` +
       `<div class="eyebrow" style="margin-bottom:0;">24 h failure</div>` +
       `<div class="rl-card-stat">${h24Rl.rl_mean_s.toFixed(1)} s vs ${h24Rl.ref_mean_s.toFixed(1)} s</div>` +
       `<p>Trained on 23-minute episodes, one RL seed built heavy entry queues across a continuous unseen 24 h day.</p>` +
       `</a>`;
+
+    // Live dual-board 3D signalised roundabout hero (graceful fallback on reduced motion or WebGL failure)
+    function showFallback() {
+      document.getElementById('hero-boards').style.display = 'none';
+      document.getElementById('hero-fallback').style.display = 'block';
+      document.getElementById('hero-frame-time').textContent = `D2 · seed ${heroMeta.seed}`;
+      document.getElementById('hero-left-nums').textContent = `${heroMeta.full_clip_left_avg_wait_s.toFixed(1)} s clip avg`;
+      document.getElementById('hero-right-nums').textContent = `${heroMeta.full_clip_right_avg_wait_s.toFixed(1)} s clip avg`;
+    }
+
+    if (reducedMotion) {
+      showFallback();
+    } else {
+      try {
+        const [geom, lStream, rStream] = await Promise.all([
+          fetch('./data/network_geom.json').then((r) => r.json()),
+          loadReplayBinary('./data/hero_rb_left.rbz'),
+          loadReplayBinary('./data/hero_rb_right.rbz'),
+        ]);
+        const rb = geom.roundabouts[heroMeta.focus_junction];
+        const center = [rb.x, rb.y];
+        const boardR = 96;
+
+        function makeHeroBoard(el, accentHex, accentCss) {
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0b0b0c);
+          scene.fog = new THREE.Fog(0x0b0b0c, 420, 900);
+          const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.38;
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          renderer.setSize(Math.max(1, el.clientWidth), Math.max(1, el.clientHeight));
+          el.appendChild(renderer.domElement);
+
+          const aspect = Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight);
+          const camera = new THREE.PerspectiveCamera(40, aspect, 1, 1200);
+          camera.position.set(rb.x + 68, 124, -rb.y + 104);
+          camera.lookAt(rb.x, 0, -rb.y);
+
+          scene.add(new THREE.HemisphereLight(0xe4e4e7, 0x2c2c36, 1.45));
+          const key = new THREE.DirectionalLight(0xffffff, 2.0);
+          key.position.set(rb.x + 120, 220, -rb.y + 80);
+          scene.add(key);
+
+          const groundTex = makeCircuitGroundTexture(accentCss, 0.14);
+          const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(760, 760),
+            new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9, metalness: 0.1 })
+          );
+          ground.rotation.x = -Math.PI / 2;
+          ground.position.set(rb.x, -2.5, -rb.y);
+          scene.add(ground);
+
+          const world = new THREE.Group();
+          scene.add(world);
+          const { signalHeads } = populateDarkNetwork(world, geom, {
+            accentHex,
+            focusJid: heroMeta.focus_junction,
+            boardRadius: boardR,
+            heroMode: true,
+          });
+          const pool = createVehiclePool(scene, 120, 320);
+
+          const resize = () => {
+            const w = el.clientWidth, h = el.clientHeight;
+            if (w > 0 && h > 0) {
+              camera.aspect = w / h;
+              camera.updateProjectionMatrix();
+              renderer.setSize(w, h);
+            }
+          };
+          return { scene, camera, renderer, signalHeads, pool, resize };
+        }
+
+        const bL = makeHeroBoard(document.getElementById('hero-left-stage'), 0x8a8a90, '#8A8A90');
+        const bR = makeHeroBoard(document.getElementById('hero-right-stage'), 0xff6a1a, '#FF6A1A');
+        window.addEventListener('resize', () => { bL.resize(); bR.resize(); });
+
+        // Running telemetry + IntersectionObserver pause when off-screen
+        let inView = true;
+        let tSec = 0;
+        let lastTs = 0;
+        let sumAwL = 0, sumAwR = 0, nTick = 0, lastHud = 0;
+        if ('IntersectionObserver' in window) {
+          const vis = new IntersectionObserver((ents) => { inView = ents[0].isIntersecting; });
+          vis.observe(document.getElementById('hero-visual'));
+        }
+
+        let heroFps = 60;
+        window.__V8_HERO__ = {
+          ready: true,
+          getFps: () => Math.round(heroFps),
+        };
+
+        const durS = lStream.totalFrames / lStream.hz;
+        function tick(ts) {
+          requestAnimationFrame(tick);
+          if (!inView || document.hidden) { lastTs = ts; return; }
+          const dt = lastTs ? Math.min(0.08, (ts - lastTs) / 1000) : 0.016;
+          if (dt > 0.001) heroFps = heroFps * 0.9 + (1 / dt) * 0.1;
+          lastTs = ts;
+          tSec = (tSec + dt) % durS;
+
+          const fFloat = tSec * lStream.hz;
+          const fIdx = Math.min(lStream.totalFrames - 1, Math.floor(fFloat));
+          const alpha = fFloat - fIdx;
+          const blinkOn = Math.floor(ts / 320) % 2 === 0;
+
+          const rlRes = bL.pool.update(lStream, fIdx, alpha, blinkOn, -1, bL.signalHeads, center, boardR + 40);
+          const rrRes = bR.pool.update(rStream, fIdx, alpha, blinkOn, -1, bR.signalHeads, center, boardR + 40);
+          bL.renderer.render(bL.scene, bL.camera);
+          bR.renderer.render(bR.scene, bR.camera);
+
+          if (ts - lastHud > 120) {
+            lastHud = ts;
+            sumAwL += rlRes.frame.aw;
+            sumAwR += rrRes.frame.aw;
+            nTick++;
+            document.getElementById('hero-frame-time').textContent = `t = ${tSec.toFixed(1)} s`;
+            document.getElementById('hero-left-nums').textContent = `${rlRes.frame.cw} waiting · ${(sumAwL / nTick).toFixed(1)} s avg`;
+            document.getElementById('hero-right-nums').textContent = `${rrRes.frame.cw} waiting · ${(sumAwR / nTick).toFixed(1)} s avg`;
+          }
+        }
+        requestAnimationFrame(tick);
+      } catch (err) {
+        console.warn('Hero WebGL fallback:', err);
+        showFallback();
+      }
+    }
   </script>
 </body>
 </html>

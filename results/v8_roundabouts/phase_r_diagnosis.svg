@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="880" height="440" role="img" aria-label="Roundabout diagnosis chart">
+<rect width="880" height="440" fill="#0B0B0C"/>
+<text x="32" y="38" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="18" font-weight="600">Roundabout emulation gap by scenario (10 validation seeds)</text>
+<text x="32" y="58" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="14">Mean backlog-inclusive delay (s/veh). Grey = tuned fixed-time. Orange = adaptive variants.</text>
+<rect x="32" y="90" width="258" height="310" rx="8" fill="#131315" stroke="#232326"/>
+<text x="48" y="118" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="15" font-weight="600">Morning peak</text>
+<text x="48" y="137" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Tuned FT plan</text>
+<rect x="48" y="142" width="108.5" height="14" rx="3" fill="#8A8A90"/>
+<text x="162.5" y="153" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">36.4s</text>
+<text x="48" y="173" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Original adaptive</text>
+<rect x="48" y="178" width="115.6" height="14" rx="3" fill="#C85216"/>
+<text x="169.6" y="189" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">38.8s</text>
+<text x="48" y="209" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Unmodified emulation</text>
+<rect x="48" y="214" width="123.4" height="14" rx="3" fill="#E2601A"/>
+<text x="177.4" y="225" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">41.4s</text>
+<text x="48" y="245" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Rule 12 off</text>
+<rect x="48" y="250" width="124.0" height="14" rx="3" fill="#F07024"/>
+<text x="178.0" y="261" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">41.6s</text>
+<text x="48" y="281" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Full 60s + cross hold</text>
+<rect x="48" y="286" width="120.3" height="14" rx="3" fill="#F78742"/>
+<text x="174.3" y="297" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">40.4s</text>
+<text x="48" y="317" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">No skip + full hold</text>
+<rect x="48" y="322" width="111.7" height="14" rx="3" fill="#FBA56D"/>
+<text x="165.7" y="333" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">37.5s</text>
+<text x="48" y="353" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Warm-start adaptive</text>
+<rect x="48" y="358" width="113.9" height="14" rx="3" fill="#FF6A1A"/>
+<text x="167.9" y="369" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">38.2s</text>
+<rect x="312" y="90" width="258" height="310" rx="8" fill="#131315" stroke="#232326"/>
+<text x="328" y="118" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="15" font-weight="600">Evening peak</text>
+<text x="328" y="137" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Tuned FT plan</text>
+<rect x="328" y="142" width="115.5" height="14" rx="3" fill="#8A8A90"/>
+<text x="449.5" y="153" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">32.1s</text>
+<text x="328" y="173" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Original adaptive</text>
+<rect x="328" y="178" width="121.4" height="14" rx="3" fill="#C85216"/>
+<text x="455.4" y="189" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">33.8s</text>
+<text x="328" y="209" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Unmodified emulation</text>
+<rect x="328" y="214" width="128.0" height="14" rx="3" fill="#E2601A"/>
+<text x="462.0" y="225" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">35.6s</text>
+<text x="328" y="245" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Rule 12 off</text>
+<rect x="328" y="250" width="129.3" height="14" rx="3" fill="#F07024"/>
+<text x="463.3" y="261" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">36.0s</text>
+<text x="328" y="281" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Full 60s + cross hold</text>
+<rect x="328" y="286" width="128.0" height="14" rx="3" fill="#F78742"/>
+<text x="462.0" y="297" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">35.6s</text>
+<text x="328" y="317" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">No skip + full hold</text>
+<rect x="328" y="322" width="122.3" height="14" rx="3" fill="#FBA56D"/>
+<text x="456.3" y="333" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">34.0s</text>
+<text x="328" y="353" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Warm-start adaptive</text>
+<rect x="328" y="358" width="121.4" height="14" rx="3" fill="#FF6A1A"/>
+<text x="455.4" y="369" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">33.8s</text>
+<rect x="592" y="90" width="258" height="310" rx="8" fill="#131315" stroke="#232326"/>
+<text x="608" y="118" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="15" font-weight="600">Off-peak</text>
+<text x="608" y="137" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Tuned FT plan</text>
+<rect x="608" y="142" width="111.1" height="14" rx="3" fill="#8A8A90"/>
+<text x="725.1" y="153" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">14.6s</text>
+<text x="608" y="173" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Original adaptive</text>
+<rect x="608" y="178" width="146.7" height="14" rx="3" fill="#C85216"/>
+<text x="760.7" y="189" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">19.2s</text>
+<text x="608" y="209" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Unmodified emulation</text>
+<rect x="608" y="214" width="123.2" height="14" rx="3" fill="#E2601A"/>
+<text x="737.2" y="225" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">16.2s</text>
+<text x="608" y="245" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Rule 12 off</text>
+<rect x="608" y="250" width="123.2" height="14" rx="3" fill="#F07024"/>
+<text x="737.2" y="261" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">16.2s</text>
+<text x="608" y="281" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Full 60s + cross hold</text>
+<rect x="608" y="286" width="122.3" height="14" rx="3" fill="#F78742"/>
+<text x="736.3" y="297" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">16.0s</text>
+<text x="608" y="317" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">No skip + full hold</text>
+<rect x="608" y="322" width="117.4" height="14" rx="3" fill="#FBA56D"/>
+<text x="731.4" y="333" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">15.4s</text>
+<text x="608" y="353" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="11">Warm-start adaptive</text>
+<rect x="608" y="358" width="117.8" height="14" rx="3" fill="#FF6A1A"/>
+<text x="731.8" y="369" fill="#F2F2F0" font-family="Geist Mono, monospace" font-size="11">15.5s</text>
+<text x="32" y="424" fill="#A1A1A6" font-family="Geist, system-ui, sans-serif" font-size="12">Simulation only. Chandigarh-style geometry; traffic not validated against real counts.</text>
+</svg>

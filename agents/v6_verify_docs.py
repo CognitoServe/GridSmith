@@ -125,8 +125,8 @@ def main() -> None:
         fails.append(f"Files >100 MB: {big}")
     print(f"[4] Size audit: docs/ = {docs_mb:.2f} MB (<60 MB), files >100 MB = {len(big)}")
 
-    # 5. Zero-CDN / secret / private path audit (allow localhost & inline SVG namespace URI)
-    bad_pat = re.compile(r"C:\\Users|D:\\|api[_-]?key|BEGIN PRIVATE KEY|https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg)", re.I)
+    # 5. Zero-CDN / secret / private path audit (allow localhost, inline SVG namespace, and own repo link)
+    bad_pat = re.compile(r"C:\\Users|D:\\|api[_-]?key|BEGIN PRIVATE KEY|https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|github\.com/CognitoServe/GridSmith)", re.I)
     hits = []
     for p in list(DOCS.glob("*.html")) + list(DOCS_DATA.glob("*.json")):
         t = p.read_text(encoding="utf-8", errors="ignore")
