@@ -441,6 +441,13 @@ class ActuatedRoundaboutController:
         hold_clamp_max_s: float = 55.0,
         rest_in_main: bool = False,
         force_serve_cross_in_sync: bool = False,
+        # v9 optional improvement modes (ALL default off -> old runs 100% reproducible!)
+        queue_adaptive_hold: bool = False,
+        qah_wait_thr_veh: int = 2,
+        upstream_platoon_hold: bool = False,
+        platoon_zone_m: float = 140.0,
+        platoon_min_veh: int = 2,
+        platoon_max_extra_s: float = 8.0,
     ) -> None:
         self.specs = specs
         self.j_ids = list(specs.keys())
@@ -461,6 +468,15 @@ class ActuatedRoundaboutController:
         self.hold_clamp_max_s = max(0.0, min(float(max_green), float(hold_clamp_max_s)))
         self.rest_in_main = bool(rest_in_main)
         self.force_serve_cross_in_sync = bool(force_serve_cross_in_sync)
+        # v9 optional modes (all default off)
+        self.queue_adaptive_hold = bool(queue_adaptive_hold)
+        self.qah_wait_thr_veh = max(1, int(qah_wait_thr_veh))
+        self.upstream_platoon_hold = bool(upstream_platoon_hold)
+        self.platoon_zone_m = float(platoon_zone_m)
+        self.platoon_min_veh = max(1, int(platoon_min_veh))
+        self.platoon_max_extra_s = max(0.0, float(platoon_max_extra_s))
+        self.qah_releases = 0
+        self.platoon_holds = 0
         self.fairness_overrides = 0
         self.detector_zone_m = 25.0
         self.stopbar_hold_m = 14.0
@@ -694,6 +710,49 @@ class ActuatedRoundaboutController:
             return False
         return True
 
+    def _group_has_stopbar_demand(self, sumo, j: str, group_pair: tuple[int, int]) -> bool:
+        """True if any entry in group_pair has a stopped vehicle or car inside detector_zone_m."""
+        k = self.kernels[j]
+        for i in group_pair:
+            arm = ENTRY_ORDER[i]
+            for lid in k.spec.approach_lanes[arm]:
+                llen = k.spec.lane_lengths[lid]
+                vids = self.sensor.lane_vehicle_ids(sumo, lid) if self.sensor.enabled else sumo.lane.getLastStepVehicleIDs(lid)
+                for vid in vids:
+                    if float(sumo.vehicle.getSpeed(vid)) < 1.0 or (llen - float(sumo.vehicle.getLanePosition(vid))) <= self.detector_zone_m:
+                        return True
+        return False
+
+    def _group_waiting_count(self, sumo, j: str, group_pair: tuple[int, int]) -> int:
+        k = self.kernels[j]
+        cnt = 0
+        for i in group_pair:
+            arm = ENTRY_ORDER[i]
+            for lid in k.spec.approach_lanes[arm]:
+                vids = self.sensor.lane_vehicle_ids(sumo, lid) if self.sensor.enabled else sumo.lane.getLastStepVehicleIDs(lid)
+                for vid in vids:
+                    if float(sumo.vehicle.getSpeed(vid)) < 1.0:
+                        cnt += 1
+        return cnt
+
+    def _platoon_approaching_main(self, sumo, j: str, i: int) -> bool:
+        """Idea 3: True if >= platoon_min_veh moving cars are in (detector_zone_m, platoon_zone_m]."""
+        if not self.upstream_platoon_hold:
+            return False
+        k = self.kernels[j]
+        arm = ENTRY_ORDER[i]
+        cnt = 0
+        for lid in k.spec.approach_lanes[arm]:
+            llen = k.spec.lane_lengths[lid]
+            vids = self.sensor.lane_vehicle_ids(sumo, lid) if self.sensor.enabled else sumo.lane.getLastStepVehicleIDs(lid)
+            for vid in vids:
+                dist = llen - float(sumo.vehicle.getLanePosition(vid))
+                if self.detector_zone_m < dist <= self.platoon_zone_m and float(sumo.vehicle.getSpeed(vid)) >= 1.5:
+                    cnt += 1
+                    if cnt >= self.platoon_min_veh:
+                        return True
+        return False
+
     def _coord_yield_cross(self, sumo, j: str, vsc: dict[str, float]) -> bool:
         if self.coord_strength <= 0.05 or self.coord_cycle_s <= 1.0:
             return False
@@ -747,6 +806,30 @@ class ActuatedRoundaboutController:
                     and (not self._active_is_recall[j][i])
                     and (el_eff < cross_hold_target)
                 )
+                # Idea 2 (v9 optional, default off): release blind hold early when active group is clear
+                # AND opposing waiting group holds >= qah_wait_thr_veh stopped cars.
+                if self.queue_adaptive_hold and el_eff >= self.min_green and not self._active_is_recall[j][i]:
+                    if hold_main and (not self._group_has_stopbar_demand(sumo, j, PAIR_MAIN)) and self._group_waiting_count(sumo, j, PAIR_CROSS) >= self.qah_wait_thr_veh:
+                        hold_main = False
+                        self.qah_releases += 1
+                    if hold_cross and (not self._group_has_stopbar_demand(sumo, j, PAIR_CROSS)) and self._group_waiting_count(sumo, j, PAIR_MAIN) >= self.qah_wait_thr_veh:
+                        hold_cross = False
+                        self.qah_releases += 1
+                # Idea 3 (v9 optional, default off): extend gapped MAIN green briefly for approaching upstream platoon
+                # (always capped by entry_max_greens / 60 s and overridden by Rule 12 cross fairness).
+                if (
+                    self.upstream_platoon_hold
+                    and self.active_group[j] == "MAIN"
+                    and gapped
+                    and (not hold_main)
+                    and (not cross_fair)
+                    and el_eff >= self.min_green
+                    and el_eff < min(self.entry_max_greens[j][i], self.max_green)
+                    and el_eff < (main_hold_target + self.platoon_max_extra_s)
+                    and self._platoon_approaching_main(sumo, j, i)
+                ):
+                    gapped = False
+                    self.platoon_holds += 1
                 if self.force_serve_cross_in_sync and self.coord_cycle_s > 0.0:
                     # Exact cycle-position cap when emulating non-zero offsets from tick 0
                     clr = self.yellow_time + self.all_red_time

@@ -1,0 +1,129 @@
+{
+  "frozen_sha256": "d1e9f2b0f9a8f3d10b12b129614da30a4b7fe3be71f8460883fe67833c4c9329",
+  "note_n5": "Per v9 protocol, NO confidence interval is displayed for n=5 (24 h); report 'X of 5 days' instead.",
+  "day_24h": {
+    "n_days": 5,
+    "bugfix_note": "Recomputed with warmup_s=0.0, total_s=86400.0 (initial run omitted those kwargs so computed hour [00:05,01:05]). Same frozen configs and same seeds; 1h runs untouched.",
+    "ft_best_val_v9_s": 30.926,
+    "bb_opt_v9_s": 27.022,
+    "bb_opt_v81_ref_s": 26.948,
+    "pct_change_vs_ft": -12.62,
+    "pct_change_v81_vs_ft": -12.87,
+    "wins_v9_vs_ft": "5/5",
+    "wins_v9_vs_v81": "3/5",
+    "bad_ft": 0,
+    "bad_v9": 0,
+    "bad_v81": 0,
+    "tel_ft": 0,
+    "tel_v9": 0,
+    "tel_v81": 0,
+    "col_ft": 0,
+    "col_v9": 0,
+    "col_v81": 0,
+    "per_day_ft": [
+      33.865,
+      27.441,
+      28.156,
+      31.411,
+      33.76
+    ],
+    "per_day_v9": [
+      26.016,
+      25.773,
+      25.867,
+      30.661,
+      26.796
+    ],
+    "per_day_v81": [
+      27.891,
+      26.19,
+      25.008,
+      28.832,
+      26.817
+    ]
+  },
+  "normal": {
+    "morning": {
+      "n": 15,
+      "ft_s": 38.12,
+      "v9_s": 41.743,
+      "v81_ref_s": 39.379,
+      "bad_ft": 0,
+      "bad_v9": 1,
+      "tel_ft": 0,
+      "tel_v9": 0,
+      "col_ft": 0,
+      "col_v9": 1,
+      "ci95": {
+        "n": 15,
+        "mean_a": 41.743,
+        "mean_b": 38.12,
+        "delta_s": 3.623,
+        "pct_change": 9.5,
+        "ci95_lo_s": 1.545,
+        "ci95_hi_s": 5.91,
+        "ci95_lo_pct": 4.05,
+        "ci95_hi_pct": 15.5,
+        "wins_a": 2,
+        "ties": 0,
+        "wins_b": 13
+      },
+      "verdict": "disqualified (bad events)"
+    },
+    "evening": {
+      "n": 15,
+      "ft_s": 33.347,
+      "v9_s": 32.06,
+      "v81_ref_s": 32.06,
+      "bad_ft": 1,
+      "bad_v9": 0,
+      "tel_ft": 0,
+      "tel_v9": 0,
+      "col_ft": 1,
+      "col_v9": 0,
+      "ci95": {
+        "n": 15,
+        "mean_a": 32.06,
+        "mean_b": 33.347,
+        "delta_s": -1.286,
+        "pct_change": -3.86,
+        "ci95_lo_s": -2.688,
+        "ci95_hi_s": -0.235,
+        "ci95_lo_pct": -8.06,
+        "ci95_hi_pct": -0.71,
+        "wins_a": 11,
+        "ties": 0,
+        "wins_b": 4
+      },
+      "verdict": "OAC wins (<10%)"
+    },
+    "offpeak": {
+      "n": 15,
+      "ft_s": 14.657,
+      "v9_s": 12.597,
+      "v81_ref_s": 12.597,
+      "bad_ft": 0,
+      "bad_v9": 0,
+      "tel_ft": 0,
+      "tel_v9": 0,
+      "col_ft": 0,
+      "col_v9": 0,
+      "ci95": {
+        "n": 15,
+        "mean_a": 12.597,
+        "mean_b": 14.657,
+        "delta_s": -2.06,
+        "pct_change": -14.05,
+        "ci95_lo_s": -2.247,
+        "ci95_hi_s": -1.872,
+        "ci95_lo_pct": -15.33,
+        "ci95_hi_pct": -12.78,
+        "wins_a": 15,
+        "ties": 0,
+        "wins_b": 0
+      },
+      "verdict": "way better"
+    }
+  },
+  "stress": {}
+}

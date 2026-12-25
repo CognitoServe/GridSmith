@@ -45,3 +45,12 @@ All evaluation/test sets are separated strictly from training and validation set
 | `v8_rb_test_15` | v8.1 roundabout fresh test (`15 × 3` scenarios, used ONCE) | `4210113..4239657` (15 seeds) | **Burned (`v8.1`)** |
 | `v8_rb_24h_3` | v8.1 roundabout fresh 24 h test (`3` seeds, used ONCE) | `4310113, 4312217, 4314319` | **Burned (`v8.1`)** |
 | `v81_stress_test_10` | v8.1 roundabout stress fresh test (`1.0x, 1.5x` × 10 seeds, verified unused `EXIT=1`) | `5110113..5129091` (10 seeds) | **Burned (`v8.1`)** |
+
+## `v9` Roundabout Improvement Round Seeds (Verified unused via `git grep -wE`, `GREP_EXIT=1` before use)
+
+| Set | Purpose | Seeds | Status |
+|---|---|---|---|
+| `v9_rb_val_5` | v9 extra validation seeds (for diagnosis / tuning / stress sweep; never test) | `6110113, 6112217, 6114319, 6116429, 6118531` | Validation only |
+| `v9_rb_test_15` | v9 roundabout fresh 1 h test (`15 × 3` scenarios, used ONCE at Step F) | `6210113, 6212217, 6214319, 6216429, 6218531, 6220643, 6222757, 6224863, 6226979, 6229091, 6231203, 6233317, 6235429, 6237541, 6239657` | **Burned (`v9`)** |
+| `v9_rb_24h_5` | v9 roundabout fresh 24 h test (`5` days, used ONCE at Step F) | `6310113, 6312217, 6314319, 6316429, 6318531` | **Burned (`v9`)** |
+| `v9_stress_test_15` | v9 roundabout stress fresh test (`15` seeds per non-collapsing Step D level) | `6410113, 6412217, 6414319, 6416429, 6418531, 6420643, 6422757, 6424863, 6426979, 6429091, 6431203, 6433317, 6435429, 6437541, 6439657` | Reserved — unused (`1.1x–1.4x` all collapsed in validation) |

@@ -1,0 +1,677 @@
+{
+  "note": "Demand multipliers (1.1x-1.4x) are ASSUMED simulation settings, NOT real Chandigarh counts.",
+  "equal_budget_evals_per_side": 63,
+  "val_seeds_eval": [
+    1120113,
+    1122217,
+    1124319,
+    1126429,
+    1128531,
+    4110113,
+    4112217,
+    4114319,
+    4116429,
+    4118531
+  ],
+  "mode_flags": {
+    "queue_adaptive_hold": false,
+    "upstream_platoon_hold": true
+  },
+  "ft_collapse_starts_at": "1.1x",
+  "ad_collapse_starts_at": "1.1x",
+  "adaptive_raises_collapse_point": false,
+  "levels": {
+    "1.1x": {
+      "mult": 1.1,
+      "ft_bl_s": 61.465,
+      "ad_bl_s": 63.715,
+      "ft_occ_mean": 0.0934,
+      "ad_occ_mean": 0.0936,
+      "ft_occ_max": 0.3054,
+      "ad_occ_max": 0.3344,
+      "ft_col": 8,
+      "ad_col": 6,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 63.715,
+        "mean_b": 61.465,
+        "delta_s": 2.25,
+        "pct_change": 3.66,
+        "ci95_lo_s": -3.202,
+        "ci95_hi_s": 7.946,
+        "ci95_lo_pct": -5.21,
+        "ci95_hi_pct": 12.93,
+        "wins_a": 4,
+        "ties": 0,
+        "wins_b": 6
+      },
+      "ft_params": {
+        "cycle_s": 92,
+        "greens_by_j": {
+          "D1": [
+            53,
+            22
+          ],
+          "D2": [
+            59,
+            21
+          ],
+          "D3": [
+            58,
+            17
+          ],
+          "U1": [
+            55,
+            23
+          ],
+          "U2": [
+            50,
+            20
+          ],
+          "U3": [
+            54,
+            22
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 86,
+          "D3": 83,
+          "U1": 85,
+          "U2": 3,
+          "U3": 83
+        }
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": false,
+        "queue_adaptive_hold": false,
+        "qah_wait_thr_veh": 2,
+        "upstream_platoon_hold": true,
+        "platoon_zone_m": 140.0,
+        "platoon_min_veh": 2,
+        "platoon_max_extra_s": 8.0,
+        "caps_by_j": {
+          "D1": [
+            53,
+            47,
+            24,
+            22
+          ],
+          "D2": [
+            57,
+            60,
+            23,
+            23
+          ],
+          "D3": [
+            55,
+            57,
+            17,
+            15
+          ],
+          "U1": [
+            52,
+            54,
+            23,
+            22
+          ],
+          "U2": [
+            49,
+            48,
+            20,
+            17
+          ],
+          "U3": [
+            53,
+            57,
+            26,
+            22
+          ]
+        },
+        "ext_by_j": {
+          "D1": 1.5,
+          "D2": 1.5,
+          "D3": 1.5,
+          "U1": 2.0,
+          "U2": 1.5,
+          "U3": 1.5
+        },
+        "gap_by_j": {
+          "D1": 2.0,
+          "D2": 2.0,
+          "D3": 2.0,
+          "U1": 2.5,
+          "U2": 2.0,
+          "U3": 2.0
+        },
+        "main_hold_by_j": {
+          "D1": 53,
+          "D2": 60,
+          "D3": 59,
+          "U1": 58,
+          "U2": 52,
+          "U3": 57
+        },
+        "cross_hold_by_j": {
+          "D1": 24,
+          "D2": 22,
+          "D3": 15,
+          "U1": 22,
+          "U2": 19,
+          "U3": 22
+        },
+        "cross_thr_by_j": {
+          "D1": 1,
+          "D2": 1,
+          "D3": 1,
+          "U1": 1,
+          "U2": 1,
+          "U3": 1
+        },
+        "min_cycle_s": 0,
+        "cycle_s": 91,
+        "coord_strength": 0.0,
+        "offsets_by_j": {
+          "D1": 0.0,
+          "D2": 87.7,
+          "D3": 81.8,
+          "U1": 1.8,
+          "U2": 1.7,
+          "U3": 79.7
+        }
+      }
+    },
+    "1.2x": {
+      "mult": 1.2,
+      "ft_bl_s": 106.288,
+      "ad_bl_s": 107.149,
+      "ft_occ_mean": 0.1005,
+      "ad_occ_mean": 0.1007,
+      "ft_occ_max": 0.3153,
+      "ad_occ_max": 0.2936,
+      "ft_col": 10,
+      "ad_col": 10,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 107.149,
+        "mean_b": 106.288,
+        "delta_s": 0.861,
+        "pct_change": 0.81,
+        "ci95_lo_s": -4.491,
+        "ci95_hi_s": 6.614,
+        "ci95_lo_pct": -4.23,
+        "ci95_hi_pct": 6.22,
+        "wins_a": 4,
+        "ties": 0,
+        "wins_b": 6
+      },
+      "ft_params": {
+        "cycle_s": 94,
+        "greens_by_j": {
+          "D1": [
+            57,
+            21
+          ],
+          "D2": [
+            54,
+            17
+          ],
+          "D3": [
+            58,
+            16
+          ],
+          "U1": [
+            60,
+            22
+          ],
+          "U2": [
+            59,
+            19
+          ],
+          "U3": [
+            50,
+            22
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 10,
+          "D3": 85,
+          "U1": 83,
+          "U2": 0,
+          "U3": 78
+        }
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": true,
+        "queue_adaptive_hold": false,
+        "qah_wait_thr_veh": 2,
+        "upstream_platoon_hold": true,
+        "platoon_zone_m": 140.0,
+        "platoon_min_veh": 2,
+        "platoon_max_extra_s": 8.0,
+        "caps_by_j": {
+          "D1": [
+            57,
+            57,
+            21,
+            21
+          ],
+          "D2": [
+            54,
+            54,
+            17,
+            17
+          ],
+          "D3": [
+            58,
+            58,
+            16,
+            16
+          ],
+          "U1": [
+            60,
+            60,
+            22,
+            22
+          ],
+          "U2": [
+            59,
+            59,
+            19,
+            19
+          ],
+          "U3": [
+            50,
+            50,
+            22,
+            22
+          ]
+        },
+        "ext_by_j": {
+          "D1": 2.0,
+          "D2": 2.0,
+          "D3": 2.0,
+          "U1": 2.0,
+          "U2": 2.0,
+          "U3": 2.0
+        },
+        "gap_by_j": {
+          "D1": 2.5,
+          "D2": 2.5,
+          "D3": 2.5,
+          "U1": 2.5,
+          "U2": 2.5,
+          "U3": 2.5
+        },
+        "main_hold_by_j": {
+          "D1": 57,
+          "D2": 54,
+          "D3": 58,
+          "U1": 60,
+          "U2": 59,
+          "U3": 50
+        },
+        "cross_hold_by_j": {
+          "D1": 21,
+          "D2": 17,
+          "D3": 16,
+          "U1": 22,
+          "U2": 19,
+          "U3": 22
+        },
+        "cross_thr_by_j": {
+          "D1": 1,
+          "D2": 1,
+          "D3": 1,
+          "U1": 1,
+          "U2": 1,
+          "U3": 1
+        },
+        "min_cycle_s": 0,
+        "cycle_s": 94,
+        "coord_strength": 0.0,
+        "offsets_by_j": {
+          "D1": 0.0,
+          "D2": 10.0,
+          "D3": 85.0,
+          "U1": 83.0,
+          "U2": 0.0,
+          "U3": 78.0
+        }
+      }
+    },
+    "1.3x": {
+      "mult": 1.3,
+      "ft_bl_s": 167.107,
+      "ad_bl_s": 168.297,
+      "ft_occ_mean": 0.1084,
+      "ad_occ_mean": 0.108,
+      "ft_occ_max": 0.3093,
+      "ad_occ_max": 0.3118,
+      "ft_col": 10,
+      "ad_col": 10,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 168.297,
+        "mean_b": 167.107,
+        "delta_s": 1.19,
+        "pct_change": 0.71,
+        "ci95_lo_s": -5.545,
+        "ci95_hi_s": 7.923,
+        "ci95_lo_pct": -3.32,
+        "ci95_hi_pct": 4.74,
+        "wins_a": 4,
+        "ties": 0,
+        "wins_b": 6
+      },
+      "ft_params": {
+        "cycle_s": 95,
+        "greens_by_j": {
+          "D1": [
+            55,
+            18
+          ],
+          "D2": [
+            58,
+            17
+          ],
+          "D3": [
+            60,
+            16
+          ],
+          "U1": [
+            57,
+            26
+          ],
+          "U2": [
+            57,
+            25
+          ],
+          "U3": [
+            53,
+            16
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 0,
+          "D3": 78,
+          "U1": 84,
+          "U2": 2,
+          "U3": 4
+        }
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": true,
+        "queue_adaptive_hold": false,
+        "qah_wait_thr_veh": 2,
+        "upstream_platoon_hold": true,
+        "platoon_zone_m": 140.0,
+        "platoon_min_veh": 3,
+        "platoon_max_extra_s": 8.0,
+        "caps_by_j": {
+          "D1": [
+            50,
+            53,
+            17,
+            17
+          ],
+          "D2": [
+            54,
+            49,
+            23,
+            17
+          ],
+          "D3": [
+            60,
+            60,
+            18,
+            20
+          ],
+          "U1": [
+            60,
+            58,
+            27,
+            24
+          ],
+          "U2": [
+            56,
+            59,
+            23,
+            23
+          ],
+          "U3": [
+            53,
+            58,
+            16,
+            19
+          ]
+        },
+        "ext_by_j": {
+          "D1": 2.0,
+          "D2": 2.0,
+          "D3": 2.5,
+          "U1": 2.5,
+          "U2": 2.0,
+          "U3": 1.5
+        },
+        "gap_by_j": {
+          "D1": 2.5,
+          "D2": 2.0,
+          "D3": 4.0,
+          "U1": 2.5,
+          "U2": 2.5,
+          "U3": 2.5
+        },
+        "main_hold_by_j": {
+          "D1": 58,
+          "D2": 59,
+          "D3": 58,
+          "U1": 55,
+          "U2": 56,
+          "U3": 58
+        },
+        "cross_hold_by_j": {
+          "D1": 13,
+          "D2": 13,
+          "D3": 18,
+          "U1": 20,
+          "U2": 23,
+          "U3": 19
+        },
+        "cross_thr_by_j": {
+          "D1": 1,
+          "D2": 1,
+          "D3": 2,
+          "U1": 1,
+          "U2": 1,
+          "U3": 2
+        },
+        "min_cycle_s": 0,
+        "cycle_s": 85,
+        "coord_strength": 0.0,
+        "offsets_by_j": {
+          "D1": 0.0,
+          "D2": 3.5,
+          "D3": 72.9,
+          "U1": 2.4,
+          "U2": 4.5,
+          "U3": 6.3
+        }
+      }
+    },
+    "1.4x": {
+      "mult": 1.4,
+      "ft_bl_s": 229.192,
+      "ad_bl_s": 222.644,
+      "ft_occ_mean": 0.1116,
+      "ad_occ_mean": 0.1143,
+      "ft_occ_max": 0.315,
+      "ad_occ_max": 0.3273,
+      "ft_col": 10,
+      "ad_col": 10,
+      "ft_tel": 0,
+      "ad_tel": 0,
+      "ci95": {
+        "n": 10,
+        "mean_a": 222.644,
+        "mean_b": 229.192,
+        "delta_s": -6.549,
+        "pct_change": -2.86,
+        "ci95_lo_s": -10.364,
+        "ci95_hi_s": -2.401,
+        "ci95_lo_pct": -4.52,
+        "ci95_hi_pct": -1.05,
+        "wins_a": 8,
+        "ties": 0,
+        "wins_b": 2
+      },
+      "ft_params": {
+        "cycle_s": 96,
+        "greens_by_j": {
+          "D1": [
+            56,
+            25
+          ],
+          "D2": [
+            60,
+            22
+          ],
+          "D3": [
+            60,
+            19
+          ],
+          "U1": [
+            49,
+            22
+          ],
+          "U2": [
+            58,
+            26
+          ],
+          "U3": [
+            52,
+            20
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 81,
+          "D3": 5,
+          "U1": 79,
+          "U2": 6,
+          "U3": 77
+        }
+      },
+      "ad_params": {
+        "synchronized_pairs": true,
+        "rest_in_main": true,
+        "queue_adaptive_hold": false,
+        "qah_wait_thr_veh": 2,
+        "upstream_platoon_hold": true,
+        "platoon_zone_m": 140.0,
+        "platoon_min_veh": 2,
+        "platoon_max_extra_s": 8.0,
+        "caps_by_j": {
+          "D1": [
+            57,
+            56,
+            31,
+            26
+          ],
+          "D2": [
+            59,
+            55,
+            25,
+            25
+          ],
+          "D3": [
+            56,
+            58,
+            19,
+            14
+          ],
+          "U1": [
+            47,
+            40,
+            20,
+            14
+          ],
+          "U2": [
+            57,
+            60,
+            21,
+            26
+          ],
+          "U3": [
+            56,
+            54,
+            20,
+            14
+          ]
+        },
+        "ext_by_j": {
+          "D1": 2.0,
+          "D2": 2.5,
+          "D3": 2.0,
+          "U1": 2.0,
+          "U2": 2.0,
+          "U3": 2.0
+        },
+        "gap_by_j": {
+          "D1": 2.5,
+          "D2": 2.5,
+          "D3": 2.5,
+          "U1": 2.5,
+          "U2": 2.5,
+          "U3": 3.0
+        },
+        "main_hold_by_j": {
+          "D1": 55,
+          "D2": 60,
+          "D3": 56,
+          "U1": 53,
+          "U2": 60,
+          "U3": 53
+        },
+        "cross_hold_by_j": {
+          "D1": 28,
+          "D2": 21,
+          "D3": 18,
+          "U1": 14,
+          "U2": 25,
+          "U3": 24
+        },
+        "cross_thr_by_j": {
+          "D1": 1,
+          "D2": 1,
+          "D3": 1,
+          "U1": 1,
+          "U2": 1,
+          "U3": 2
+        },
+        "min_cycle_s": 0,
+        "cycle_s": 91,
+        "coord_strength": 0.0,
+        "offsets_by_j": {
+          "D1": 0.0,
+          "D2": 10.1,
+          "D3": 14.5,
+          "U1": 76.5,
+          "U2": 61.8,
+          "U3": 84.2
+        }
+      }
+    }
+  }
+}
