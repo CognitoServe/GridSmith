@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GridSmith — Side-by-Side 3D Signal Simulation</title>
+<meta name="description" content="GridSmith: Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data." />
+<meta property="og:title" content="GridSmith — 3D Signal Simulation" />
+<meta property="og:description" content="Zero-CDN Three.js side-by-side comparison on real Chandigarh road geometry: signalised roundabouts and 4-way crossings." />
+<meta property="og:image" content="./social_preview.png" />
+<meta property="og:type" content="website" />
+<link rel="preload" href="./assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="./assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0B0C'/%3E%3Cpath d='M8 16h16M16 8v16' stroke='%238A8A90' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23FF6A1A'/%3E%3C/svg%3E" />
+<style>
+  @font-face {
+    font-family: "Geist";
+    src: url("./assets/fonts/geist-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: "Geist Mono";
+    src: url("./assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
+  :root {
+    --bg: #0B0B0C;
+    --surface: #131315;
+    --surface-2: #1A1A1E;
+    --border: #232326;
+    --border-strong: #323238;
+    --text: #F2F2F0;
+    --muted: #A1A1A6;
+    --ft: #8A8A90;
+    --accent: #FF6A1A;
+    --accent-ink: #0B0B0C;
+    --radius: 10px;
+    --sans: "Geist", system-ui, -apple-system, sans-serif;
+    --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+  /* Slim honesty strip */
+  .sim-chip {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 5px 16px;
+    font-size: 14px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .sim-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ft); margin-right: 8px; vertical-align: middle; }
+
+  /* Slim top bar */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hdr-left, .hdr-right, .tabs, .sc-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 16px; font-weight: 650; letter-spacing: -0.02em;
+    padding-right: 10px; border-right: 1px solid var(--border);
+  }
+  .btn-ui, button, select {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 18px;
+  }
+  button:hover, select:hover, .btn-ui:hover { background: var(--surface-2); }
+  button.active, .tab.active, .sc-btn.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+    font-weight: 600;
+  }
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button.primary:hover { background: #FF7E38; border-color: #FF7E38; }
+  select option { background: var(--surface); color: var(--text); }
+  .fps-pill {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .sep { width: 1px; height: 22px; background: var(--border); }
+
+  /* Dual 3D stage */
+  .views {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    background: var(--border);
+    min-height: 0;
+    position: relative;
+  }
+  .pane { position: relative; background: #0B0B0C; overflow: hidden; min-height: 0; }
+  .pane canvas { display: block; width: 100% !important; height: 100% !important; }
+
+  /* Clean top HUD with big tabular numbers + running average */
+  .hud {
+    position: absolute;
+    top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; pointer-events: none; z-index: 4; flex-wrap: wrap;
+  }
+  .pane-title {
+    background: rgba(11, 11, 12, 0.88);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+  }
+  .pane-title.is-ft { border-left: 3px solid var(--ft); }
+  .pane-title.is-oac { border-left: 3px solid var(--accent); }
+  .pane-title .lbl { font-family: var(--mono); font-size: 14px; color: var(--muted); }
+  .pane-title .name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .pane-title.is-oac .name { color: var(--accent); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 14px;
+    background: rgba(11, 11, 12, 0.88);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 8px 14px;
+  }
+  .stat { text-align: right; min-width: 60px; }
+  .stat .v { font-family: var(--mono); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 14px; color: var(--muted); line-height: 18px; }
+  .hud-run {
+    position: absolute;
+    top: 74px; left: 12px;
+    font-family: var(--mono); font-size: 14px; color: var(--muted);
+    background: rgba(11, 11, 12, 0.84);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    pointer-events: none; z-index: 4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tab-banner {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(19, 19, 21, 0.94); border: 1px solid var(--border-strong); color: var(--text);
+    border-radius: 8px; padding: 6px 14px; font-size: 14px; z-index: 5; pointer-events: none;
+    display: none; white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ride-hud {
+    position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%);
+    background: rgba(11, 11, 12, 0.94); border: 1px solid var(--accent);
+    border-radius: 8px; padding: 6px 14px; font-family: var(--mono); font-size: 14px;
+    font-variant-numeric: tabular-nums; z-index: 6; display: none; pointer-events: none;
+    white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .loading-bar {
+    position: absolute; inset: 0; background: rgba(11, 11, 12, 0.86);
+    display: none; align-items: center; justify-content: center; z-index: 20;
+    font-size: 16px; font-weight: 500; color: var(--text);
+  }
+
+  /* Collapsed legend popover */
+  .legend-pop {
+    position: fixed; bottom: 68px; right: 16px; z-index: 30;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: 12px 16px; display: none; gap: 8px 16px; flex-wrap: wrap; max-width: 340px;
+    font-size: 14px; color: var(--muted);
+  }
+  .legend-pop.open { display: flex; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  /* Minimap (kept clean, >=14px header/toggle/tooltip, exact signal parity) */
+  .mm-wrap {
+    position: absolute; bottom: 12px; left: 12px; z-index: 7;
+    background: rgba(11, 11, 12, 0.92); border: 1px solid var(--border-strong);
+    border-radius: var(--radius); user-select: none;
+  }
+  #mm-wrap-right { left: auto; right: 12px; }
+  .mm-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .mm-title { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; }
+  .mm-tgl { padding: 2px 8px; font-size: 14px; line-height: 18px; }
+  .mm-body { padding: 6px; position: relative; }
+  .mm-canvas { display: block; width: 204px; height: 160px; border-radius: 6px; cursor: pointer; }
+  .mm-leg { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 14px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+  .mm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+  .mm-tip {
+    position: absolute; display: none; pointer-events: none;
+    background: var(--bg); border: 1px solid var(--accent); color: var(--text);
+    border-radius: 6px; padding: 4px 8px; font-family: var(--mono); font-size: 14px;
+    white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 9; top: 6px; left: 6px; right: 6px; text-align: center;
+  }
+  .mm-wrap.collapsed .mm-body, .mm-wrap.collapsed .mm-title { display: none; }
+  .mm-wrap.collapsed .mm-hdr { border-bottom: none; padding: 6px 8px; }
+  .mm-wrap.collapsed .mm-tgl::after { content: ' Map'; }
+
+  /* Bottom control dock */
+  .controls {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+    padding: 7px 12px; background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0;
+    overflow-x: auto;
+  }
+  .controls button, .controls select { padding: 5px 9px; font-size: 14px; }
+  .scrub-wrap { flex: 1 1 140px; min-width: 120px; display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 60px; }
+  .clock { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 500; min-width: 102px; text-align: right; white-space: nowrap; color: var(--text); }
+
+  /* Footer */
+  .footer {
+    padding: 6px 16px; background: var(--bg); border-top: 1px solid var(--border);
+    font-size: 14px; color: var(--muted); display: flex; justify-content: space-between;
+    gap: 12px; flex-shrink: 0; flex-wrap: wrap;
+  }
+  .footer strong { color: var(--text); font-weight: 500; }
+
+  /* Opening & modals */
+  .overlay { position: fixed; inset: 0; background: rgba(11, 11, 12, 0.90); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .card {
+    max-width: 680px; width: 100%; max-height: 92vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: 32px; text-align: left;
+  }
+  .card h2 { font-size: 26px; font-weight: 620; letter-spacing: -0.02em; margin-bottom: 12px; }
+  .card p { color: var(--muted); font-size: 16px; line-height: 24px; margin-bottom: 12px; }
+  .card strong { color: var(--text); }
+  .claim-box {
+    border-left: 2px solid var(--ft); padding: 8px 0 8px 14px; color: var(--muted);
+    font-size: 14px; line-height: 21px; margin: 16px 0;
+  }
+  .size-note { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .card button { font-size: 15px; padding: 10px 20px; }
+  .card button:disabled { opacity: 0.5; cursor: wait; }
+
+  .modal { position: fixed; inset: 0; background: rgba(11, 11, 12, 0.88); display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+  .modal-card {
+    max-width: 960px; width: 100%; max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 24px;
+  }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
+  .modal-hdr h2 { font-size: 20px; font-weight: 600; }
+  .modal-card h3 { font-size: 16px; color: var(--text); margin: 20px 0 8px; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; min-width: 560px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; color: var(--muted); }
+  th { color: var(--text); font-weight: 600; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tag-wb { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: #0F241A; color: #6EE7A8; }
+  .tag-no { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: var(--surface-2); color: var(--muted); }
+  .tag-loss { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: #2A1214; color: #FF8A80; }
+  .lim-list { text-align: left; font-size: 15px; color: var(--muted); line-height: 24px; padding-left: 20px; }
+  .lim-list strong { color: var(--text); }
+  .note-box { border-left: 2px solid var(--accent); padding: 8px 0 8px 14px; font-size: 14px; color: var(--muted); margin: 12px 0; line-height: 21px; }
+  .kb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; font-size: 14px; }
+  .kb-item { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--muted); }
+  kbd { font-family: var(--mono); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 4px; padding: 1px 6px; font-size: 14px; margin-right: 6px; }
+  .sweep-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); background: #fff; padding: 4px; }
+
+  @media (max-width: 820px) {
+    body { height: auto; min-height: 100vh; overflow-y: auto; }
+    .views { grid-template-columns: 1fr; grid-template-rows: 42vh 42vh; flex: none; }
+    .stats { grid-template-columns: repeat(2, auto); gap: 8px 12px; }
+    .stat .v { font-size: 16px; }
+    .hud-run { display: none; }
+    .mm-canvas { width: 156px; height: 122px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div class="sim-chip">
+  <span><span class="sim-dot" aria-hidden="true"></span>Simulation. Not validated against real Chandigarh data.</span>
+  <a href="./index.html" style="color:var(--text);">Overview</a>
+</div>
+
+<div id="opening" class="overlay">
+  <div class="card">
+    <h2>Same traffic. Two signal systems.</h2>
+    <p id="open-subtitle">Loading exact numbers from <code>claims.json</code>…</p>
+    <div id="open-claim" class="claim-box"></div>
+    <p id="open-size" class="size-note">Zero external CDN requests. Downloading initial roundabout replay…</p>
+    <p id="open-seed" class="size-note"></p>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:20px;">
+      <button id="start-btn" class="primary" disabled>Loading…</button>
+      <button id="open-help-btn">Controls &amp; help</button>
+    </div>
+  </div>
+</div>
+
+<div id="help-modal" class="modal">
+  <div class="modal-card" style="max-width:740px;">
+    <div class="modal-hdr">
+      <h2>Controls &amp; How to Read This</h2>
+      <button id="btn-close-help">Close</button>
+    </div>
+    <ul class="lim-list">
+      <li><strong>Average Wait:</strong> mean seconds stopped (speed &lt; 0.1 m/s) for completed trips in the replay window, matching raw SUMO <code>tripinfo.xml</code>.</li>
+      <li><strong>Run avg:</strong> cumulative mean of frame-level average wait from t = 0 s to the current playhead.</li>
+      <li><strong>Safe mode:</strong> adds a 180 s backstop probe green for low-volume lanes so correlated detector failures cannot strand vehicles.</li>
+      <li><strong>GridSmith OAC:</strong> non-AI black-box-optimised adaptive controller (never called AI).</li>
+    </ul>
+    <h3>Keyboard Shortcuts</h3>
+    <div class="kb-grid">
+      <div class="kb-item"><kbd>Space</kbd>Play / Pause</div>
+      <div class="kb-item"><kbd>R</kbd>Restart replay</div>
+      <div class="kb-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd>Speed 1×/2×/5×/10×</div>
+      <div class="kb-item"><kbd>C</kbd>Cycle camera</div>
+      <div class="kb-item"><kbd>M</kbd>Same car ride-along</div>
+      <div class="kb-item"><kbd>N</kbd>Toggle minimap</div>
+      <div class="kb-item"><kbd>?</kbd>Toggle help</div>
+      <div class="kb-item"><kbd>Esc</kbd>Close dialogs</div>
+    </div>
+    <h3 id="faq-q">FAQ</h3>
+    <div class="note-box" id="faq-a"></div>
+  </div>
+</div>
+
+<div id="results-modal" class="modal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <h2>Results &amp; Demand Sweep</h2>
+      <button id="btn-close-results">Close</button>
+    </div>
+    <div id="res-claim" class="claim-box"></div>
+    <div id="res-winner-note" class="note-box"></div>
+    <h3>Roundabouts (6 signalised roundabouts)</h3>
+    <div id="res-rb-banner" class="note-box"></div>
+    <div class="tbl-wrap"><table id="tbl-roundabouts"></table></div>
+    <h3>4-way crossings (secondary benchmark)</h3>
+    <div class="tbl-wrap"><table id="tbl-crossings"></table></div>
+    <div id="res-safety-box" class="note-box"></div>
+    <h3>Demand sweep (Morning, 4-way crossings)</h3>
+    <img class="sweep-img" src="./data/demand_sweep.svg" alt="Demand sweep chart" />
+    <div class="tbl-wrap"><table id="tbl-sweep"></table></div>
+    <h3>Reference baselines (no verdict badge)</h3>
+    <div class="tbl-wrap"><table id="tbl-refs"></table></div>
+    <h3>What this does not show</h3>
+    <ul id="res-does-not-show" class="lim-list"></ul>
+    <h3>Limitations</h3>
+    <ul id="res-limitations" class="lim-list"></ul>
+    <div class="note-box"><strong id="res-faq-q"></strong><br/><span id="res-faq-a"></span></div>
+  </div>
+</div>
+
+<div class="legend-pop" id="legend-pop" role="dialog" aria-label="Vehicle and signal legend">
+  <span><i class="dot" style="background:#c8c8ce"></i>Car</span>
+  <span><i class="dot" style="background:#9ca0a8"></i>Two-wheeler</span>
+  <span><i class="dot" style="background:#9ea296"></i>Auto</span>
+  <span><i class="dot" style="background:#d0d0d5"></i>Bus</span>
+  <span><i class="dot" style="background:#7e828c"></i>Truck</span>
+  <span><i class="dot" style="background:#f59e0b"></i>Slow / waiting</span>
+  <span><i class="dot" style="background:#ff3b30"></i>Brake / long wait</span>
+</div>
+
+<div class="header">
+  <div class="hdr-left">
+    <a class="brand" href="./index.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#131315" stroke="#323238" stroke-width="1.5" />
+        <path d="M6 12h12M12 6v12" stroke="#8A8A90" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="12" cy="12" r="3" fill="#FF6A1A" />
+      </svg>
+      <span>GridSmith</span>
+    </a>
+    <div class="tabs">
+      <button class="tab active" id="tab-roundabouts">Roundabouts</button>
+      <button class="tab" id="tab-crossings">4-way crossings</button>
+      <div class="sc-picker" id="sc-picker" style="display:none;">
+        <button class="sc-btn active" data-sc="morning">Morning</button>
+        <button class="sc-btn" data-sc="evening">Evening</button>
+        <button class="sc-btn" data-sc="offpeak">Off-peak</button>
+      </div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <span class="fps-pill" id="fps-badge">-- FPS</span>
+    <button id="btn-legend">Legend</button>
+    <button id="btn-results">Results</button>
+    <button id="btn-help">Help</button>
+    <a class="btn-ui" href="./research.html">Research</a>
+  </div>
+</div>
+
+<div class="views" id="views-3d">
+  <div class="pane" id="pane-left">
+    <div class="hud">
+      <div class="pane-title is-ft">
+        <div class="lbl">Left · Fixed-time</div>
+        <div class="name" id="left-name">Current-style fixed-time (assumed)</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="l-aw">0.0s</div><div class="k">Wait</div></div>
+        <div class="stat"><div class="v" id="l-cw">0</div><div class="k">Queue</div></div>
+        <div class="stat"><div class="v" id="l-th">0</div><div class="k">Thru</div></div>
+        <div class="stat"><div class="v" id="l-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+    <div class="hud-run" id="l-run">Run avg: 0.0 s</div>
+    <div class="mm-wrap" id="mm-wrap-left">
+      <div class="mm-hdr"><span class="mm-title">Simulated network (6 junctions)</span><button class="mm-tgl" id="mm-tgl-left" title="Toggle minimap (N)">−</button></div>
+      <div class="mm-body">
+        <canvas class="mm-canvas" id="mm-canvas-left" width="204" height="160"></canvas>
+        <div class="mm-leg" id="mm-leg-left"></div>
+        <div class="mm-tip" id="mm-tip-left"></div>
+      </div>
+    </div>
+  </div>
+  <div class="pane" id="pane-right">
+    <div class="hud">
+      <div class="pane-title is-oac">
+        <div class="lbl">Right · Adaptive</div>
+        <div class="name" id="right-name">GridSmith OAC</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="r-aw">0.0s</div><div class="k">Wait</div></div>
+        <div class="stat"><div class="v" id="r-cw">0</div><div class="k">Queue</div></div>
+        <div class="stat"><div class="v" id="r-th">0</div><div class="k">Thru</div></div>
+        <div class="stat"><div class="v" id="r-st">0</div><div class="k">Stuck</div></div>
+      </div>
+    </div>
+    <div class="hud-run" id="r-run">Run avg: 0.0 s</div>
+    <div class="mm-wrap" id="mm-wrap-right">
+      <div class="mm-hdr"><span class="mm-title">Simulated network (6 junctions)</span><button class="mm-tgl" id="mm-tgl-right" title="Toggle minimap (N)">−</button></div>
+      <div class="mm-body">
+        <canvas class="mm-canvas" id="mm-canvas-right" width="204" height="160"></canvas>
+        <div class="mm-leg" id="mm-leg-right"></div>
+        <div class="mm-tip" id="mm-tip-right"></div>
+      </div>
+    </div>
+  </div>
+  <div id="ride-hud" class="ride-hud"></div>
+  <div id="rb-banner" class="tab-banner"></div>
+  <div id="loading-bar" class="loading-bar">Loading scenario replay…</div>
+</div>
+
+<div class="controls" id="controls-3d">
+  <button id="btn-play" class="primary">Pause</button>
+  <button id="btn-restart">Restart</button>
+  <button class="spd" data-spd="1">1×</button>
+  <button class="spd active" data-spd="2">2×</button>
+  <button class="spd" data-spd="5">5×</button>
+  <button class="spd" data-spd="10">10×</button>
+  <div class="scrub-wrap">
+    <input id="scrubber" type="range" min="0" max="100" value="0" aria-label="Timeline scrubber" />
+    <span class="clock" id="clock">00:00 / 18:00</span>
+  </div>
+  <div class="sep"></div>
+  <button class="cam active" data-cam="tilt">Tilted</button>
+  <button class="cam" data-cam="top">Top</button>
+  <button class="cam" data-cam="drone">Drone</button>
+  <select id="sel-rb" title="Jump to junction" aria-label="Jump to junction" style="min-width:94px;">
+    <option value="">Jump…</option>
+    <option value="D1">D1</option><option value="D2">D2</option><option value="D3">D3</option>
+    <option value="U1">U1</option><option value="U2">U2</option><option value="U3">U3</option>
+  </select>
+  <button class="ride" id="btn-ride">Same car</button>
+  <div class="sep"></div>
+  <select id="sel-qual" title="Graphics quality" aria-label="Graphics quality">
+    <option value="high">High</option>
+    <option value="medium" selected>Medium</option>
+    <option value="low">Low</option>
+  </select>
+  <button class="jump" data-jump="start">Start</button>
+  <button class="jump" data-jump="jam_peak">Peak</button>
+  <button class="jump" data-jump="end">End</button>
+</div>
+
+<div class="footer">
+  <span id="foot-claim"></span>
+  <span id="foot-meta">© OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0)</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import {
+  makeCircuitGroundTexture,
+  populateDarkNetwork,
+  createVehiclePool,
+  loadReplayBinary,
+  tlsCodeAt,
+} from './assets/v8_scene.js';
+
+function badgeHtml(verdict) {
+  if (verdict === 'way better') return `<span class="tag-wb">${verdict}</span>`;
+  if (verdict.includes('FT wins') || verdict.includes('disqualified')) return `<span class="tag-loss">${verdict}</span>`;
+  return `<span class="tag-no">${verdict}</span>`;
+}
+function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, ${ci[1] >= 0 ? '+' : ''}${ci[1].toFixed(2)}]` : '—'; }
+
+const [brand, claims, xMeta, rbMeta, mmStats] = await Promise.all([
+  fetch('./data/branding.json').then(r => r.json()),
+  fetch('./data/claims.json').then(r => r.json()),
+  fetch('./data/x_meta.json').then(r => r.json()),
+  fetch('./data/meta.json').then(r => r.json()),
+  fetch('./data/minimap_stats.json').then(r => r.json()),
+]);
+
+const J_IDS = ['D1', 'D2', 'D3', 'U1', 'U2', 'U3'];
+const APP_DIRS = [[-1, -1], [1, 1], [-1, 1], [1, -1]];
+const MM_GREEN_MAX = mmStats.thresholds.green_max;
+const MM_AMBER_MAX = mmStats.thresholds.amber_max;
+for (const legId of ['mm-leg-left', 'mm-leg-right']) {
+  document.getElementById(legId).innerHTML =
+    `<span><i class="mm-dot" style="background:#30d158"></i>0–${MM_GREEN_MAX}</span>` +
+    `<span><i class="mm-dot" style="background:#ffd60a"></i>${MM_GREEN_MAX + 1}–${MM_AMBER_MAX}</span>` +
+    `<span><i class="mm-dot" style="background:#ff3b30"></i>${MM_AMBER_MAX + 1}+</span>`;
+}
+
+const h24m6 = claims.crossings_table.find(r => r.label.includes('optA_m6_180 max-safety')) || claims.crossings_table[0];
+const rb24Best = claims.roundabouts_table.find(r => r.label.includes('24 h')) || claims.roundabouts_table[0];
+
+document.getElementById('open-claim').textContent = claims.claim_label;
+document.getElementById('res-claim').textContent = claims.claim_label;
+document.getElementById('foot-claim').textContent = claims.claim_label;
+document.getElementById('open-subtitle').innerHTML =
+  `Default view: <strong>6 signalised roundabouts</strong> — 24 h tuned fixed-time <strong>${rb24Best.ft_s.toFixed(1)} s</strong> vs ${brand.controller_short} <strong>${rb24Best.adaptive_s.toFixed(1)} s</strong> (${rb24Best.verdict}).<br/>` +
+  `Secondary tab: <strong>4-way crossings</strong> — 24 h <strong>${h24m6.dr_ft_s.toFixed(1)} s</strong> vs <strong>${h24m6.adaptive_s.toFixed(1)} s</strong> (<strong>${h24m6.pct_change.toFixed(1)}%</strong>, ${h24m6.wins} wins).`;
+document.getElementById('rb-banner').textContent =
+  `Roundabouts (24 h): tuned fixed-time ${rb24Best.ft_s.toFixed(1)} s vs ${brand.controller_short} ${rb24Best.adaptive_s.toFixed(1)} s (${rb24Best.verdict}).`;
+document.getElementById('res-rb-banner').textContent = claims.roundabout_banner;
+document.getElementById('res-winner-note').innerHTML = `${claims.way_better_rule} ${claims.winner_note}`;
+document.getElementById('open-size').textContent =
+  `Initial roundabout replay: ${(rbMeta.left.gz_mb + rbMeta.right.gz_mb).toFixed(1)} MB compressed (zero external CDN).`;
+
+document.getElementById('tbl-roundabouts').innerHTML =
+  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.roundabouts_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+document.getElementById('tbl-crossings').innerHTML =
+  `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s)</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.crossings_table.map(r => `<tr><td>${r.label}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${r.pct_change >= 0 ? '+' : ''}${r.pct_change.toFixed(2)}%</td><td class="num">${fmtCi(r.ci95_s)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+document.getElementById('tbl-sweep').innerHTML =
+  `<thead><tr><th>Scale</th><th class="num">FT Cycle</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
+  claims.demand_sweep.map(s => `<tr><td>${s.scale.toFixed(2)}</td><td class="num">${s.dr_ft_cyc_s} s</td><td class="num">${s.dr_ft_bl_s.toFixed(2)} s</td><td class="num">${s.adaptive_m6_180_bl_s.toFixed(2)} s</td><td class="num">${s.pct_change >= 0 ? '+' : ''}${s.pct_change.toFixed(2)}%</td><td class="num">${s.wins}</td><td>${badgeHtml(s.verdict)}</td></tr>`).join('') + `</tbody>`;
+document.getElementById('tbl-refs').innerHTML =
+  `<thead><tr><th>Network</th><th>Baseline</th><th class="num">24 h Delay</th><th>Note</th></tr></thead><tbody>` +
+  claims.reference_baselines.map(r => `<tr><td>${r.network}</td><td><code>${r.baseline}</code></td><td class="num">${r.delay_s.toFixed(2)} s</td><td>${r.note}</td></tr>`).join('') + `</tbody>`;
+const ms = claims.max_safety_cost;
+document.getElementById('res-safety-box').textContent =
+  `Safe mode cost over 24 h: ${ms.optA_only_24h_s.toFixed(2)} s → ${ms.optA_m6_180_24h_s.toFixed(2)} s (+${ms.extra_wait_s.toFixed(2)} s, +${ms.extra_wait_pct.toFixed(2)}%). Prevents correlated 10% sensor failure teleports (0 vs 42).`;
+document.getElementById('res-does-not-show').innerHTML = claims.does_not_show.map(x => `<li>${x}</li>`).join('');
+document.getElementById('res-limitations').innerHTML = claims.limitations.map(x => `<li>${x}</li>`).join('');
+document.getElementById('faq-q').textContent = claims.faq.q;
+document.getElementById('faq-a').textContent = claims.faq.a;
+document.getElementById('res-faq-q').textContent = claims.faq.q;
+document.getElementById('res-faq-a').textContent = claims.faq.a;
+
+function createSceneView(container, accentHex, accentCss) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0b0c);
+  scene.fog = new THREE.Fog(0x0b0b0c, 2200, 6200);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.8, 14000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.maxPolarAngle = Math.PI * 0.492; controls.minDistance = 8; controls.maxDistance = 6000;
+
+  scene.add(new THREE.HemisphereLight(0xe4e4e7, 0x2c2c36, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 1.9);
+  key.position.set(1400, 2400, 1000);
+  scene.add(key);
+
+  const groundTex = makeCircuitGroundTexture(accentCss, 0.06);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(12000, 12000),
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.94, metalness: 0.06 })
+  );
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.5; scene.add(ground);
+
+  const worldGroup = new THREE.Group(); scene.add(worldGroup);
+  const pool = createVehiclePool(scene, 800, 2200);
+  let signalHeads = [], bounds = { cx: 0, cz: 0, span: 2400 };
+
+  function setQuality(q) {
+    if (q === 'low') {
+      renderer.setPixelRatio(0.8); scene.fog = null;
+      pool.setDetailVisible(false, false, signalHeads, false);
+    } else if (q === 'medium') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+      scene.fog = new THREE.Fog(0x0b0b0c, 2200, 6200);
+      pool.setDetailVisible(true, true, signalHeads, true);
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      scene.fog = new THREE.Fog(0x0b0b0c, 2200, 6200);
+      pool.setDetailVisible(true, true, signalHeads, true);
+    }
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  }
+  function loadGeometry(geom) {
+    const res = populateDarkNetwork(worldGroup, geom, { accentHex });
+    signalHeads = res.signalHeads; bounds = res.bounds;
+  }
+  function updateInterpolated(stream, fIdx0, alpha, blinkOn, trackVehIdx) {
+    return pool.update(stream, fIdx0, alpha, blinkOn, trackVehIdx, signalHeads);
+  }
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+  }
+  return { scene, camera, controls, renderer, loadGeometry, updateInterpolated, resize, setQuality, getBounds: () => bounds };
+}
+
+const left = createSceneView(document.getElementById('pane-left'), 0x8a8a90, '#8A8A90');
+const right = createSceneView(document.getElementById('pane-right'), 0xff6a1a, '#FF6A1A');
+const cacheGeom = {}, cacheStream = {};
+let activeTab = 'roundabouts', activeSc = 'morning';
+let curGeom = null, curMeta = null, leftData = null, rightData = null;
+let camMode = 'tilt', droneAngle = 0.25, playTimeSec = 0.0, playing = false, speed = 2, lastTs = 0, fpsEst = 60, lastFpsPaint = 0, lastMmPaint = 0;
+let runSumL = 0, runSumR = 0, runCnt = 0;
+let mmCollapsed = window.innerWidth <= 820;
+const mmState = { left: { nodes: {}, tls: {}, nearest: 'D2', secIdx: 0 }, right: { nodes: {}, tls: {}, nearest: 'D2', secIdx: 0 } };
+const mmHover = { left: null, right: null };
+
+function applyMmCollapse() {
+  for (const side of ['left', 'right']) {
+    document.getElementById(`mm-wrap-${side}`).classList.toggle('collapsed', mmCollapsed);
+    document.getElementById(`mm-tgl-${side}`).textContent = mmCollapsed ? '+' : '−';
+  }
+}
+applyMmCollapse();
+
+function getSideJunctionStat(side, jid, secIdx) {
+  const src = (activeTab === 'crossings') ? mmStats.crossings[activeSc][side] : mmStats.roundabouts[side];
+  const arr = src && src[jid];
+  if (!arr || !arr.length) return [0, 0];
+  return arr[Math.max(0, Math.min(arr.length - 1, secIdx))];
+}
+
+function drawMinimapSide(side, view, stream, fIdx) {
+  if (mmCollapsed || !curGeom || !stream) return;
+  const cv = document.getElementById(`mm-canvas-${side}`);
+  const ctx = cv.getContext('2d');
+  const cw = cv.width, ch = cv.height;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.fillStyle = '#0B0B0C';
+  ctx.fillRect(0, 0, cw, ch);
+
+  const b = view.getBounds();
+  const scale = Math.min((cw - 32) / b.span, (ch - 32) / b.span);
+  const tx = (wx) => cw * 0.5 + (wx - b.cx) * scale;
+  const ty = (wy) => ch * 0.5 - (wy + b.cz) * scale;
+
+  ctx.strokeStyle = '#323238'; ctx.lineWidth = 2; ctx.beginPath();
+  for (const ln of curGeom.lanes) {
+    if (ln.idx !== 0 || ln.is_ring || ln.pts.length < 2) continue;
+    ctx.moveTo(tx(ln.pts[0][0]), ty(ln.pts[0][1]));
+    for (let i = 1; i < ln.pts.length; i++) ctx.lineTo(tx(ln.pts[i][0]), ty(ln.pts[i][1]));
+  }
+  ctx.stroke();
+
+  const tgtX = view.controls.target.x, tgtY = -view.controls.target.z;
+  let nearest = 'D1', bestD = Infinity;
+  for (const jid of J_IDS) {
+    const j = curGeom.roundabouts[jid]; if (!j) continue;
+    const d = Math.hypot(j.x - tgtX, j.y - tgtY);
+    if (d < bestD) { bestD = d; nearest = jid; }
+  }
+  const f0 = stream.frames[fIdx], secIdx = Math.floor(fIdx / stream.hz);
+  const st = mmState[side]; st.nearest = nearest; st.secIdx = secIdx; st.nodes = {}; st.tls = {};
+
+  for (let ji = 0; ji < J_IDS.length; ji++) {
+    const jid = J_IDS[ji], j = curGeom.roundabouts[jid]; if (!j) continue;
+    const px = tx(j.x), py = ty(j.y);
+    const [qWait, awDs] = getSideJunctionStat(side, jid, secIdx);
+    const ringCol = qWait <= MM_GREEN_MAX ? '#30d158' : (qWait <= MM_AMBER_MAX ? '#ffd60a' : '#ff3b30');
+    st.nodes[jid] = { px, py, qWait, avgWaitS: +(awDs / 10.0).toFixed(1) };
+
+    if (jid === nearest) {
+      ctx.strokeStyle = side === 'right' ? '#FF6A1A' : '#F2F2F0';
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 14.5, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = '#131315'; ctx.strokeStyle = ringCol; ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    const jTls = [];
+    for (let ei = 0; ei < 4; ei++) {
+      const code = tlsCodeAt(f0, ji * 4 + ei); jTls.push(code);
+      const [ox, oy] = APP_DIRS[ei];
+      ctx.fillStyle = code === 0 ? '#ff3b30' : (code === 1 ? '#ffd60a' : '#30d158');
+      ctx.beginPath(); ctx.arc(px + ox * 6.8, py - oy * 6.8, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+    st.tls[jid] = jTls;
+
+    ctx.fillStyle = '#F2F2F0'; ctx.font = '600 8px Geist, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(jid, px, py);
+  }
+
+  const tip = document.getElementById(`mm-tip-${side}`), hJ = mmHover[side];
+  if (hJ && st.nodes[hJ]) {
+    const nd = st.nodes[hJ];
+    tip.textContent = `${hJ} · ${nd.qWait} waiting · ${nd.avgWaitS.toFixed(1)}s`;
+    tip.style.display = 'block';
+  } else { tip.style.display = 'none'; }
+}
+
+function bindMinimapEvents(side) {
+  const cv = document.getElementById(`mm-canvas-${side}`);
+  const hitTest = (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (cv.width / rect.width);
+    const my = (ev.clientY - rect.top) * (cv.height / rect.height);
+    let best = null, bestD = 18;
+    for (const [jid, nd] of Object.entries(mmState[side].nodes)) {
+      const d = Math.hypot(nd.px - mx, nd.py - my);
+      if (d < bestD) { bestD = d; best = jid; }
+    }
+    return best;
+  };
+  cv.addEventListener('pointermove', (ev) => {
+    mmHover[side] = hitTest(ev);
+    const fi = Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10)));
+    drawMinimapSide(side, side === 'left' ? left : right, side === 'left' ? leftData : rightData, fi);
+  });
+  cv.addEventListener('pointerleave', () => { mmHover[side] = null; document.getElementById(`mm-tip-${side}`).style.display = 'none'; });
+  cv.addEventListener('click', (ev) => {
+    const jid = hitTest(ev);
+    if (jid) {
+      mmHover[side] = jid; setCam('rb', jid); document.getElementById('sel-rb').value = jid;
+      const fi = Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10)));
+      drawMinimapSide('left', left, leftData, fi); drawMinimapSide('right', right, rightData, fi);
+    }
+  });
+  document.getElementById(`mm-tgl-${side}`).onclick = () => { mmCollapsed = !mmCollapsed; applyMmCollapse(); lastMmPaint = 0; };
+}
+bindMinimapEvents('left'); bindMinimapEvents('right');
+
+async function getGeom(url) { if (!cacheGeom[url]) cacheGeom[url] = await (await fetch(url)).json(); return cacheGeom[url]; }
+async function getStream(url) { if (!cacheStream[url]) cacheStream[url] = await loadReplayBinary(url); return cacheStream[url]; }
+
+async function switchView(tab, scenario) {
+  activeTab = tab; if (scenario) activeSc = scenario;
+  document.getElementById('tab-roundabouts').classList.toggle('active', tab === 'roundabouts');
+  document.getElementById('tab-crossings').classList.toggle('active', tab === 'crossings');
+  document.getElementById('sc-picker').style.display = (tab === 'crossings') ? 'flex' : 'none';
+  document.getElementById('rb-banner').style.display = (tab === 'roundabouts') ? 'block' : 'none';
+  const bar = document.getElementById('loading-bar'); bar.style.display = 'flex';
+  document.querySelectorAll('.sc-btn').forEach(b => b.classList.toggle('active', b.dataset.sc === activeSc));
+  if (tab === 'crossings') {
+    const scObj = xMeta.scenarios[activeSc];
+    const [g, l, r] = await Promise.all([getGeom('./data/x_geom.json'), getStream(scObj.left_file), getStream(scObj.right_file)]);
+    curGeom = g; leftData = l; rightData = r;
+    curMeta = { seed: scObj.seed, seed_reason: scObj.seed_reason, hz: scObj.hz, total_s: scObj.total_s, total_frames: scObj.total_frames,
+      key_moments: scObj.key_moments, ride_along_car: scObj.ride_along_car,
+      left_label: 'Tuned fixed-time plan', right_label: `${brand.controller_short} (${brand.safe_mode})` };
+  } else {
+    const [g, l, r] = await Promise.all([getGeom('./data/network_geom.json'), getStream('./data/replay_left.rbz'), getStream('./data/replay_right.rbz')]);
+    curGeom = g; leftData = l; rightData = r;
+    curMeta = { seed: rbMeta.seed, seed_reason: rbMeta.seed_reason, hz: rbMeta.hz, total_s: rbMeta.total_s, total_frames: rbMeta.total_frames,
+      key_moments: { start: 0, jam_peak: rbMeta.key_moments.jam_peak, end: Math.max(0, rbMeta.total_frames - 600) },
+      ride_along_car: rbMeta.ride_along_car,
+      left_label: 'Tuned fixed-time plan', right_label: brand.controller_short };
+  }
+  left.loadGeometry(curGeom); right.loadGeometry(curGeom);
+  document.getElementById('left-name').textContent = curMeta.left_label;
+  document.getElementById('right-name').textContent = curMeta.right_label;
+  document.getElementById('scrubber').max = curMeta.total_frames - 1;
+  document.getElementById('foot-meta').textContent = `${brand.project} · © OpenStreetMap (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed ${curMeta.seed}`;
+  document.getElementById('open-seed').textContent = curMeta.seed_reason;
+  playTimeSec = 0; runSumL = 0; runSumR = 0; runCnt = 0;
+  setCam(camMode === 'rb' ? 'tilt' : camMode); renderAt(0, performance.now());
+  bar.style.display = 'none';
+}
+
+let syncing = false;
+function syncCam(src, dst) {
+  if (syncing || camMode === 'ride') return;
+  syncing = true; dst.camera.position.copy(src.camera.position); dst.controls.target.copy(src.controls.target); dst.controls.update(); syncing = false;
+}
+left.controls.addEventListener('change', () => syncCam(left, right));
+right.controls.addEventListener('change', () => syncCam(right, left));
+
+function setCam(mode, rbId) {
+  camMode = mode;
+  document.querySelectorAll('.cam, .ride').forEach(b => b.classList.remove('active'));
+  const b = left.getBounds();
+  if (mode === 'tilt') {
+    document.querySelector('[data-cam="tilt"]').classList.add('active');
+    left.camera.position.set(b.cx - b.span * 0.15, b.span * 0.85, b.cz + b.span * 0.96); left.controls.target.set(b.cx, 0, b.cz);
+  } else if (mode === 'top') {
+    document.querySelector('[data-cam="top"]').classList.add('active');
+    left.camera.position.set(b.cx, b.span * 1.48, b.cz + 12); left.controls.target.set(b.cx, 0, b.cz);
+  } else if (mode === 'drone') {
+    document.querySelector('[data-cam="drone"]').classList.add('active');
+  } else if (mode === 'rb' && rbId && curGeom && curGeom.roundabouts[rbId]) {
+    const r = curGeom.roundabouts[rbId], dist = r.island_r > 0 ? 125 : 95;
+    left.camera.position.set(r.x + dist, dist * 0.72, -r.y + dist * 1.05); left.controls.target.set(r.x, 0, -r.y);
+  } else if (mode === 'ride') {
+    document.getElementById('btn-ride').classList.add('active');
+    const targetF = findFirstFrameWithVeh(leftData, curMeta.ride_along_car.veh_idx);
+    if (targetF >= 0) playTimeSec = targetF / curMeta.hz;
+  }
+  document.getElementById('ride-hud').style.display = (mode === 'ride') ? 'block' : 'none';
+  left.controls.update(); syncCam(left, right);
+}
+function findFirstFrameWithVeh(stream, vid) {
+  for (let i = 0; i < stream.totalFrames; i += 10) {
+    const f = stream.frames[i]; let o = f.recOffset;
+    for (let k = 0; k < f.nVeh; k++, o += 10) if (stream.dv.getUint16(o, true) === vid) return i;
+  }
+  return -1;
+}
+function fmtTime(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
+function applyRideCam(view, tr) {
+  if (!tr) return;
+  const fwd = (tr.len || 4.5) * 0.56;
+  const camX = tr.x - tr.sinY * fwd, camZ = -tr.y - tr.cosY * fwd;
+  const lookX = tr.x - tr.sinY * (fwd + 34.0), lookZ = -tr.y - tr.cosY * (fwd + 34.0);
+  view.camera.position.set(camX, 1.85, camZ); view.controls.target.set(lookX, 1.35, lookZ); view.camera.lookAt(lookX, 1.35, lookZ);
+}
+function renderAt(tSec, nowMs) {
+  if (!curMeta || !leftData || !rightData) return;
+  playTimeSec = Math.max(0, Math.min((curMeta.total_frames - 1) / curMeta.hz, tSec));
+  const fFloat = playTimeSec * curMeta.hz, fIdx = Math.min(curMeta.total_frames - 1, Math.floor(fFloat)), alpha = fFloat - fIdx;
+  const blinkOn = Math.floor(nowMs / 320) % 2 === 0, rideIdx = curMeta.ride_along_car.veh_idx;
+  const rl = left.updateInterpolated(leftData, fIdx, alpha, blinkOn, rideIdx);
+  const rr = right.updateInterpolated(rightData, fIdx, alpha, blinkOn, rideIdx);
+  if (camMode === 'drone') {
+    const b = left.getBounds(), r = b.span * 0.62;
+    left.camera.position.set(b.cx + Math.cos(droneAngle) * r, b.span * 0.32 + Math.sin(droneAngle * 2) * 120, b.cz + Math.sin(droneAngle) * r);
+    left.controls.target.set(b.cx + Math.sin(droneAngle * 0.7) * 220, 0, b.cz + Math.cos(droneAngle * 0.7) * 180);
+    left.controls.update(); syncCam(left, right);
+  } else if (camMode === 'ride') {
+    applyRideCam(left, rl.tracked); applyRideCam(right, rr.tracked);
+    const rc = curMeta.ride_along_car;
+    const ls = rl.tracked ? `${(rl.tracked.spd * 3.6).toFixed(0)} km/h` : 'waiting/done';
+    const rs = rr.tracked ? `${(rr.tracked.spd * 3.6).toFixed(0)} km/h` : 'waiting/done';
+    document.getElementById('ride-hud').textContent = `Same car (${rc.veh_id}) · L ${ls} (${rc.left_trip_s}s) | R ${rs} (${rc.right_trip_s}s)`;
+  }
+  document.getElementById('l-aw').textContent = `${rl.frame.aw.toFixed(1)}s`;
+  document.getElementById('l-cw').textContent = rl.frame.cw;
+  document.getElementById('l-th').textContent = rl.frame.thru;
+  document.getElementById('l-st').textContent = rl.frame.stuck;
+  document.getElementById('r-aw').textContent = `${rr.frame.aw.toFixed(1)}s`;
+  document.getElementById('r-cw').textContent = rr.frame.cw;
+  document.getElementById('r-th').textContent = rr.frame.thru;
+  document.getElementById('r-st').textContent = rr.frame.stuck;
+  document.getElementById('scrubber').value = fIdx;
+  document.getElementById('clock').textContent = `${fmtTime(playTimeSec)} / ${fmtTime(curMeta.total_s)}`;
+  if (nowMs === 0 || nowMs - lastMmPaint >= 100) {
+    lastMmPaint = nowMs;
+    runSumL += rl.frame.aw; runSumR += rr.frame.aw; runCnt++;
+    document.getElementById('l-run').textContent = `Run avg: ${(runSumL / runCnt).toFixed(1)} s`;
+    document.getElementById('r-run').textContent = `Run avg: ${(runSumR / runCnt).toFixed(1)} s`;
+    drawMinimapSide('left', left, leftData, fIdx);
+    drawMinimapSide('right', right, rightData, fIdx);
+  }
+}
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+  if (dt > 0.001) fpsEst = fpsEst * 0.92 + (1.0 / dt) * 0.08;
+  lastTs = ts;
+  if (ts - lastFpsPaint > 400) { lastFpsPaint = ts; document.getElementById('fps-badge').textContent = `${Math.round(fpsEst)} FPS`; }
+  if (playing && curMeta) {
+    playTimeSec += dt * speed;
+    if (camMode === 'drone') droneAngle += dt * 0.14;
+    if (playTimeSec >= curMeta.total_s - 0.1) { playTimeSec = curMeta.total_s - 0.1; playing = false; document.getElementById('btn-play').textContent = 'Play'; }
+  } else if (camMode === 'drone') droneAngle += dt * 0.08;
+  renderAt(playTimeSec, ts); left.renderer.render(left.scene, left.camera); right.renderer.render(right.scene, right.camera);
+}
+
+// DEFAULT TAB: ROUNDABOUTS (roundabout-first v8!)
+await switchView('roundabouts');
+left.setQuality('medium'); right.setQuality('medium');
+const startBtn = document.getElementById('start-btn'); startBtn.disabled = false; startBtn.textContent = 'Start 3D replay';
+animate(0);
+
+startBtn.onclick = () => { document.getElementById('opening').style.display = 'none'; playing = true; document.getElementById('btn-play').textContent = 'Pause'; };
+document.getElementById('open-help-btn').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
+document.getElementById('btn-help').onclick = () => { document.getElementById('help-modal').style.display = 'flex'; };
+document.getElementById('btn-close-help').onclick = () => { document.getElementById('help-modal').style.display = 'none'; };
+document.getElementById('btn-legend').onclick = () => { document.getElementById('legend-pop').classList.toggle('open'); };
+document.getElementById('tab-roundabouts').onclick = () => switchView('roundabouts');
+document.getElementById('tab-crossings').onclick = () => switchView('crossings', activeSc);
+document.querySelectorAll('.sc-btn').forEach(b => b.onclick = () => switchView('crossings', b.dataset.sc));
+document.getElementById('btn-results').onclick = () => { document.getElementById('results-modal').style.display = 'flex'; };
+document.getElementById('btn-close-results').onclick = () => { document.getElementById('results-modal').style.display = 'none'; };
+document.getElementById('btn-play').onclick = () => { playing = !playing; document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play'; };
+document.getElementById('btn-restart').onclick = () => { playTimeSec = 0; runSumL = 0; runSumR = 0; runCnt = 0; playing = true; document.getElementById('btn-play').textContent = 'Pause'; };
+document.getElementById('scrubber').oninput = (e) => { playTimeSec = Number(e.target.value) / curMeta.hz; runSumL = 0; runSumR = 0; runCnt = 0; };
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => { speed = Number(b.dataset.spd); document.querySelectorAll('.spd').forEach(x => x.classList.remove('active')); b.classList.add('active'); });
+document.querySelectorAll('.cam').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+document.getElementById('sel-rb').onchange = (e) => { if (e.target.value) setCam('rb', e.target.value); };
+document.getElementById('sel-qual').onchange = (e) => { left.setQuality(e.target.value); right.setQuality(e.target.value); };
+document.getElementById('btn-ride').onclick = () => setCam('ride');
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => { playTimeSec = (curMeta.key_moments[b.dataset.jump] || 0) / curMeta.hz; });
+window.addEventListener('resize', () => { left.resize(); right.resize(); });
+
+const camCycle = ['tilt', 'top', 'drone'];
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('btn-play').click(); }
+  else if (e.key.toLowerCase() === 'r') document.getElementById('btn-restart').click();
+  else if (e.key === '1') document.querySelector('[data-spd="1"]').click();
+  else if (e.key === '2') document.querySelector('[data-spd="2"]').click();
+  else if (e.key === '3') document.querySelector('[data-spd="5"]').click();
+  else if (e.key === '4') document.querySelector('[data-spd="10"]').click();
+  else if (e.key.toLowerCase() === 'c') setCam(camCycle[(camCycle.indexOf(camMode) + 1) % camCycle.length]);
+  else if (e.key.toLowerCase() === 'm') setCam('ride');
+  else if (e.key.toLowerCase() === 'n') { mmCollapsed = !mmCollapsed; applyMmCollapse(); lastMmPaint = 0; }
+  else if (e.key === '?') { const el = document.getElementById('help-modal'); el.style.display = el.style.display === 'flex' ? 'none' : 'flex'; }
+  else if (e.key === 'Escape') {
+    document.getElementById('results-modal').style.display = 'none';
+    document.getElementById('help-modal').style.display = 'none';
+    document.getElementById('legend-pop').classList.remove('open');
+  }
+});
+
+window.__V6_DEMO__ = {
+  isReady: true, switchView, setCam,
+  getFps: () => Math.round(fpsEst),
+  getMinimapState: (side) => ({
+    collapsed: mmCollapsed, nearest: mmState[side].nearest, secIdx: mmState[side].secIdx,
+    nodes: mmState[side].nodes, tls: mmState[side].tls,
+  }),
+  getTlsCodesAtCurrentFrame: (side) => {
+    const s = side === 'left' ? leftData : rightData;
+    const fIdx = Math.min(s.totalFrames - 1, Math.floor(playTimeSec * s.hz));
+    const f0 = s.frames[fIdx], out = {};
+    for (let ji = 0; ji < J_IDS.length; ji++) out[J_IDS[ji]] = [0, 1, 2, 3].map(ei => tlsCodeAt(f0, ji * 4 + ei));
+    return out;
+  },
+  setHover: (side, jid) => {
+    mmHover[side] = jid;
+    const fIdx = Math.min((curMeta?.total_frames || 1) - 1, Math.floor(playTimeSec * (curMeta?.hz || 10)));
+    drawMinimapSide(side, side === 'left' ? left : right, side === 'left' ? leftData : rightData, fIdx);
+    return document.getElementById(`mm-tip-${side}`).textContent;
+  },
+};
+</script>
+</body>
+</html>

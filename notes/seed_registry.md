@@ -36,3 +36,11 @@ All evaluation/test sets are separated strictly from training and validation set
 | `v7_e4_rl_train` | E4 `rl_randmix` training (3 seeds) | `3610000, 3620000, 3630000` | Training only |
 | `v7_e5_stretch_train` | E5 stretch (only if time remains) | `3710000, 3720000, 3730000` | Reserved |
 | `v7_e4_tuner_rng` | RNG seeds for `dr_ft_mix` / `bb_opt_mix` | `3810000, 3820000` | Tuner RNG only |
+
+## `v8` Phase R Roundabout Diagnosis Seeds (Verified unused via `git grep -wE`, `EXIT=1`)
+
+| Set | Purpose | Seeds | Status |
+|---|---|---|---|
+| `v8_rb_val_extra_5` | Phase R extra validation seeds (combined with `v5_val_5` → 10 val seeds) | `4110113, 4112217, 4114319, 4116429, 4118531` | Validation only |
+| `v8_rb_test_15` | Reserved for post-fix roundabout test (unused because warm-start still lost on val) | `4210113..4239657` (15 seeds) | Reserved — untouched |
+| `v8_rb_24h_3` | Reserved for post-fix roundabout 24 h test (unused) | `4310113, 4312217, 4314319` | Reserved — untouched |

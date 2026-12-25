@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GridSmith — Methodology, Safety &amp; Credits</title>
+<meta name="description" content="Hard safety rules, seed hygiene, confidence intervals, what is not claimed, internal ID glossary, and open-source credits for GridSmith." />
+<meta property="og:title" content="GridSmith — Methodology" />
+<meta property="og:image" content="./social_preview.png" />
+<link rel="preload" href="./assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="./assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="./assets/v8.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0B0C'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='%23FF6A1A'/%3E%3C/svg%3E" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="./index.html" aria-label="GridSmith home">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#131315" stroke="#323238" stroke-width="1.5" />
+        <path d="M6 12h12M12 6v12" stroke="#8A8A90" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="12" cy="12" r="3" fill="#FF6A1A" />
+      </svg>
+      <span>GridSmith</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a href="./simulation.html">Simulation</a>
+      <a href="./index.html#compare">Results</a>
+      <a href="./research.html">Research</a>
+      <a href="./methodology.html" aria-current="page">Methodology</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-primary btn-sm" href="./simulation.html">Open simulation</a>
+    </div>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu">Menu</button>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+    <a href="./index.html">Overview</a>
+    <a href="./simulation.html">Simulation</a>
+    <a href="./research.html">Research</a>
+    <a href="./methodology.html" aria-current="page">Methodology</a>
+  </nav>
+</header>
+<div class="honesty-strip">
+  <div class="container honesty-strip-inner">
+    <span><span class="honesty-dot" aria-hidden="true"></span>Simulation. Not validated against real Chandigarh data.</span>
+  </div>
+</div>
+
+<main id="main">
+  <section class="article-hero">
+    <div class="container">
+      <div class="eyebrow">Methodology</div>
+      <h1>Rules enforced in code, never left to the score.</h1>
+      <p>Every controller—fixed-time, black-box optimiser, and reinforcement learning—runs through the same simulator kernel, safety shield, and raw-log audit.</p>
+    </div>
+  </section>
+
+  <div class="container article-layout">
+    <aside class="article-toc" aria-label="Table of contents">
+      <div class="article-toc-title">On this page</div>
+      <a href="#safety">01 Safety rules</a>
+      <a href="#seeds">02 Seeds &amp; fairness</a>
+      <a href="#cis">03 Evidence rules</a>
+      <a href="#not-claimed">04 What is NOT claimed</a>
+      <a href="#glossary">05 Glossary</a>
+      <a href="#credits">06 Credits</a>
+    </aside>
+
+    <article class="article-body">
+      <section class="article-sec" id="safety">
+        <span class="sec-idx">01</span>
+        <h2>Safety rules</h2>
+        <p>Safety is enforced every 1-second simulation tick inside the shared controller kernel. No optimiser or RL policy can weaken or bypass any rule below.</p>
+        <div class="rule-list">
+          <div class="rule-card"><div class="rv">4 s</div><div class="rk">Yellow interval</div><p>Shown before red whenever any movement turns off.</p></div>
+          <div class="rule-card"><div class="rv">2 s</div><div class="rk">All-red clearance</div><p>Conflicting movements wait 2 s after yellow before turning green.</p></div>
+          <div class="rule-card"><div class="rv">8 s</div><div class="rk">Minimum green</div><p>Every movement that receives green holds it for at least 8 s.</p></div>
+          <div class="rule-card"><div class="rv">60 s</div><div class="rk">Maximum green</div><p>Forced yellow after 60 s of continuous green on any movement.</p></div>
+          <div class="rule-card"><div class="rv">80%</div><div class="rk">Spillback / ring-full gate</div><p>Blocks release or continuation past minimum green when the exit or ring ahead exceeds 80% occupancy.</p></div>
+          <div class="rule-card"><div class="rv">60 s</div><div class="rk">Vehicle-accounting recall</div><p>Safe mode pairs upstream accounting recall with a 180 s backstop on low-volume approaches so missed cars still receive service.</p></div>
+        </div>
+        <p><strong>4-way crossings (left-hand traffic):</strong> dual-ring safe pairs prevent main/cross overlap and never pair a right turn with oncoming straight traffic.</p>
+        <p><strong>Signalised roundabouts:</strong> signals sit on entries only; opposite entries may run together, adjacent entries never do, circulating lanes stay green, and entering traffic yields to circulating vehicles.</p>
+      </section>
+
+      <section class="article-sec" id="seeds">
+        <span class="sec-idx">02</span>
+        <h2>Seeds &amp; fairness</h2>
+        <ul>
+          <li><strong>Separate seed pools:</strong> training, validation, and final test seeds are strictly disjoint. Every fresh test pool is verified unused across the repository history via <code>git grep -wE</code> before running, logged in <code>notes/seed_registry.md</code>, and burned after one evaluation.</li>
+          <li><strong>Equal tuning budgets:</strong> fixed-time baselines receive at least as many evaluations as the adaptive optimiser on the same validation seeds (crossings: <span id="eq-drft">324</span> evals vs <span id="eq-bbopt">308</span> evals).</li>
+          <li><strong>Phase parity:</strong> fixed-time crossings use the same concurrent dual-ring pairs and safety rules as adaptive control.</li>
+          <li><strong>Outage fallback:</strong> during a 10-minute controller outage, the simulation falls back to the tuned fixed-time plan rather than untuned defaults.</li>
+        </ul>
+      </section>
+
+      <section class="article-sec" id="cis">
+        <span class="sec-idx">03</span>
+        <h2>Evidence rules</h2>
+        <p id="way-better-rule">Loading evidence rule…</p>
+        <p><strong>Disqualification:</strong> any run with teleports, collisions, safety violations, or collapse (throughput under 95% of demand or growing entry backlog) is flagged and cannot be counted as a win.</p>
+        <p><strong>Backlog-inclusive delay:</strong> vehicles waiting to spawn outside the road edges are counted in the delay metric so a gridlocked controller cannot hide queues off-map.</p>
+        <p><strong>Raw-log audit:</strong> independent scripts check raw SUMO outputs directly—verifying yellow, all-red, minimum/maximum green, and conflicts across millions of transitions.</p>
+      </section>
+
+      <section class="article-sec" id="not-claimed">
+        <span class="sec-idx">04</span>
+        <h2>What is NOT claimed</h2>
+        <ul id="not-claimed-list"><li>Loading limitations…</li></ul>
+      </section>
+
+      <section class="article-sec" id="glossary">
+        <span class="sec-idx">05</span>
+        <h2>Glossary (internal IDs)</h2>
+        <p>Public pages use plain names. If you inspect the JSON results, CSV logs, or Python scripts, this table maps every internal identifier to its display name.</p>
+        <div class="tbl-scroll" style="overflow-x:auto;">
+          <table class="v8-table">
+            <thead><tr><th>Display name</th><th>Internal ID</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><strong>GridSmith OAC</strong></td><td class="v8-code">bb_opt_coord_actuated</td><td>Non-AI black-box-optimised coordinated actuated controller (crossings).</td></tr>
+              <tr><td><strong>GridSmith OAC (roundabouts)</strong></td><td class="v8-code">bb_opt_widened</td><td>Widened adaptive roundabout controller with Rule 12 fairness guard.</td></tr>
+              <tr><td><strong>Safe mode</strong></td><td class="v8-code">optA_m6_180</td><td>Option A accounting recall plus 180 s low-volume backstop for correlated sensor failures.</td></tr>
+              <tr><td><strong>Tuned fixed-time plan (crossings)</strong></td><td class="v8-code">dr_ft</td><td>Dual-ring fixed-time plan tuned on validation seeds with equal budget.</td></tr>
+              <tr><td><strong>Tuned fixed-time plan (roundabouts)</strong></td><td class="v8-code">ft_best_val</td><td>Best fixed-time roundabout plan selected on validation seeds.</td></tr>
+              <tr><td><strong>GridSmith-RL (experimental)</strong></td><td class="v8-code">shared_stage_d_3seed / rl_randmix</td><td>Parameter-shared PPO policy evaluated separately; not used in the main demo.</td></tr>
+              <tr><td><strong>Tuned fixed-time (mixed / nominal)</strong></td><td class="v8-code">dr_ft_mix / dr_ft_nom</td><td>Fixed-time baselines tuned on randomised or nominal crossing demand (E4).</td></tr>
+              <tr><td><strong>Optimiser (mixed / nominal)</strong></td><td class="v8-code">bb_opt_mix / bb_opt_nom</td><td>Optimised adaptive baselines tuned on randomised or nominal crossing demand (E4).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="article-sec" id="credits">
+        <span class="sec-idx">06</span>
+        <h2>Credits</h2>
+        <ul>
+          <li><strong>Road geometry:</strong> © OpenStreetMap contributors (ODbL). Junction coordinates and ring dimensions extracted for Sector 33 / Dakshin Marg / Udyog Path, Chandigarh.</li>
+          <li><strong>Traffic simulator:</strong> Eclipse SUMO (EPL-2.0) running calibrated vehicle dynamics.</li>
+          <li><strong>3D engine:</strong> Three.js + OrbitControls (MIT), vendored locally with zero external CDN requests.</li>
+          <li><strong>Typography:</strong> Geist Variable &amp; Geist Mono Variable (SIL Open Font License 1.1), self-hosted.</li>
+          <li><strong>Vehicles &amp; icons:</strong> Original procedural low-poly Three.js geometry and inline SVG icons created for GridSmith.</li>
+          <li><strong>Project code:</strong> MIT licence.</li>
+        </ul>
+      </section>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div><strong>GridSmith</strong> — open-source traffic signal benchmark</div>
+      <div class="footer-links">
+        <a href="./index.html">Overview</a>
+        <a href="./simulation.html">Simulation</a>
+        <a href="./research.html">Research</a>
+        <a href="./methodology.html">Methodology</a>
+        <a href="https://github.com/CognitoServe/GridSmith">GitHub</a>
+      </div>
+    </div>
+    <p class="footer-claim" id="footer-claim">Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.</p>
+    <p style="margin-top:10px;">MIT licence · Geometry © OpenStreetMap contributors (ODbL) · SUMO · Three.js · Geist OFL.</p>
+  </div>
+</footer>
+
+<script>
+document.getElementById('menu-btn').addEventListener('click', (e) => {
+  const nav = document.getElementById('mobile-menu');
+  const open = nav.classList.toggle('open');
+  e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+
+(async () => {
+  const c = await (await fetch('./data/claims.json')).json();
+  document.getElementById('footer-claim').textContent = c.claim_label;
+  document.getElementById('eq-drft').textContent = String(c.phase_parity.equal_budget_evals_dr_ft);
+  document.getElementById('eq-bbopt').textContent = String(c.phase_parity.equal_budget_evals_bb_opt);
+  document.getElementById('way-better-rule').textContent = c.way_better_rule;
+  document.getElementById('not-claimed-list').innerHTML = [...c.does_not_show, ...c.limitations].map(x => `<li>${x}</li>`).join('');
+})();
+</script>
+</body>
+</html>

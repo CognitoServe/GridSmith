@@ -1,0 +1,43 @@
+{
+  "focus_junction": "D2",
+  "center": [
+    -571.67,
+    -400.88
+  ],
+  "radius_m": 195.0,
+  "seed": 1160113,
+  "source_start_frame": 5100,
+  "source_total_frames": 10800,
+  "n_frames": 360,
+  "duration_s": 36.0,
+  "hz": 10,
+  "full_clip_left_avg_wait_s": 25.61,
+  "full_clip_right_avg_wait_s": 28.38,
+  "left": {
+    "file": "hero_rb_left.rbz",
+    "frames": 360,
+    "hz": 10,
+    "raw_kb": 80.2,
+    "gz_kb": 44.4,
+    "mean_veh_in_view": 20.8,
+    "max_veh_in_view": 28,
+    "start_aw_s": 21.3,
+    "end_aw_s": 21.7,
+    "start_cw": 41,
+    "end_cw": 11
+  },
+  "right": {
+    "file": "hero_rb_right.rbz",
+    "frames": 360,
+    "hz": 10,
+    "raw_kb": 100.8,
+    "gz_kb": 48.5,
+    "mean_veh_in_view": 26.7,
+    "max_veh_in_view": 32,
+    "start_aw_s": 17.1,
+    "end_aw_s": 19.8,
+    "start_cw": 16,
+    "end_cw": 29
+  },
+  "total_gz_kb": 92.9
+}
