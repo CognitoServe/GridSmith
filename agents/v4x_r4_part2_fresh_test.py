@@ -285,7 +285,7 @@ def _wk(task: dict[str, Any]) -> dict[str, Any]:
     rp = Path(task["route"])
     ti = OUT_DIR / "tmp_xml" / f"{os.getpid()}_{cond}_{mode}_{ctrl_name}_{seed}.xml"
     indep = (cond != "corr_fail_10pct")
-    cfg = _make_cfg(load_grid_config(), acct_independent=indep)
+    cfg = _make_cfg(load_grid_config(), sc, acct_independent=indep)
     specs = parse_grid_network_specs(ROOT / cfg["network"]["net_file"], list(cfg["network"]["junction_ids"]))
     ft_all = json.loads(FT_PATH.read_text(encoding="utf-8"))
     bb_all = json.loads(BB_PATH.read_text(encoding="utf-8"))
@@ -312,7 +312,7 @@ def _wk_24h(args: tuple[str, int, str]) -> dict[str, Any]:
     os.environ["LIBSUMO_AS_TRACI"] = "1"
     torch.set_num_threads(1)
     ctrl_name, seed, mode = args
-    cfg = _make_cfg(load_grid_config(), acct_independent=True)
+    cfg = _make_cfg(load_grid_config(), "offpeak", acct_independent=True)
     specs = parse_grid_network_specs(ROOT / cfg["network"]["net_file"], list(cfg["network"]["junction_ids"]))
     ft_all = json.loads(FT_PATH.read_text(encoding="utf-8"))
     bb_all = json.loads(BB_PATH.read_text(encoding="utf-8"))
