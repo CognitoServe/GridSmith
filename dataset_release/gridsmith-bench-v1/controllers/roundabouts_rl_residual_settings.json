@@ -1,0 +1,55 @@
+{
+  "display_name": "GridSmith-RL (roundabouts, experimental residual PPO)",
+  "internal_id": "residual_ppo_3seed",
+  "network": "chandigarh_rb6",
+  "version": "v5-pre-fix-base",
+  "known_issue": "Trained as residual policy around pre-fix v5 bb_opt_widened_params.json (before v8.1 cap/stagger fixes).",
+  "description": "Parameter-shared residual PPO policy (62-D -> 12-D) across 6 roundabouts.",
+  "params": {
+    "source_env": "envs/rb6_shared_env.py",
+    "source_train": "agents/v5_part2b_train_widened_ppo.py",
+    "obs_dim": 62,
+    "act_dim": 12,
+    "parameter_sharing": "Single MlpPolicy shared across all 6 roundabouts, outputting residuals around bb_opt_widened_params.json",
+    "param_counts": {
+      "actor_params": 16536,
+      "critic_params": 15457,
+      "total_params": 31993
+    },
+    "ppo_hyperparams": {
+      "n_steps": 64,
+      "batch_size": 256,
+      "n_epochs": 6,
+      "learning_rate": 0.0002,
+      "gamma": 0.9,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 1.0,
+      "policy_kwargs": {
+        "net_arch": [
+          96,
+          96
+        ],
+        "log_std_init": -1.4
+      },
+      "device": "cpu",
+      "verbose": 0
+    },
+    "sim_cycles_per_seed": 9600,
+    "sb3_steps_per_seed": 57600,
+    "workers": 10,
+    "train_seeds": [
+      1130000,
+      1140000,
+      1150000
+    ],
+    "wall_clock_min_per_seed": [
+      11.48,
+      11.42,
+      11.45
+    ],
+    "wall_clock_total_hours": 0.57,
+    "initial_v5_wall_clock_total_hours": 0.76
+  }
+}

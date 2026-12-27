@@ -1,0 +1,17 @@
+{
+  "title": "GridSmith-Bench Raw",
+  "subtitle": "Optional full raw SUMO tripinfo XML archive metadata (simulated)",
+  "id": "<kaggle-username>/gridsmith-bench-raw",
+  "isPrivate": true,
+  "licenses": [
+    {
+      "name": "ODbL-1.0"
+    }
+  ],
+  "keywords": [
+    "traffic",
+    "simulation",
+    "sumo"
+  ],
+  "description": "Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the \"current-style\" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.\n\nOptional companion metadata stub only. The 5,684 raw tripinfo XML files (5,841 total .xml under results/) are excluded from the core dataset to keep downloads compact."
+}

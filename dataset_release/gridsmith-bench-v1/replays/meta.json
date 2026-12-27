@@ -1,0 +1,61 @@
+{
+  "claim_label": "Chandigarh-style simulation using real road geometry; traffic and the current-style signal plan NOT validated against real data.",
+  "seed": 1160113,
+  "seed_reason": "Fallback seed 1160113",
+  "left_label": "Current-Style Fixed-Time (ASSUMPTION)",
+  "right_label": "bb_opt_widened",
+  "total_s": 1080,
+  "hz": 10,
+  "total_frames": 10800,
+  "key_moments": {
+    "offpeak_start": 0,
+    "peak_start": 2400,
+    "jam_peak": 6022,
+    "recovery": 9000
+  },
+  "ride_along_car": {
+    "veh_id": "v_41",
+    "veh_idx": 41,
+    "rule": "median trip-time difference across all completed vehicles in both runs",
+    "left_trip_s": 61.3,
+    "right_trip_s": 61.3,
+    "left_wait_s": 0.0,
+    "right_wait_s": 0.0,
+    "diff_s": 0.0
+  },
+  "left": {
+    "controller": "current_style_ft",
+    "rbz_file": "replay_left.rbz",
+    "raw_mb": 17.92,
+    "gz_mb": 9.55,
+    "sha256": "5ca6c15d99a07c6737e753d06341971dd13a7aa7da9ce10100fdcd790cf6e1ca",
+    "peak_q": 62,
+    "peak_q_frame": 6022,
+    "hud_final_avg_wait_s": 25.65,
+    "xml_avg_wait_s": 25.61,
+    "xml_diff_s": 0.033,
+    "hud_final_thru": 690,
+    "xml_thru": 690,
+    "teleports": 0,
+    "collisions": 0,
+    "safety_violations": 0
+  },
+  "right": {
+    "controller": "bb_opt_widened",
+    "rbz_file": "replay_right.rbz",
+    "raw_mb": 18.26,
+    "gz_mb": 9.38,
+    "sha256": "ff18ff502bab2a632d73dffe6c4db801ee401092a219bd15d4780ee3ed6efda0",
+    "peak_q": 88,
+    "peak_q_frame": 8925,
+    "hud_final_avg_wait_s": 28.41,
+    "xml_avg_wait_s": 28.38,
+    "xml_diff_s": 0.032,
+    "hud_final_thru": 657,
+    "xml_thru": 657,
+    "teleports": 0,
+    "collisions": 0,
+    "safety_violations": 0
+  },
+  "total_data_mb": 18.98
+}

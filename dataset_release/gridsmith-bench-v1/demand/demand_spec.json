@@ -1,0 +1,209 @@
+{
+  "disclaimer": "Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the \"current-style\" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.",
+  "lane_based_only": true,
+  "turn_probs": {
+    "straight": 0.7,
+    "left": 0.15,
+    "right": 0.15
+  },
+  "vehicle_mix": {
+    "car": {
+      "share": 0.55,
+      "length": 4.5,
+      "width": 1.8,
+      "accel": 1.08,
+      "decel": 4.5,
+      "max_speed": 13.89,
+      "min_gap": 2.5,
+      "tau": 1.0,
+      "sigma": 0.45,
+      "startup_delay": 0.5,
+      "vclass": "passenger",
+      "gui_shape": "passenger",
+      "color": "66,133,244"
+    },
+    "two_wheeler": {
+      "share": 0.3,
+      "length": 2.1,
+      "width": 0.8,
+      "accel": 1.8,
+      "decel": 4.5,
+      "max_speed": 13.89,
+      "min_gap": 1.5,
+      "tau": 1.0,
+      "sigma": 0.5,
+      "startup_delay": 0.4,
+      "vclass": "motorcycle",
+      "gui_shape": "motorcycle",
+      "color": "52,168,83"
+    },
+    "auto": {
+      "share": 0.05,
+      "length": 2.8,
+      "width": 1.3,
+      "accel": 0.95,
+      "decel": 4.0,
+      "max_speed": 11.11,
+      "min_gap": 2.0,
+      "tau": 1.1,
+      "sigma": 0.5,
+      "startup_delay": 0.55,
+      "vclass": "passenger",
+      "gui_shape": "delivery",
+      "color": "251,188,5"
+    },
+    "bus": {
+      "share": 0.05,
+      "length": 10.5,
+      "width": 2.5,
+      "accel": 0.65,
+      "decel": 3.5,
+      "max_speed": 11.11,
+      "min_gap": 3.0,
+      "tau": 1.3,
+      "sigma": 0.4,
+      "startup_delay": 0.8,
+      "vclass": "bus",
+      "gui_shape": "bus",
+      "color": "234,67,53"
+    },
+    "truck": {
+      "share": 0.05,
+      "length": 8.5,
+      "width": 2.4,
+      "accel": 0.6,
+      "decel": 3.5,
+      "max_speed": 11.11,
+      "min_gap": 3.0,
+      "tau": 1.3,
+      "sigma": 0.4,
+      "startup_delay": 0.8,
+      "vclass": "truck",
+      "gui_shape": "truck",
+      "color": "154,160,166"
+    }
+  },
+  "crossings_3x2_scenarios_vph_per_entry": {
+    "uniform": {
+      "direction_assumption": "ASSUMPTION: equal balanced flow from all 10 outer boundaries for Stage 1 sanity testing",
+      "arterial_nw_vph": 350,
+      "arterial_se_vph": 350,
+      "cross_arm_vph": 200
+    },
+    "morning": {
+      "direction_assumption": "ASSUMPTION: heavy NW on Dakshin Marg & Udyog Path (NOT validated against real counts). LOCKED before AI runs (scale=0.75, vc_d_sl=0.79, vc_d_r=0.82).",
+      "arterial_nw_vph": 825,
+      "arterial_se_vph": 300,
+      "cross_arm_vph": 165
+    },
+    "evening": {
+      "direction_assumption": "ASSUMPTION: heavy SE on Dakshin Marg & Udyog Path (NOT validated against real counts). LOCKED before AI runs (mirror of morning).",
+      "arterial_nw_vph": 300,
+      "arterial_se_vph": 825,
+      "cross_arm_vph": 165
+    },
+    "offpeak": {
+      "direction_assumption": "ASSUMPTION: light balanced flow at 40% of total peak demand (1296 vs 3240 vph). LOCKED before AI runs.",
+      "arterial_nw_vph": 225,
+      "arterial_se_vph": 225,
+      "cross_arm_vph": 66
+    }
+  },
+  "roundabouts_6_scenarios_vph_per_entry": {
+    "morning": {
+      "assumption": "ASSUMPTION: heavy NW on Dakshin & Udyog (scale=0.90, LOCKED before any algorithm run)",
+      "arterial_nw_vph": 990,
+      "arterial_se_vph": 360,
+      "cross_arm_vph": 198
+    },
+    "evening": {
+      "assumption": "ASSUMPTION: heavy SE on Dakshin & Udyog (scale=0.90, mirror of morning)",
+      "arterial_nw_vph": 360,
+      "arterial_se_vph": 990,
+      "cross_arm_vph": 198
+    },
+    "offpeak": {
+      "assumption": "ASSUMPTION: balanced light traffic at ~40.0% of peak total (1554 vs 3888 vph)",
+      "arterial_nw_vph": 270,
+      "arterial_se_vph": 270,
+      "cross_arm_vph": 79
+    }
+  },
+  "day_24h_profile_rb6": [
+    {
+      "hours": [
+        0,
+        6
+      ],
+      "art_nw_vph": 120,
+      "art_se_vph": 120,
+      "cross_vph": 40
+    },
+    {
+      "hours": [
+        6,
+        7
+      ],
+      "art_nw_vph": 450,
+      "art_se_vph": 260,
+      "cross_vph": 110
+    },
+    {
+      "hours": [
+        7,
+        10
+      ],
+      "art_nw_vph": 990,
+      "art_se_vph": 360,
+      "cross_vph": 198
+    },
+    {
+      "hours": [
+        10,
+        16
+      ],
+      "art_nw_vph": 270,
+      "art_se_vph": 270,
+      "cross_vph": 79
+    },
+    {
+      "hours": [
+        16,
+        17
+      ],
+      "art_nw_vph": 290,
+      "art_se_vph": 560,
+      "cross_vph": 120
+    },
+    {
+      "hours": [
+        17,
+        20
+      ],
+      "art_nw_vph": 360,
+      "art_se_vph": 990,
+      "cross_vph": 198
+    },
+    {
+      "hours": [
+        20,
+        22
+      ],
+      "art_nw_vph": 260,
+      "art_se_vph": 320,
+      "cross_vph": 90
+    },
+    {
+      "hours": [
+        22,
+        24
+      ],
+      "art_nw_vph": 140,
+      "art_se_vph": 140,
+      "cross_vph": 45
+    }
+  ],
+  "warmup_s_1h_runs": 300,
+  "measure_s_1h_runs": 3600,
+  "stress_multipliers_note": "All multipliers (0.50-0.90 crossings; 1.0x-1.5x roundabouts) are ASSUMED simulation settings."
+}
