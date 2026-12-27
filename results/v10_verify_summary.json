@@ -1,0 +1,50 @@
+{
+  "check_1": {
+    "tokens_checked": 16,
+    "claims_identical": true
+  },
+  "check_2": {
+    "checks_passed": 15,
+    "printed_banner": true
+  },
+  "check_3": {
+    "row_counts": {
+      "runs.csv": 3506,
+      "paired_comparisons.csv": 24,
+      "safety_audit.csv": 5,
+      "seed_registry.csv": 231
+    },
+    "dup_run_id": 0,
+    "trips_files": 24,
+    "trips_rows": 70882,
+    "controllers": 10,
+    "rbz_files": 10
+  },
+  "check_4": {
+    "registry_seeds": 231,
+    "runs_checked": 3506,
+    "split_counts": {
+      "burned-test": 3346,
+      "validation": 160
+    }
+  },
+  "check_5": {
+    "checksummed_files": 87,
+    "privacy_findings": 0,
+    "privacy_scanned": 90,
+    "title_len": 15,
+    "subtitle_len": 66,
+    "top_level_count": 16,
+    "max_file_mb": 9.55,
+    "total_mb": 42.48,
+    "folder_mb": {
+      "controllers": 0.04,
+      "demand": 0.04,
+      "loader": 0.02,
+      "networks": 0.33,
+      "replays": 39.61,
+      "results": 2.37
+    },
+    "root_files_mb": 0.08
+  }
+}

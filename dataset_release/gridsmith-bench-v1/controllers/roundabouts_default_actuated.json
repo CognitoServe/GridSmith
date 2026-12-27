@@ -1,0 +1,18 @@
+{
+  "display_name": "Default actuated (roundabouts, untuned reference)",
+  "internal_id": "default_actuated",
+  "network": "chandigarh_rb6",
+  "version": "v5-untuned",
+  "known_issue": "Untuned reference only; collapsed severely without tuning (~321 s over 24 h in v5).",
+  "description": "Untuned entry-actuated roundabout controller using default extension/gap parameters.",
+  "params": {
+    "green_extension_s": 2.0,
+    "max_gap_s": 3.0,
+    "min_green_s": 8,
+    "max_green_s": 60,
+    "yellow_s": 4,
+    "all_red_s": 2,
+    "ring_full_threshold": 0.8,
+    "cross_fairness_wait_s": 60.0
+  }
+}

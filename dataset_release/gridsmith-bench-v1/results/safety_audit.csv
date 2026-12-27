@@ -1,0 +1,6 @@
+batch,network,audit_type,runs_audited,phase_changes_audited,safety_violations,teleports,collisions,note
+v5_round3_roundabouts,chandigarh_rb6,raw_tls_transitions,9,32079,0,0,0,Independent raw-SUMO audit of Round 3 transition fix
+v7_e4_unseen_crossings,chandigarh_3x2,raw_tls_transitions,504,4516404,0,0,0,Covers 8 controllers across 4 unseen 1h patterns + 24h day
+v81_roundabouts_round1,chandigarh_rb6,raw_tls_transitions,184,1946212,0,0,0,Covers 135 normal 1h + 9x24h + 40 stress 1h runs
+v9_roundabouts_round2,chandigarh_rb6,raw_tls_transitions,150,3073684,0,0,0,Covers 135 normal 1h + 15x24h runs
+chandigarh_3x2_stage4_xml,chandigarh_3x2,xml_metric_recompute,645,,0,0,0,max|d_wait|=5e-05 s across 645/645 tripinfo XMLs

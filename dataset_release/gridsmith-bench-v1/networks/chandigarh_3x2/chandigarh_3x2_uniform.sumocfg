@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <input>
+        <net-file value="chandigarh_3x2.net.xml"/>
+        <route-files value="../../demand/chandigarh_3x2/uniform_test.rou.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="900"/>
+    </time>
+    <processing>
+        <time-to-teleport value="300"/>
+        <lateral-resolution value="0"/>
+    </processing>
+</configuration>

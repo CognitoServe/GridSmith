@@ -54,3 +54,10 @@ All evaluation/test sets are separated strictly from training and validation set
 | `v9_rb_test_15` | v9 roundabout fresh 1 h test (`15 × 3` scenarios, used ONCE at Step F) | `6210113, 6212217, 6214319, 6216429, 6218531, 6220643, 6222757, 6224863, 6226979, 6229091, 6231203, 6233317, 6235429, 6237541, 6239657` | **Burned (`v9`)** |
 | `v9_rb_24h_5` | v9 roundabout fresh 24 h test (`5` days, used ONCE at Step F) | `6310113, 6312217, 6314319, 6316429, 6318531` | **Burned (`v9`)** |
 | `v9_stress_test_15` | v9 roundabout stress fresh test (`15` seeds per non-collapsing Step D level) | `6410113, 6412217, 6414319, 6416429, 6418531, 6420643, 6422757, 6424863, 6426979, 6429091, 6431203, 6433317, 6435429, 6437541, 6439657` | Reserved — unused (`1.1x–1.4x` all collapsed in validation) |
+
+## `v10` Dataset Packaging Clarifications (Exact Executed Seed IDs)
+- **`v4x_r4_24h_3` (line 13 typo note):** Line 13 above wrote `2010113, 2012217, 2014319`; the actual executed Round 4 script (`agents/v4x_r4_part2_fresh_test.py:74`) and CSV (`results/v4_crossing_r4/part2_24h_runs.csv`) used **`2010113, 2020227, 2030341`** (burned).
+- **`v5_r3_*` expanded (`agents/v5_r3_part4_fresh_test.py:74-83`, burned):**
+  - `v5_r3_test_15`: `1510113, 1512217, 1514319, 1516429, 1518531, 1520643, 1522757, 1524863, 1526979, 1529091, 1531203, 1533317, 1535429, 1537541, 1539657`
+  - `v5_r3_out_10`: `1610113, 1612217, 1614319, 1616429, 1618531, 1620643, 1622757, 1624863, 1626979, 1629091`
+  - `v5_r3_24h_3`: `1710113, 1720227, 1730341`

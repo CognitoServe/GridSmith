@@ -1,0 +1,19 @@
+{
+  "display_name": "Default actuated (crossings, untuned reference)",
+  "internal_id": "default_actuated",
+  "network": "chandigarh_3x2",
+  "version": "v1-capsemantics",
+  "known_issue": "v1-capsemantics: pre-step elapsed>=cap check makes configured green caps effectively 1 s longer than stated.",
+  "description": "Untuned actuated dual-ring reference baseline with default extension and gap settings.",
+  "params": {
+    "green_extension_s": 2.0,
+    "max_gap_s": 3.0,
+    "min_green_s": 8,
+    "max_green_s": 60,
+    "yellow_s": 4,
+    "all_red_s": 2,
+    "spillback_threshold": 0.8,
+    "recall_mode": "accounting",
+    "accounting_timeout_s": 60
+  }
+}

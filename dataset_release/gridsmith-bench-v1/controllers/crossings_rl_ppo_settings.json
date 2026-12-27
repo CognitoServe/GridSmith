@@ -1,0 +1,80 @@
+{
+  "display_name": "GridSmith-RL (crossings, experimental)",
+  "internal_id": "shared_stage_d_3seed / rl_randmix",
+  "network": "chandigarh_3x2",
+  "version": "v1-capsemantics",
+  "known_issue": "v1-capsemantics: runs atop ActuatedGridController whose configured green caps are effectively 1 s longer than stated.",
+  "description": "Parameter-shared PPO policy (104-D -> 16-D) outputting cycle-level adjustments atop the 1 s actuated dual-ring kernel. Trained across 3 seeds; outperformed by GridSmith OAC.",
+  "params": {
+    "source_env": "envs/stage_d_shared_env.py",
+    "source_train": "agents/train_stage_d_shared.py",
+    "obs_dim": 104,
+    "obs_breakdown": {
+      "own_8_movements_x6_stats": 48,
+      "junction_type_id": 3,
+      "neighbours_4_slots_x11_masked": 44,
+      "cycle_plan_backlog_context": 9
+    },
+    "act_dim": 16,
+    "act_breakdown": {
+      "movement_max_green_caps": 8,
+      "junction_gap_time": 1,
+      "ring_pair_orders": 4,
+      "cycle_delta_suggestion": 1,
+      "offset_trim_vs_base": 1,
+      "coord_strength_delta": 1
+    },
+    "parameter_sharing": "Single MlpPolicy shared across all 6 junctions (D1-D3 Dakshin 3-lane, U1-U3 Udyog 2-lane) with road-type ID + 4 masked neighbour slots",
+    "param_counts": {
+      "actor_params": 32032,
+      "critic_params": 30081,
+      "total_params": 62113
+    },
+    "reward_coefficients": {
+      "halted_weight": 1.0,
+      "excess_wait_weight": 0.08,
+      "backlog_weight": 0.35,
+      "backlog_level_weight": 0.2,
+      "residual_queue_weight": 5.0,
+      "residual_queue_threshold": 1.5,
+      "bad_event_penalty": 50.0,
+      "coop_own_weight": 0.7,
+      "coop_nbr_weight": 0.3,
+      "global_scale": -0.05
+    },
+    "ppo_hyperparams": {
+      "n_steps": 64,
+      "batch_size": 256,
+      "n_epochs": 6,
+      "learning_rate": 0.0003,
+      "gamma": 0.9,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "ent_coef": 0.0,
+      "vf_coef": 1.0,
+      "policy_kwargs": {
+        "net_arch": [
+          128,
+          128
+        ],
+        "log_std_init": -1.1
+      },
+      "device": "cpu",
+      "verbose": 0
+    },
+    "sim_cycles_per_seed": 25600,
+    "sb3_steps_per_seed": 153600,
+    "workers": 10,
+    "train_seeds": [
+      720000,
+      730000,
+      740000
+    ],
+    "wall_clock_min_per_seed": [
+      45.82,
+      34.85,
+      42.22
+    ],
+    "wall_clock_total_hours": 2.05
+  }
+}
