@@ -1021,7 +1021,7 @@ Or open `loader/quickstart.ipynb`.
 - `networks/` — SUMO networks, configs, and OSM attribution (`ATTRIBUTION.md`)
 - `demand/` — scenario definitions, vehicle mix, and route generators
 - `controllers/` — exact JSON parameter sets (including known-defective `v5` and `v1-capsemantics` flags)
-- `results/` — `runs.csv` (`{counts['runs']}` rows), `paired_comparisons.csv` (`{counts['paired']}` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`{counts['trips_files']}` representative files)
+- `results/` — `runs.csv` (`{counts['runs']}` rows — **evaluation set only**: validation and test runs; does **not** include the `28,203` tuning and exploration runs), `paired_comparisons.csv` (`{counts['paired']}` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`{counts['trips_files']}` representative files)
 - `replays/` — `.rbz` binary replays (`FORMAT.md`)
 - `loader/` — pandas-only loader, `quickstart.ipynb`, and `RUN_YOUR_OWN_CONTROLLER.md`
 
@@ -1040,6 +1040,7 @@ Provide a transparent, reproducible, hard-safety traffic signal benchmark compar
 All data are generated synthetically using Eclipse SUMO `1.29.0` (`--step-length 1.0 --lateral-resolution 0 --time-to-teleport 300`). Road coordinates and roundabout radii derive from OpenStreetMap (Sector 33 / Dakshin Marg / Udyog Path, Chandigarh, India). No real traffic sensor feeds or city signal logs were collected.
 
 ## Splits & Seed Hygiene
+- **`runs.csv` scope:** `runs.csv` is the **evaluation set** (`3,506` validation and test rows). It does **not** include the `28,203` tuning and exploration runs logged across the repository history.
 - Disjoint seed sets (`validation`, `burned-test`, `reserved-unused`) recorded in `results/seed_registry.csv` matching `notes/seed_registry.md` in `{REPO_URL}`.
 - Never tune on or reuse `burned-test` seeds. Register new fresh seeds when benchmarking new controllers.
 
@@ -1146,7 +1147,11 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 4. **Initial `v9` 24 h summary window bug (fixed before release):** The first `v9` 24 h run omitted `warmup_s=0.0, total_s=86400.0`, accidentally summarizing `[00:05, 01:05]`. Recomputed over the exact same 5 deterministic days and frozen configs with `0..86400 s` (`1 h` runs untouched). `v8.1` already used the correct `0..86400 s` window.
 5. **Missing optional columns in some legacy CSVs:** Several compact summary CSVs (`dr_ft_parity_runs.csv`, `v81/v9` 1 h/val tables, `24 h` tables) did not log `throughput` or `stuck` (or `avg_wait_s` for `v9` Step D val, or `collapsed` for the `10` `outage_10m` `bb_opt_outage_drft_fb_optA_m6_180` rows in `dr_ft_parity_runs.csv`). Those cells are intentionally left blank (`""`) rather than fabricated.
 6. **Simulation realism limits:** Lane-based driving only (no sublane filtering for two-wheelers/autos), no pedestrian crossing phases, synthetic demand assumptions, and approach saturation at `1.1×` roundabout demand while the ring is only `~10%` full.
-7. **Historical seed-registry note (`v4x_r4_24h_3` & `v5_r3_*`):** Early `notes/seed_registry.md` listed `v4x_r4_24h_3` as `2010113, 2012217, 2014319` and wrote `v5_r3_*` shorthand. The actual executed scripts used `2010113, 2020227, 2030341` (`agents/v4x_r4_part2_fresh_test.py`) and `1510113..1539657`, `1610113..1629091`, `1710113/1720227/1730341` (`agents/v5_r3_part4_fresh_test.py`). `results/seed_registry.csv` and the `v10` footnote in `notes/seed_registry.md` record those exact executed seeds.
+7. **Historical seed-registry note (`v4x_r4_24h_3` & `v5_r3_*`):** Early `notes/seed_registry.md` listed `v4x_r4_24h_3` as `2010113, 2012217, 2014319` and wrote `v5_r3_*` shorthand. The actual executed scripts used `2010113, 2020227, 2030341` (`agents/v4x_r4_part2_fresh_test.py`) and `1510113..1539657`, `1610113..1629091`, `1710113/1720227/1730341` (`agents/v5_r3_part4_fresh_test.py`). `results/seed_registry.csv` and the appended footnote in `notes/seed_registry.md` record those exact executed seeds.
+8. **Rule-based packaging fixes in `runs.csv` (transparently logged, no numbers altered):**
+   - **9 filled `pattern` values** (`v7_e4_unseen_24h` in `results/v7_rl/e4_generalisation/e4_heldout_24h_runs.csv`): rows for `rl_randmix_s3610000`, `rl_randmix_s3620000`, and `rl_randmix_s3630000` across seeds `3310113, 3312217, 3314319` (`9` rows, `gsb_02188`–`gsb_02196`) had blank `pattern` cells and were filled with `heldout_24h_unseen` (matching the other `15` rows of the same file).
+   - **45 retagged `controller_version` / `known_issue` rows** (`v5_gate_a2`, `chandigarh_rb6`, `bb_opt_coord_actuated`): tagged `controller_version = "v5-pre-fix"` and `known_issue = "v5_roundabout_plus1s_cap_and_stagger_bug"` to match the other pre-fix `v5` roundabout rows.
+9. **Roundabout replay controller version history:** Earlier `v5`/`v8` builds of `docs/data/replay_right.rbz` and `hero_rb_right.rbz` (and `docs/preview.gif` / `docs/preview.mp4`) used the pre-fix `v5` `bb_opt_widened` controller (`seed 1160113`, `28.38 s` vs `25.61 s` FT). They were re-exported in the pre-publication fix pass using the frozen **`v8.1`** controller (`bb_opt_v81`, same already-burned seed `1160113`). Note that the `6` roundabout `trips/roundabouts_v5prefix_*.csv.gz` files still come from `v5_gate_a2` (pre-fix `v5`, since `v8.1` did not retain raw tripinfo XMLs).
 """, encoding="utf-8")
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
@@ -1199,7 +1204,8 @@ keywords:
             "GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
-            "controller configs, unified per-run benchmark tables, paired comparisons, raw-SUMO safety audits, "
+            "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "
+            "excludes the 28,203 tuning and exploration runs), paired comparisons, raw-SUMO safety audits, "
             "a representative per-vehicle trips subset (.csv.gz), binary replays (.rbz), and a pandas-only offline quickstart notebook."
         ),
         "isPrivate": False,

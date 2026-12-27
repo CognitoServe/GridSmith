@@ -122,7 +122,7 @@
           </div>
           <div class="metric-item">
             <div class="metric-num" id="kpi-safety">0</div>
-            <p class="metric-desc" id="kpi-safety-desc">Safety violations across 4.5 million audited signal changes.</p>
+            <p class="metric-desc" id="kpi-safety-desc">Safety violations in 9.57 million audited signal changes.</p>
             <div class="metric-badge"><span class="badge badge-neutral">Raw SUMO audit</span></div>
           </div>
           <div class="metric-item">
@@ -442,7 +442,11 @@
     const xOff = claims.crossings_table.find((r) => r.label.includes('Normal Off-Peak'));
     const rb24 = claims.roundabouts_table.find((r) => r.label.includes('24 h'));
     const rl = claims.rl_study;
-    const auditedM = (rl.by_the_numbers.phase_changes_raw_audited / 1e6).toFixed(1);
+    const auditedTotal =
+      rl.by_the_numbers.phase_changes_raw_audited +
+      claims.roundabout_v81_audit.total_phase_changes_checked +
+      claims.roundabout_v9_audit.total_phase_changes_checked;
+    const auditedM = (auditedTotal / 1e6).toFixed(2);
 
     // Hero full-run result lines (always honest, never parked on a flattering frame)
     document.getElementById('hero-left-run').textContent = `Full 24 h: ${rb24.ft_s.toFixed(2)} s`;

@@ -12,7 +12,7 @@
   "duration_s": 36.0,
   "hz": 10,
   "full_clip_left_avg_wait_s": 25.61,
-  "full_clip_right_avg_wait_s": 28.38,
+  "full_clip_right_avg_wait_s": 24.5,
   "left": {
     "file": "hero_rb_left.rbz",
     "frames": 360,
@@ -30,14 +30,14 @@
     "file": "hero_rb_right.rbz",
     "frames": 360,
     "hz": 10,
-    "raw_kb": 100.8,
-    "gz_kb": 48.5,
-    "mean_veh_in_view": 26.7,
-    "max_veh_in_view": 32,
-    "start_aw_s": 17.1,
-    "end_aw_s": 19.8,
-    "start_cw": 16,
-    "end_cw": 29
+    "raw_kb": 74.8,
+    "gz_kb": 40.3,
+    "mean_veh_in_view": 19.3,
+    "max_veh_in_view": 25,
+    "start_aw_s": 17.8,
+    "end_aw_s": 18.7,
+    "start_cw": 24,
+    "end_cw": 25
   },
-  "total_gz_kb": 92.9
+  "total_gz_kb": 84.7
 }

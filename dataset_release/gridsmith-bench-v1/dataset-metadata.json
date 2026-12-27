@@ -2,7 +2,7 @@
   "title": "GridSmith-Bench",
   "subtitle": "Simulated Chandigarh-style traffic signal control benchmark (SUMO)",
   "id": "<kaggle-username>/gridsmith-bench",
-  "description": "Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the \"current-style\" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.\n\nGridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors (signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) controller configs, unified per-run benchmark tables, paired comparisons, raw-SUMO safety audits, a representative per-vehicle trips subset (.csv.gz), binary replays (.rbz), and a pandas-only offline quickstart notebook.",
+  "description": "Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the \"current-style\" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.\n\nGridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors (signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; excludes the 28,203 tuning and exploration runs), paired comparisons, raw-SUMO safety audits, a representative per-vehicle trips subset (.csv.gz), binary replays (.rbz), and a pandas-only offline quickstart notebook.",
   "isPrivate": false,
   "licenses": [
     {

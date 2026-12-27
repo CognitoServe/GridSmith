@@ -31,6 +31,8 @@
 
 GridSmith-Bench v1 packages two real-geometry 6-junction Chandigarh-style corridors built for Eclipse SUMO 1.29.0 (signalised roundabouts `chandigarh_rb6` and 4-way crossings `chandigarh_3x2`), alongside versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) controller configs, unified benchmark tables (`runs.csv`, `paired_comparisons.csv`, `safety_audit.csv`, `seed_registry.csv`), a representative per-vehicle trips subset (`.csv.gz`), binary replays (`.rbz`), and a pandas-only offline quickstart notebook.
 
+**What `runs.csv` contains:** `runs.csv` is the **evaluation set** (**`3,506`** validation and test runs). It does **not** include the **`28,203`** tuning and exploration runs logged across the full project history.
+
 ### Good For
 - Testing new signal controllers against fair tuned fixed-time and adaptive baselines under identical hard safety rules (`yellow 4 s`, `all-red 2 s`, `min green 8 s`, `max green 60 s`, `80%` spillback/ring-full gate).
 - Reproducing every published comparison offline (`loader/quickstart.ipynb`).

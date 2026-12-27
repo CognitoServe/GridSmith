@@ -9,6 +9,7 @@ Provide a transparent, reproducible, hard-safety traffic signal benchmark compar
 All data are generated synthetically using Eclipse SUMO `1.29.0` (`--step-length 1.0 --lateral-resolution 0 --time-to-teleport 300`). Road coordinates and roundabout radii derive from OpenStreetMap (Sector 33 / Dakshin Marg / Udyog Path, Chandigarh, India). No real traffic sensor feeds or city signal logs were collected.
 
 ## Splits & Seed Hygiene
+- **`runs.csv` scope:** `runs.csv` is the **evaluation set** (`3,506` validation and test rows). It does **not** include the `28,203` tuning and exploration runs logged across the repository history.
 - Disjoint seed sets (`validation`, `burned-test`, `reserved-unused`) recorded in `results/seed_registry.csv` matching `notes/seed_registry.md` in `https://github.com/CognitoServe/GridSmith`.
 - Never tune on or reuse `burned-test` seeds. Register new fresh seeds when benchmarking new controllers.
 

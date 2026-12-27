@@ -251,7 +251,7 @@ function barHtml(rows, maxV) {
   document.getElementById('research-kpis').innerHTML = [
     [bn.total_sim_run_rows_logged.toLocaleString('en-US'), 'Simulation runs logged'],
     [bn.distinct_seeds_in_results.toLocaleString('en-US'), 'Distinct seeds'],
-    [`${(bn.phase_changes_raw_audited / 1e6).toFixed(1)} M`, 'Audited signal changes'],
+    [`${(((bn.phase_changes_raw_audited + c.roundabout_v81_audit.total_phase_changes_checked + c.roundabout_v9_audit.total_phase_changes_checked) / 1e6)).toFixed(2)} M`, 'Audited signal changes'],
     [String(bn.unit_tests_defined), 'Automated tests'],
   ].map(([v, k]) => `<div class="art-kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 

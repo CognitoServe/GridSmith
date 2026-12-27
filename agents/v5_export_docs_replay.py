@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
 
 from agents.v5_part2_tune_baselines import apply_bb_rb6_params
 from agents.v5_part2b_tune_widened import apply_widened_params
+from agents.v81_reopt_and_stress import apply_v81_params
 from demand.generate_rb6 import ENTRY_STUBS, VTYPES, _trace_route
 from envs.rb6_shared_env import _RBTracker, _pending_by_rb, decode_rb6_residual
 from envs.roundabout_env import (
@@ -56,6 +57,7 @@ PART3_DIR = ROOT / "results" / "v5_roundabouts" / "part3"
 FT_PATH = PART2_DIR / "current_style_ft_plans.json"
 BB_PATH = PART2_DIR / "bb_opt_rb6_params.json"
 BBW_PATH = ROOT / "results" / "v5_roundabouts" / "part2b" / "bb_opt_widened_params.json"
+BB81_PATH = ROOT / "results" / "v81_roundabouts" / "bb_opt_v81_params.json"
 PPO_DIR = PART2_DIR / "residual_ppo"
 DOCS_DATA = ROOT / "docs" / "data"
 
@@ -321,6 +323,15 @@ def record_10hz_side(
         bw_p = json.loads(BBW_PATH.read_text(encoding="utf-8"))["morning"]
         ctrl = ActuatedRoundaboutController(specs, cross_fairness_wait_s=60.0)
         apply_widened_params(ctrl, bw_p)
+    elif ctrl_name == "bb_opt_v81":
+        v81_p = json.loads(BB81_PATH.read_text(encoding="utf-8"))["morning"]
+        ctrl = ActuatedRoundaboutController(
+            specs,
+            cross_fairness_wait_s=60.0,
+            synchronized_pairs=bool(v81_p["synchronized_pairs"]),
+            rest_in_main=bool(v81_p["rest_in_main"]),
+        )
+        apply_v81_params(ctrl, v81_p)
     else:
         ts = int(ctrl_name.split("_s")[-1])
         model = PPO.load(str(PPO_DIR / f"seed_{ts}" / "best_rb6_residual.zip"), device="cpu")
@@ -539,9 +550,10 @@ def main() -> None:
     meta_out = {
         "claim_label": CLAIM_LABEL,
         "seed": seed,
-        "seed_reason": reason,
+        "seed_reason": reason if demo_ctrl != "bb_opt_v81" else f"Already-burned seed {seed} (v5_r2_test_15); re-exported with frozen v8.1 controller params",
         "left_label": "Current-Style Fixed-Time (ASSUMPTION)",
-        "right_label": demo_ctrl,
+        "right_label": "bb_opt_v81" if demo_ctrl == "bb_opt_v81" else demo_ctrl,
+        "right_controller_version": "v8.1" if demo_ctrl == "bb_opt_v81" else "v5-pre-fix",
         "total_s": args.total_s,
         "hz": args.hz,
         "total_frames": args.total_s * args.hz,

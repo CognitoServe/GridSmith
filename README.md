@@ -232,7 +232,7 @@ All safety rules are enforced in code at **every 1-second simulation tick** — 
 - **Equal tuning budget:** Crossings `dr_ft` received **`324` evaluations/scenario** on validation seeds `710113..718531` vs `bb_opt`'s **`308` evaluations/scenario**.
 - **Fresh seed hygiene:** All final numbers use brand-new unused seeds verified via `git grep -wE` (recorded in [notes/seed_registry.md](notes/seed_registry.md)).
 - **Paired bootstrap CIs:** 10,000-resample paired 95% confidence intervals on backlog-inclusive delay (`bl_delay_s`), counting vehicles stalled outside the map in entry queues (no CI shown for `n < 10`).
-- **Independent verification:** [agents/v6_verify_docs.py](agents/v6_verify_docs.py) verifies `.rbz` final frames match raw SUMO `tripinfo.xml` (when local export XMLs are present); [tests/test_claims_badges.py](tests/test_claims_badges.py) fails if any badge compares against a non-best baseline.
+- **Independent verification:** [agents/v6_verify_docs.py](agents/v6_verify_docs.py) verifies `.rbz` final frames match raw SUMO `tripinfo.xml` (check `[2]` was run at `v6.1`; the historical `x_*` and `v5` export XMLs are not stored on `main`, so running check `[2]` on a clean `main` checkout skips/fails unless those local export XMLs are present); [tests/test_claims_badges.py](tests/test_claims_badges.py) fails if any badge compares against a non-best baseline.
 - **Current GPU performance (Headless Chrome `159` via D3D11 ANGLE on integrated `Intel(R) UHD Graphics`, measured via `node agents/v81_cdp_bench.mjs`):** Home hero **`132 FPS`**; Simulation dual 3D panels: Low **`49 FPS`**, Medium **`42 FPS`**, High **`48 FPS`**, **`48/48` minimap parity**, `0` console errors, `0` failed requests, `0` external requests.
 
 ---
