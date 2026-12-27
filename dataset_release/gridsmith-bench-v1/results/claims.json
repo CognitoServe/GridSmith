@@ -2237,7 +2237,7 @@
       "wins_v81": "7/15",
       "bad_ft": 0,
       "bad_v81": 1,
-      "jammed_note": "In round 2, 1 of 15 morning runs jammed for GridSmith (seed 6216429, v8.1 53.18 s vs fixed-time 51.46 s, not jammed; v9 also jammed at 60.36 s); 0 of 15 jammed for the tuned fixed-time plan. Seed 6216429 added only +1.73 s of the +18.89 s total gap (seed 6210113 added +12.31 s without jamming); without 6216429 (diagnosis only, not excluded) the gap stays +3.30%."
+      "jammed_note": "Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On round-2 morning seed 6216429, fixed-time was 51.46 s (not flagged, longest wait 509 s), v8.1 was 53.18 s (flagged, longest wait 315 s), and v9 was 60.36 s (flagged); both plans were near the threshold (0 teleports, 0 collisions, 0 safety violations)."
     },
     "round2_v81_check": {
       "label": "Round 2 check, 5 days: 26.95 s vs 30.93 s",
@@ -2296,7 +2296,7 @@
         "raw_audit_teleports": 0,
         "raw_audit_collisions": 0,
         "frozen_sha256": "d1e9f2b0f9a8f3d10b12b129614da30a4b7fe3be71f8460883fe67833c4c9329",
-        "note": "Tested per-j params, queue-adaptive hold, and upstream platoon lookahead (equal 63-eval budget); in round 2, 1 of 15 morning runs jammed for GridSmith v8.1 and v9 (seed 6216429); 0 of 15 jammed for tuned fixed-time. 0 violations / 3,073,684 checks."
+        "note": "Tested per-j params, queue-adaptive hold, and upstream platoon lookahead (equal 63-eval budget). Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles; on seed 6216429, fixed-time was 51.46 s (not flagged, longest wait 509 s), v8.1 was 53.18 s (flagged, longest wait 315 s), and v9 was 60.36 s (flagged); both plans were near the threshold. 0 violations / 3,073,684 checks."
       }
     ],
     "demand_sweep_v9_val": {

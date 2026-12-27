@@ -81,7 +81,7 @@ PPO can output `[-1, 1]` actions arbitrarily — it **cannot** shorten yellow, s
 ## 6. Parameter Sharing (Why It Made a Massive Difference)
 
 Compare [agents/train_stage_d_shared.py](file:///d:/Traffic_Management/agents/train_stage_d_shared.py#L187-L238) (`stage_d_shared`, **1 network × 6 junctions**) against [agents/train_stage_d_grid.py](file:///d:/Traffic_Management/agents/train_stage_d_grid.py#L116-L140) (`stage_d_grid`, **monolithic joint head**):
-- **Shared PPO (`104→16`, `62,113` params):** gets **6× more gradient transitions per simulator cycle**, learns local queue-management symmetry across all 6 junctions, and scored **`49.44 ± 1.39 s`** with **`0/135` collapses** on the fresh Gate A test (`-20.70%` vs actuated, `43/45` wins).
+- **Shared PPO (`104→16`, `62,113` params):** gets **6× more gradient transitions per simulator cycle**, learns local queue-management symmetry across all 6 junctions, and scored **`49.44 ± 1.39 s`** with **`0/135` collapses** on the fresh Gate A test (`-20.70%` vs untuned actuated dual-ring `62.34 s`, `43/45` wins).
 - **Joint PPO (`357→85`, `337,067` params):** had to learn 6 coupled junctions from 1× the transitions, suffered **`±8.61 s` seed spread** and **`6` collapses**, scoring **`65.99 s`** (`+5.86%` worse than actuated).
 
 ---

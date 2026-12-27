@@ -31,6 +31,7 @@
 - **4-way crossings (24 h, Safe mode):** tuned fixed-time **`63.23 s`** vs GridSmith OAC **`48.58 s`** (**`-23.2%`**, `3 of 3 days`).
 - **Signalised roundabouts (24 h, v8.1):** tuned fixed-time **`29.45 s`** vs GridSmith OAC **`26.55 s`** (**`-9.9%`**, `3 of 3 days`) — gains come mostly off-peak; morning-peak average is a tie.
 - **Safety audit:** **`0` violations** across **`9,568,379`** raw-SUMO checked signal changes (`847` runs). Full tables, charts, and historical runs live in [docs/RESULTS.md](docs/RESULTS.md).
+- **Round-2 morning edge case:** Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On seed `6216429`, fixed-time was `51.46 s` (not flagged, longest wait `509 s`), `v8.1` was `53.18 s` (flagged, longest wait `315 s`), and `v9` was `60.36 s` (flagged); both plans were near the threshold.
 
 ---
 
@@ -81,10 +82,14 @@ cd GridSmith
 python3 -m http.server 8000 --directory docs
 ```
 
-**Re-run one fixed seed (`1160113`, both roundabout controllers) and verify against the dataset:**
+**Inspect one current `v8.1` roundabout seed (`4210113`, morning) in `runs.csv`:**
+```bash
+python -c "import pandas as pd; r = pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv'); print(r[(r.seed==4210113) & (r.test_round=='round1_v81') & (r.scenario=='normal_morning') & (r.controller.isin(['bb_opt_v81','ft_best_val']))][['controller','controller_version','backlog_inclusive_delay_s','avg_wait_s']].to_string(index=False))"
+```
+
+**Re-export the `18-minute` `v8.1` replay excerpt (`seed 1160113`, `24.50 s` vs `25.61 s` FT):**
 ```bash
 python agents/v5_export_docs_replay.py --demo-ctrl bb_opt_v81 --seed 1160113 --total-s 1080 --hz 10
-python -c "import pandas as pd; r = pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv'); print(r[(r.seed==1160113) & (r.network=='chandigarh_rb6') & (r.scenario=='morning')][['controller','backlog_inclusive_delay_s','avg_wait_s']].head(4))"
 ```
 
 **Offline notebook (no SUMO needed):** open `dataset_release/gridsmith-bench-v1/loader/quickstart.ipynb` and run all cells (pandas only).

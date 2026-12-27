@@ -4,7 +4,7 @@ title: "GridSmith: Chandigarh-style traffic signal control simulation and benchm
 version: 1.1.0
 date-released: 2026-12-27
 authors:
-  - name: "CognitoServe (GridSmith)"
+  - name: "Rehaan (CognitoServe)"
 repository-code: "https://github.com/CognitoServe/GridSmith"
 url: "https://cognitoserve.github.io/GridSmith/"
 license: MIT

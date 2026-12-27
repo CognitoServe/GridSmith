@@ -69,6 +69,8 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 | 0.75 | 140 s | 74.06 s | **62.19 s** | **-16.02%** | [-13.48, -10.08] | 10/10 | `way better` |
 | 0.90 | 140 s | 87.62 s | **79.33 s** | **-9.46%** | [-11.06, -5.78] | 10/10 | `under 10%` |
 
+*The demand-sweep fixed-time plan is chosen from 8 cycle lengths (68–150 s); 150 s was tested and lost.*
+
 ### Full 6 Signalised Roundabouts Table — Current `v8.1` (strictly vs `ft_best_val`)
 
 | Condition | Tuned FT (`ft_best_val`) | GridSmith OAC (`v8.1`) | Δ % vs `ft_best_val` | 95% CI (s) / Days | Wins | Verdict |
@@ -80,7 +82,7 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 | Stress 1.0x Morning (assumed, n=10) | 34.86 s | 35.69 s | +2.39% | [-0.04, +1.81] | 3/10 | `within noise / tie` |
 | Stress 1.5x Morning (assumed, n=10) | 329.03 s | 332.29 s | +0.99% | [-4.83, +12.19] | 5/10 | `disqualified (bad events)` |
 
-*Round 2 (`v9`) did not beat Round 1 (`v8.1`): on 5 fresh 24 h days `v9` scored **`27.02 s`** vs `v8.1` **`26.95 s`** (`5 of 5 days` vs `FT 30.93 s`, no CI for `n < 10`; Round 2 check, 5 days: `26.95 s` vs `30.93 s`, `-12.9%`, not pooled). On 15 fresh morning seeds `v9` scored **`41.74 s`** vs `v8.1` **`39.38 s`** (`FT 38.12 s`). On seed `6216429` (`collapsed = True`: throughput `< 95%` or entry backlog growth `> 25`; `0` teleports/collisions/violations), both adaptive controllers triggered the collapse flag (`v8.1`: `53.18 s`, `v9`: `60.36 s`) while `ft_best_val_v9` did not (`51.46 s`). **`v8.1` remains the current result.***
+*Round 2 (`v9`) did not beat Round 1 (`v8.1`): on 5 fresh 24 h days `v9` scored **`27.02 s`** vs `v8.1` **`26.95 s`** (`5 of 5 days` vs `FT 30.93 s`, no CI for `n < 10`; Round 2 check, 5 days: `26.95 s` vs `30.93 s`, `-12.9%`, not pooled). On 15 fresh morning seeds `v9` scored **`41.74 s`** vs `v8.1` **`39.38 s`** (`FT 38.12 s`). Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On round-2 morning seed `6216429`, fixed-time was `51.46 s` (not flagged, longest wait `509 s`), `v8.1` was `53.18 s` (flagged, longest wait `315 s`), and `v9` was `60.36 s` (flagged); both plans were near the threshold (`0` teleports, `0` collisions, `0` safety violations). **`v8.1` remains the current result.***
 
 ### Old v5 Roundabout Controller (superseded, defective — NO badge)
 
@@ -117,7 +119,7 @@ Full formulation, training curves, ablations, unseen-demand generalisation, and 
 
 ![RL Training Evidence across existing seeds](data/rl_training_curves.svg)
 
-- **Shared vs joint (burned Gate A test, 15×3):** shared PPO **`49.44 ± 1.39 s`** (`0` collapses, `43/45` vs `actuated_dual_ring` `62.34 s`) vs monolithic joint PPO `65.99 ± 8.61 s` (`[3, 1, 2]` collapses).
+- **Shared vs joint (burned Gate A test, 15×3):** shared PPO **`49.44 ± 1.39 s`** (`0` collapses, `43/45`, `-20.70%` vs **untuned actuated dual-ring (`62.34 s`)**) vs monolithic joint PPO `65.99 ± 8.61 s` (`[3, 1, 2]` collapses). *(This comparison is against untuned actuated dual-ring, not fixed-time; the tuned fixed-time comparison is the unseen-demand test below.)*
 - **E3 Equal-budget ablations (`12,800` cycles, `s2b_val_5`):** `residual_bbopt` **`47.62 ± 0.14 s`** (3/3 qual) · `direct_queue_rew` `49.90 ± 0.37 s` (3/3 qual) · `direct_delay_rew` `51.62 ± 2.02 s` (3/3 qual) · static `bb_opt` ref `47.55 s`.
 
 ![E4 Generalisation under unseen held-out demand](data/e4_generalisation.svg)

@@ -69,6 +69,27 @@ class TestSiteNumbersAndAssets(unittest.TestCase):
         for anchor in re.findall(r'research\.html#([a-z0-9-]+)', idx):
             self.assertIn(f'id="{anchor}"', res, f"index.html links to missing anchor #{anchor} in research.html")
 
+    def test_readme_headlines_match_claims(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        x24 = next(r for r in self.claims["crossings_table"] if "optA_m6_180 max-safety" in r["label"])
+        rb24 = next(r for r in self.claims["roundabouts_table"] if "24 h" in r["label"])
+        aud_total = (
+            self.claims["rl_study"]["by_the_numbers"]["phase_changes_raw_audited"]
+            + self.claims["roundabout_v81_audit"]["total_phase_changes_checked"]
+            + self.claims["roundabout_v9_audit"]["total_phase_changes_checked"]
+        )
+        expected = [
+            f"{x24['dr_ft_s']:.2f} s",
+            f"{x24['adaptive_s']:.2f} s",
+            f"{x24['pct_change']:.1f}%",
+            f"{rb24['ft_s']:.2f} s",
+            f"{rb24['adaptive_s']:.2f} s",
+            f"{rb24['pct_change']:.1f}%",
+            f"{aud_total:,}",
+        ]
+        for tok in expected:
+            self.assertIn(tok, readme, f"README.md missing headline token from claims.json: {tok!r}")
+
 
 if __name__ == "__main__":
     unittest.main()
