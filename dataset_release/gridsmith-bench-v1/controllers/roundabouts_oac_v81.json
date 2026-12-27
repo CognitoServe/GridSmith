@@ -4,7 +4,7 @@
   "network": "chandigarh_rb6",
   "version": "v8.1",
   "known_issue": "",
-  "description": "Fixed exact N-second green caps, optional synchronised opposite pairs, rest-in-main alignment, Rule 12 cross-road fairness guard (60 s), 0.000 s equivalence proof across 30/30 val runs.",
+  "description": "Fixed exact N-second green caps, optional synchronised opposite pairs, rest-in-main alignment, Rule 12 cross-road fairness guard (60 s), 0.000 s equivalence test across 30/30 val runs.",
   "params": {
     "morning": {
       "synchronized_pairs": true,

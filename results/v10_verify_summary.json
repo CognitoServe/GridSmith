@@ -36,7 +36,7 @@
     "subtitle_len": 66,
     "top_level_count": 16,
     "max_file_mb": 9.55,
-    "total_mb": 42.59,
+    "total_mb": 42.6,
     "folder_mb": {
       "controllers": 0.04,
       "demand": 0.04,
@@ -45,6 +45,6 @@
       "replays": 39.72,
       "results": 2.37
     },
-    "root_files_mb": 0.08
+    "root_files_mb": 0.09
   }
 }

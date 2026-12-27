@@ -2262,7 +2262,7 @@
         "morning_n": 15,
         "morning_pct_change": 1.25,
         "morning_verdict": "within noise / tie",
-        "note": "Fixed +1 s pre-step off-by-one, added sync pairs & rest-in-main; 0.000 s equivalence proof; 0 violations / 1,946,212 checks."
+        "note": "Fixed +1 s pre-step off-by-one, added sync pairs & rest-in-main; 0.000 s equivalence test; 0 violations / 1,946,212 checks."
       },
       {
         "round": 2,

@@ -251,8 +251,8 @@ def main() -> None:
     CLAIMS_PATH.write_text(json.dumps(claims, indent=2), encoding="utf-8")
     print("Extended docs/data/claims.json with 'rl_study' (all existing v6 keys untouched).")
 
-    # Sync README.md 'Project at a glance' and 'RL deep dive' blocks
-    readme_p = ROOT / "README.md"
+    # Sync docs/RESULTS.md 'Project at a glance' and 'RL deep dive' blocks
+    readme_p = ROOT / "docs" / "RESULTS.md"
     rtxt = readme_p.read_text(encoding="utf-8")
     glance_lines = [
         "<!-- V7_AT_A_GLANCE:START -->",

@@ -427,13 +427,13 @@ def main() -> None:
     out_p.write_text(json.dumps(claims, indent=2), encoding="utf-8")
     print(f"Wrote {out_p} (Decision {claims['decision']} / {claims['path_taken']})")
 
-    readme_p = ROOT / "README.md"
-    txt = readme_p.read_text(encoding="utf-8")
+    results_p = ROOT / "docs" / "RESULTS.md"
+    txt = results_p.read_text(encoding="utf-8")
     block = render_readme_block(claims)
     if "<!-- CLAIMS:START -->" in txt and "<!-- CLAIMS:END -->" in txt:
         new_txt = re.sub(r"<!-- CLAIMS:START -->.*?<!-- CLAIMS:END -->", block, txt, flags=re.S)
-        readme_p.write_text(new_txt, encoding="utf-8")
-        print("Synced README.md claims block from claims.json")
+        results_p.write_text(new_txt, encoding="utf-8")
+        print("Synced docs/RESULTS.md claims block from claims.json")
 
 
 if __name__ == "__main__":

@@ -71,13 +71,17 @@ def main() -> None:
         fails.append("claims.json claim_label mismatch")
     print("[1] claims.json claim_label:", "OK" if not fails else "FAIL")
 
-    # 2. Independent raw-XML vs .rbz final-frame check
+    # 2. Independent raw-XML vs .rbz final-frame check (skips clearly if local export XMLs are absent)
     checks = []
+    skipped = []
     for sc, info in x_meta["scenarios"].items():
         w0, w1 = float(info["warmup_s"]), float(info["warmup_s"] + info["total_s"])
         for side in ("left", "right"):
             rbz = DOCS_DATA / f"x_{sc}_{side}.rbz"
             xml = ROOT / "results" / "v6_round5" / "docs_export" / f"x_{sc}_{side}_tripinfo.xml"
+            if not xml.exists():
+                skipped.append(f"{rbz.name} (missing {xml.relative_to(ROOT).as_posix()})")
+                continue
             hz, nf, aw_rbz, th_rbz = _read_rbz_final_frame(rbz)
             aw_xml, th_xml = _xml_window_stats(xml, w0, w1)
             d_aw = abs(aw_rbz - aw_xml)
@@ -88,6 +92,9 @@ def main() -> None:
     for side in ("left", "right"):
         rbz = DOCS_DATA / f"replay_{side}.rbz"
         xml = ROOT / "results" / "v5_roundabouts" / "part4" / f"replay_{side}_tripinfo.xml"
+        if not xml.exists():
+            skipped.append(f"{rbz.name} (v8.1; missing {xml.relative_to(ROOT).as_posix()})")
+            continue
         hz, nf, aw_rbz, th_rbz = _read_rbz_final_frame(rbz)
         aw_xml, th_xml = _xml_window_stats(xml, 0.0, float(rb_meta["total_s"]))
         d_aw = abs(aw_rbz - aw_xml)
@@ -98,6 +105,8 @@ def main() -> None:
     print("[2] Raw XML vs .rbz final frame:")
     for nm, a1, a2, da, t1, t2, ok in checks:
         print(f"    {nm:22s}: rbz={a1:5.2f}s ({t1})  xml={a2:5.2f}s ({t2})  |Δ|={da:.3f}s  {'OK' if ok else 'FAIL'}")
+    if skipped:
+        print(f"    SKIPPED ({len(skipped)} missing local export XMLs — not stored on main): " + ", ".join(s.split(" (")[0] for s in skipped))
 
     # 3. SHA-256 verification
     sums_p = DOCS_DATA / "SHA256SUMS.txt"

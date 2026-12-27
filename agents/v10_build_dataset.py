@@ -198,9 +198,10 @@ def build_cover(claims: dict[str, Any]) -> None:
         draw.ellipse([px - 150, 462, px + 150, 514], outline=col, width=2)
         draw.text((px - 68, 476), lbl, font=_font(17, True), fill=(242, 242, 240) if col[0] > 200 else (161, 161, 166))
 
-    draw.line([(56, 558), (W - 56, 558)], fill=(35, 35, 38), width=1)
-    draw.text((56, 574), CLAIM_LABEL_EXACT, font=_font(15, False), fill=(161, 161, 166))
-    draw.text((56, 598), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(14, False), fill=(113, 113, 122))
+    draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
+    draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.1", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 602), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
 
@@ -358,7 +359,7 @@ def build_controllers(claims: dict[str, Any]) -> None:
             "network": "chandigarh_rb6",
             "version": "v8.1",
             "known_issue": "",
-            "description": "Fixed exact N-second green caps, optional synchronised opposite pairs, rest-in-main alignment, Rule 12 cross-road fairness guard (60 s), 0.000 s equivalence proof across 30/30 val runs.",
+            "description": "Fixed exact N-second green caps, optional synchronised opposite pairs, rest-in-main alignment, Rule 12 cross-road fairness guard (60 s), 0.000 s equivalence test across 30/30 val runs.",
             "params": v81_rb,
         },
         "roundabouts_oac_v9.json": {
@@ -1142,7 +1143,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 > {DISCLAIMER}
 
 1. **Crossings adaptive cap semantics (`v1-capsemantics`, NOT fixed):** In `envs/grid_3x2_env.py` (`ActuatedGridController.step_all()`, line `800`), the configured green cap is checked before `elapsed` advances, making caps effectively **`1 s` longer than stated**. Safety is unaffected (`max_green = 60 s` checks `el_new >= 60`; `0 / 4,516,404` violations). All reported crossing results describe the controller as it ran; effect estimated at **`0.5–1.5%`**, not re-measured.
-2. **Pre-fix `v5` roundabout adaptive controller (`roundabouts_oac_v5_defective.json`):** Had a `+1 s` pre-step `elapsed` off-by-one (`+2 s`/cycle), empty-entry pair staggering, an off-peak search floor missing cycles `< 55 s`, and warmup phase drift. Fixed in `v8.1` (`0.000 s` equivalence proof across `30/30` val runs). Retained only as a historical reference row.
+2. **Pre-fix `v5` roundabout adaptive controller (`roundabouts_oac_v5_defective.json`):** Had a `+1 s` pre-step `elapsed` off-by-one (`+2 s`/cycle), empty-entry pair staggering, an off-peak search floor missing cycles `< 55 s`, and warmup phase drift. Fixed in `v8.1` (`0.000 s` equivalence test across `30/30` val runs). Retained only as a historical reference row.
 3. **Round 2 (`v9`) did not beat Round 1 (`v8.1`):** Tested per-junction parameters, queue-adaptive hold, and upstream platoon lookahead. On 5 fresh 24 h days `v9` scored `27.02 s` vs `v8.1` `26.95 s`; at morning peak `v9` scored `41.74 s` vs `v8.1` `39.38 s` (`1/15` collapsed on seed `6216429` for both).
 4. **Initial `v9` 24 h summary window bug (fixed before release):** The first `v9` 24 h run omitted `warmup_s=0.0, total_s=86400.0`, accidentally summarizing `[00:05, 01:05]`. Recomputed over the exact same 5 deterministic days and frozen configs with `0..86400 s` (`1 h` runs untouched). `v8.1` already used the correct `0..86400 s` window.
 5. **Missing optional columns in some legacy CSVs:** Several compact summary CSVs (`dr_ft_parity_runs.csv`, `v81/v9` 1 h/val tables, `24 h` tables) did not log `throughput` or `stuck` (or `avg_wait_s` for `v9` Step D val, or `collapsed` for the `10` `outage_10m` `bb_opt_outage_drft_fb_optA_m6_180` rows in `dr_ft_parity_runs.csv`). Those cells are intentionally left blank (`""`) rather than fabricated.
@@ -1155,6 +1156,11 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 """, encoding="utf-8")
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
+
+## v1.1.0 (`data-v1.1`)
+- Re-exported roundabout replays (`replay_left/right.rbz`, `hero_rb_left/right.rbz`) with frozen **`v8.1`** controller (`seed 1160113`, `24.50 s` vs `25.61 s` FT).
+- Clarified on cover image and `KNOWN_ISSUES.md` that roundabout `trips/*.csv.gz` files are from pre-fix `v5` (`v5_gate_a2`).
+- Documented `runs.csv` as the `3,506`-row evaluation set (excludes `28,203` tuning/exploration runs) and logged the `9` filled `pattern` + `45` retagged `v5-pre-fix` rows.
 
 ## v1.0.0 (`data-v1`)
 - Initial public benchmark release packaging verified data across repository milestones `v4`–`v9`:
