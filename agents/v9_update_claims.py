@@ -45,7 +45,7 @@ def main() -> None:
             "pooled_with_round1": False,
             "verdict": None,
         },
-        "collapse_note": "Both controllers collapse at 1.1x demand with the ring only about 10 % full, so entry approaches, not the ring, limit capacity.",
+        "collapse_note": "Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).",
         "rounds": [
             {
                 "round": 1,

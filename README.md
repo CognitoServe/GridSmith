@@ -69,7 +69,7 @@
 *(Auto-synced from `docs/data/claims.json` via `agents/v6_build_claims.py` — Decision B / Path 1.)*
 
 1. **4-phase crossings (24 h, Safe mode, `v1-capsemantics`):** **GridSmith OAC** cuts backlog-inclusive delay from **63.2 s → 48.6 s** (**`-23.16%`**, **3 of 3 days**, `0` bad events) vs Current-style fixed-time (assumed) (`dr_ft`).
-2. **Signalised roundabouts (24 h, `v8.1`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.45 s`** (**`-9.9%`**, **3 of 3 days**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). Evening: **`-2.46%` (`11/15`)**. At **`1.5x` assumed stress demand**, both controllers collapse **`10/10`** at just `11%` ring occupancy (approaches saturate first). Raw audit: **`0` violations / `1,946,212` checks**.
+2. **Signalised roundabouts (24 h, `v8.1`):** after fixing the `+1 s` pre-step `elapsed` off-by-one, empty-entry pair staggering, and off-peak search bounds (`0.000 s` equivalence verified across `30/30` val runs), **GridSmith OAC** hits **`26.55 s` vs `29.45 s`** (**`-9.9%`**, **3 of 3 days**, **`OAC wins (<10%)`**; pre-fix v5 controller was `33.79 s`). Off-peak: **`-12.9%` (`15/15`)**; evening: **`-2.5%` (`11/15`)**; fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured). Raw audit: **`0` violations / `1,946,212` checks**.
 3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`-9.46%`**, `10/10` wins) as queues saturate.
 
 ![Per-scenario delay reduction: Crossings vs Roundabouts](docs/data/per_scenario_gains.svg)
@@ -111,7 +111,7 @@
 <details>
 <summary><strong>Full 6 Signalised Roundabouts Table (strictly vs <code>ft_best_val</code>)</strong></summary>
 
-> Roundabouts (v8.1, vs tuned fixed-time plan): 24 h `26.55 s` vs `29.45 s` (`-9.9%`, `3 of 3 days`, `OAC wins (<10%)`). The gain is mostly off-peak (`-12.9%`, `15/15`), with a tie at the morning peak (`+1.3%`, `7/15`). At `1.5x` assumed stress demand both plans collapse `10/10`.
+> Roundabouts (v8.1, vs tuned fixed-time plan): 24 h `26.55 s` vs `29.45 s` (`-9.9%`, `3 of 3 days`, `OAC wins (<10%)`). Off-peak: `-12.9%` (`15/15`); evening: `-2.5%` (`11/15`); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At `1.5x` assumed stress demand both plans collapse `10/10`. Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).
 
 | Condition | `ft_best_val` (best FT) | GridSmith OAC (v8.1) | Δ % vs `ft_best_val` | 95% CI (s) / Days | Wins | Verdict |
 |---|---:|---:|---:|---:|---:|---|
@@ -127,7 +127,7 @@
 
 *Independent raw-SUMO timing audit (Roundabouts): Round 1 (`v8.1`) **`0 / 1,946,212`**; Round 2 (`v9`) **`0 / 3,073,684`** violations (`0` teleports, `0` collisions).*
 
-*Round 2 (`v9`) did not beat Round 1 (`v8.1`): on 5 fresh 24 h days `v9` scored **`27.02 s`** vs `v8.1` **`26.95 s`** (`5 of 5 days` vs `FT 30.93 s`, no CI for `n < 10`), and on 15 fresh morning seeds `v9` scored **`41.74 s`** vs `v8.1` **`39.38 s`** (`1/15` collapsed on both). Validation sweep (assumed multipliers) confirmed collapse starts at **`1.1x`** for both controllers (`FT 8/10`, `AD 6/10`) at `9.3–9.4%` ring occupancy. **`v8.1` remains the current result.***
+*Round 2 (`v9`) did not beat Round 1 (`v8.1`): on 5 fresh 24 h days `v9` scored **`27.02 s`** vs `v8.1` **`26.95 s`** (`5 of 5 days` vs `FT 30.93 s`, no CI for `n < 10`; Round 2 check, 5 days: `26.95 s` vs `30.93 s`, `-12.9%`, not pooled). In round 2, 1 of 15 morning runs jammed for GridSmith (`v8.1`: `39.38 s`, `v9`: `41.74 s`, seed `6216429`); `0` of `15` jammed for the tuned fixed-time plan (`38.12 s`). Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured). **`v8.1` remains the current result.***
 
 </details>
 

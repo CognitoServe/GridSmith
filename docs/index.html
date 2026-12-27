@@ -117,7 +117,7 @@
         <div class="metrics-grid">
           <div class="metric-item">
             <div class="metric-num is-accent" id="kpi-roundabouts">−9.9%</div>
-            <p class="metric-desc" id="kpi-roundabouts-desc">Average delay on roundabouts over 24 h (26.55 s vs 29.45 s, 3 of 3 days). Gain comes mostly from off-peak (−12.9% round 1, −14.1% round 2) and evening (−2.5% / −3.9%); fixed-time is level or slightly ahead at the morning peak (+1.3% tie round 1; v8.1 +3.3%, v9 +9.5% round 2).</p>
+            <p class="metric-desc" id="kpi-roundabouts-desc">Less delay over a simulated day, mostly off-peak. Level or slightly behind at the morning peak. <a href="./research.html#roundabouts">Full rounds table</a>.</p>
             <div class="metric-badge"><span class="badge badge-warn">OAC wins (&lt;10%)</span></div>
           </div>
           <div class="metric-item">
@@ -442,13 +442,10 @@
     const x24Days = `${x24.wins.replace('/', ' of ')} days`;
 
     // Three headline numbers
-    const r2 = claims.roundabout_test_rounds.rounds[1];
     const r2v81 = claims.roundabout_test_rounds.round2_v81_check;
-    const r2v81MornPct = ((r2.morning_v81_same_seeds_s - r2.morning_ft_s) / r2.morning_ft_s) * 100;
-    const rbEve = claims.roundabouts_table.find((r) => r.label.includes('Normal Evening'));
     countUp(document.getElementById('kpi-roundabouts'), Math.abs(rb24.pct_change), rb24.pct_change < 0 ? '−' : '+', '%', 1);
-    document.getElementById('kpi-roundabouts-desc').textContent =
-      `Average delay on roundabouts over 24 h (${rb24.adaptive_s.toFixed(2)} s vs ${rb24.ft_s.toFixed(2)} s, ${rb24Days}, ${rb24.verdict}). Gain comes mostly from off-peak (${rbOff.pct_change.toFixed(1)}% round 1, ${r2.offpeak_pct_change.toFixed(1)}% round 2) and evening (${rbEve.pct_change.toFixed(1)}% / ${r2.evening_pct_change.toFixed(1)}%); fixed-time is level or slightly ahead at the morning peak (+${Math.abs(rbMorn.pct_change).toFixed(1)}% tie round 1; v8.1 +${r2v81MornPct.toFixed(1)}%, v9 +${r2.morning_pct_change.toFixed(1)}% round 2).`;
+    document.getElementById('kpi-roundabouts-desc').innerHTML =
+      `Less delay over a simulated day, mostly off-peak. Level or slightly behind at the morning peak. <a href="./research.html#roundabouts">Full rounds table</a>.`;
     document.getElementById('kpi-safety').textContent = '0';
     document.getElementById('kpi-safety-desc').textContent =
       `Safety violations in ${auditedM} million audited signal changes.`;
@@ -466,7 +463,7 @@
       barRowHtml('GridSmith OAC (v8.1)', rb24.adaptive_s, rbMax, 'is-oac') +
       barRowHtml('Tuned fixed-time plan', rb24.ft_s, rbMax, 'is-ft', true) +
       `</div>` +
-      `<p class="compare-takeaway">${r2v81.label} (${r2v81.pct_change.toFixed(1)}%, ${r2v81.days}, not pooled). ${claims.roundabout_test_rounds.collapse_note}</p>` +
+      `<p class="compare-takeaway">${claims.roundabout_test_rounds.morning_peak_note.replace(/^f/, 'F')}. ${r2v81.label} (${r2v81.pct_change.toFixed(1)}%, ${r2v81.days}, not pooled). ${claims.roundabout_test_rounds.collapse_note}</p>` +
       `<p class="compare-foot">Fresh seeds never used for tuning. <a href="./research.html#roundabouts">What the diagnosis found</a>.</p>` +
       `</article>`;
 

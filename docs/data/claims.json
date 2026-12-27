@@ -17,7 +17,7 @@
   "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
   "winner_note": "GridSmith OAC outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (43.06 s vs 52.69 s default mode; 49.25 s vs 60.85 s Safe mode; 0 of 3 days for RL).",
   "way_better_rule": "Badge comparisons are measured against the best tuned fixed-time plan for each network. \"way better\" requires a paired 95% confidence interval below 0, at least 10% lower backlog-inclusive delay, and zero bad events.",
-  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (−9.9%, 3 of 3 days, OAC wins (<10%)). The gain is mostly off-peak (−12.9%, 15/15), with a tie at the morning peak (+1.3%, 7/15). At 1.5x assumed stress demand both plans collapse 10/10.",
+  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (−9.9%, 3 of 3 days, OAC wins (<10%)). Off-peak: −12.9% (15/15); evening: −2.5% (11/15); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At 1.5x assumed stress demand both plans collapse 10/10.",
   "phase_parity": {
     "equal_budget_evals_dr_ft": 324,
     "equal_budget_evals_bb_opt": 308,
@@ -399,7 +399,7 @@
     "Pedestrian delays or crossing safety (zebra crossings are painted only; no pedestrians simulated).",
     "Two-wheeler and auto-rickshaw sublane filtering (SUMO lane-based mode is used).",
     "RL beating simple parameter optimisation (GridSmith OAC outperformed 3-seed PPO).",
-    "Consistent morning-peak gains on signalised roundabouts (v8.1 ties the morning peak, and 1.1x assumed demand collapses both plans).",
+    "Consistent morning-peak gains on signalised roundabouts (fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2), and 1.1x assumed demand collapses both plans).",
     "Immunity to sensor failure without redundancy (correlated failure requires Safe mode probe greens)."
   ],
   "limitations": [
@@ -2225,7 +2225,20 @@
   "crossings_controller_version": "v1-capsemantics",
   "roundabout_test_rounds": {
     "count": 2,
-    "summary_sentence": "Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result.",
+    "summary_sentence": "Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result. Overall, fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2).",
+    "morning_peak_note": "fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2)",
+    "round2_v81_morning": {
+      "n": 15,
+      "ft_mean_s": 38.12,
+      "v81_mean_s": 39.379,
+      "delta_s": 1.259,
+      "pct_change": 3.3,
+      "ci95_s": [-0.547, 3.4],
+      "wins_v81": "7/15",
+      "bad_ft": 0,
+      "bad_v81": 1,
+      "jammed_note": "In round 2, 1 of 15 morning runs jammed for GridSmith (seed 6216429, v8.1 53.18 s vs fixed-time 51.46 s, not jammed; v9 also jammed at 60.36 s); 0 of 15 jammed for the tuned fixed-time plan. Seed 6216429 added only +1.73 s of the +18.89 s total gap (seed 6210113 added +12.31 s without jamming); without 6216429 (diagnosis only, not excluded) the gap stays +3.30%."
+    },
     "round2_v81_check": {
       "label": "Round 2 check, 5 days: 26.95 s vs 30.93 s",
       "v81_s": 26.9476,
@@ -2235,7 +2248,7 @@
       "pooled_with_round1": false,
       "verdict": null
     },
-    "collapse_note": "Both controllers collapse at 1.1x demand with the ring only about 10 % full, so entry approaches, not the ring, limit capacity.",
+    "collapse_note": "Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).",
     "rounds": [
       {
         "round": 1,
@@ -2283,7 +2296,7 @@
         "raw_audit_teleports": 0,
         "raw_audit_collisions": 0,
         "frozen_sha256": "d1e9f2b0f9a8f3d10b12b129614da30a4b7fe3be71f8460883fe67833c4c9329",
-        "note": "Tested per-j params, queue-adaptive hold, and upstream platoon lookahead (equal 63-eval budget); morning regressed (+9.5%, 1/15 collapsed on seed 6216429; v8.1 also 1/15 collapsed). 0 violations / 3,073,684 checks."
+        "note": "Tested per-j params, queue-adaptive hold, and upstream platoon lookahead (equal 63-eval budget); in round 2, 1 of 15 morning runs jammed for GridSmith v8.1 and v9 (seed 6216429); 0 of 15 jammed for tuned fixed-time. 0 violations / 3,073,684 checks."
       }
     ],
     "demand_sweep_v9_val": {
