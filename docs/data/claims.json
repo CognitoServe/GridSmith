@@ -382,6 +382,13 @@
     },
     {
       "network": "Roundabouts (v9, 24 h)",
+      "baseline": "Round 2 check, 5 days: 26.95 s vs 30.93 s",
+      "delay_s": 26.948,
+      "note": "Frozen v8.1 on the 5 fresh v9 days (-12.9%, 5 of 5 days; not pooled with round 1); no badge",
+      "verdict": null
+    },
+    {
+      "network": "Roundabouts (v9, 24 h)",
       "baseline": "GridSmith OAC (Round 2, not promoted)",
       "delay_s": 27.022,
       "note": "Round 2 on 5 fresh days (vs tuned fixed-time 30.93 s; v8.1 on same 5 days = 26.95 s); no badge"
@@ -2219,6 +2226,16 @@
   "roundabout_test_rounds": {
     "count": 2,
     "summary_sentence": "Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result.",
+    "round2_v81_check": {
+      "label": "Round 2 check, 5 days: 26.95 s vs 30.93 s",
+      "v81_s": 26.9476,
+      "ft_s": 30.9265,
+      "pct_change": -12.87,
+      "days": "5 of 5 days",
+      "pooled_with_round1": false,
+      "verdict": null
+    },
+    "collapse_note": "Both controllers collapse at 1.1x demand with the ring only about 10 % full, so entry approaches, not the ring, limit capacity.",
     "rounds": [
       {
         "round": 1,

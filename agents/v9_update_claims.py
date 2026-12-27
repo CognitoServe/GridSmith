@@ -36,6 +36,16 @@ def main() -> None:
             "(27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak "
             "(41.74 s vs 39.38 s), so v8.1 remains the current result."
         ),
+        "round2_v81_check": {
+            "label": f"Round 2 check, 5 days: {d24['bb_opt_v81_ref_s']:.2f} s vs {d24['ft_best_val_v9_s']:.2f} s",
+            "v81_s": round(float(d24["bb_opt_v81_ref_s"]), 4),
+            "ft_s": round(float(d24["ft_best_val_v9_s"]), 4),
+            "pct_change": round(100.0 * (d24["bb_opt_v81_ref_s"] - d24["ft_best_val_v9_s"]) / d24["ft_best_val_v9_s"], 2),
+            "days": "5 of 5 days",
+            "pooled_with_round1": False,
+            "verdict": None,
+        },
+        "collapse_note": "Both controllers collapse at 1.1x demand with the ring only about 10 % full, so entry approaches, not the ring, limit capacity.",
         "rounds": [
             {
                 "round": 1,

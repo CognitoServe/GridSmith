@@ -592,7 +592,15 @@ document.getElementById('open-size').textContent =
 
 document.getElementById('tbl-roundabouts').innerHTML =
   `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
-  claims.roundabouts_table.map(r => `<tr><td>${displayLabel(r.label)}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
+  claims.roundabouts_table.map(r => `<tr><td>${displayLabel(r.label)}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') +
+  (claims.roundabout_test_rounds?.round2_v81_check ? (() => {
+    const c2 = claims.roundabout_test_rounds.round2_v81_check;
+    return `<tr><td>${c2.label}</td><td class="num">${c2.ft_s.toFixed(2)} s</td><td class="num">${c2.v81_s.toFixed(2)} s</td><td class="num">−${Math.abs(c2.pct_change).toFixed(1)}%</td><td class="num">${c2.days}</td><td class="num">5/5</td><td><span class="tag-no">check (not pooled)</span></td></tr>`;
+  })() : '') +
+  `</tbody>`;
+if (claims.roundabout_test_rounds?.collapse_note) {
+  document.getElementById('res-rb-banner').textContent = `${claims.roundabout_banner} ${claims.roundabout_test_rounds.collapse_note}`;
+}
 document.getElementById('tbl-crossings').innerHTML =
   `<thead><tr><th>Condition</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Δ %</th><th class="num">95% CI (s) / Days</th><th class="num">Wins</th><th>Verdict</th></tr></thead><tbody>` +
   claims.crossings_table.map(r => `<tr><td>${displayLabel(r.label)}</td><td class="num">${r.dr_ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${fmtPctForRow(r)}</td><td class="num">${fmtCiOrDays(r)}</td><td class="num">${r.wins}</td><td>${badgeHtml(r.verdict)}</td></tr>`).join('') + `</tbody>`;
