@@ -121,7 +121,7 @@ def make_social_preview(claims: dict) -> Path:
     cards = [
         (54, f"{rb24['pct_change']:.1f}%", (255, 106, 26), "Roundabouts (24 h, v8.1)", f"FT {rb24['ft_s']:.2f} s vs OAC {rb24['adaptive_s']:.2f} s"),
         (424, "0", (242, 242, 240), "Safety violations", f"{aud_m:.2f}M audited changes"),
-        (794, f"{x24['pct_change']:.1f}%", (255, 106, 26), "Crossings (24 h)", f"FT {x24['dr_ft_s']:.2f} s vs OAC {x24['adaptive_s']:.2f} s"),
+        (794, f"{x24['pct_change']:.1f}%", (255, 106, 26), "Crossings (24 h, Safe mode)", f"FT {x24['dr_ft_s']:.2f} s vs OAC {x24['adaptive_s']:.2f} s"),
     ]
     for cx, big, col, title, sub in cards:
         draw.rounded_rectangle([cx, 256, cx + 350, 412], radius=12, fill=(19, 19, 21), outline=(35, 35, 38), width=2)
@@ -193,33 +193,37 @@ def make_roundabout_preview(claims: dict) -> tuple[Path, Path]:
             ("L", 0, "Tuned fixed-time plan", (138, 138, 144), raw_l, fl[fi]),
             ("R", 480, "GridSmith OAC", (255, 106, 26), raw_r, fr[fi]),
         ]:
-            px = ox + 240
-            py = 252
-            draw.rectangle([ox + 12, 56, ox + 468, 434], fill=(14, 14, 16), outline=(35, 35, 38), width=1)
-            draw.rectangle([ox + 13, 57, ox + 467, 60], fill=acc)
-            # Roads
+            pw_i, ph_i = 456, 378
+            panel = Image.new("RGB", (pw_i, ph_i), (14, 14, 16))
+            pdraw = ImageDraw.Draw(panel)
+            px = pw_i // 2
+            py = 196
+            # Roads (clipped cleanly to panel image!)
             for ln in geom["lanes"]:
                 pts = [(px + (p[0] - cx) * sc, py - (p[1] - cy) * sc) for p in ln["pts"]]
-                if all(abs(x - px) > 220 or abs(y - py) > 180 for x, y in pts):
+                if all(abs(x - px) > 260 or abs(y - py) > 220 for x, y in pts):
                     continue
                 if len(pts) >= 2:
-                    draw.line(pts, fill=(38, 38, 46), width=max(2, int(ln["w"] * sc)))
+                    pdraw.line(pts, fill=(38, 38, 46), width=max(2, int(ln["w"] * sc)))
             # Dark disc island + accent ring
             ir = rb["island_r"] * sc
-            draw.ellipse([px - ir, py - ir, px + ir, py + ir], fill=(24, 24, 29), outline=acc, width=3)
-            draw.ellipse([px - ir * 0.35, py - ir * 0.35, px + ir * 0.35, py + ir * 0.35], fill=(28, 28, 34), outline=acc, width=1)
+            pdraw.ellipse([px - ir, py - ir, px + ir, py + ir], fill=(24, 24, 29), outline=acc, width=3)
+            pdraw.ellipse([px - ir * 0.35, py - ir * 0.35, px + ir * 0.35, py + ir * 0.35], fill=(28, 28, 34), outline=acc, width=1)
             # Vehicles
             o = fobj["off"]
             for vi in range(fobj["n_veh"]):
                 _, x10, y10, _, flags, _ = struct.unpack_from("<HhhHBB", raw, o + vi * 10)
                 vx = px + (x10 / 10.0 - cx) * sc
                 vy = py - (y10 / 10.0 - cy) * sc
-                if ox + 16 < vx < ox + 464 and 64 < vy < 428:
+                if 4 < vx < pw_i - 4 and 4 < vy < ph_i - 4:
                     vc = (224, 72, 58) if (flags & 128) else ((245, 158, 11) if (flags & 64) else (228, 228, 231))
                     r = 4.2 if (flags & 7) in (3, 4) else (2.4 if (flags & 7) == 1 else 3.2)
-                    draw.ellipse([vx - r, vy - r, vx + r, vy + r], fill=vc)
-            draw.text((ox + 26, 70), title, font=f_hdr, fill=(242, 242, 240) if side == "R" else (161, 161, 166))
-            draw.text((ox + 26, 404), f"{fobj['cw']} waiting · {fobj['aw']:.1f} s avg", font=f_num, fill=(242, 242, 240))
+                    pdraw.ellipse([vx - r, vy - r, vx + r, vy + r], fill=vc)
+            pdraw.rectangle([0, 0, pw_i - 1, ph_i - 1], outline=(35, 35, 38), width=1)
+            pdraw.rectangle([1, 1, pw_i - 2, 4], fill=acc)
+            pdraw.text((14, 14), title, font=f_hdr, fill=(242, 242, 240) if side == "R" else (161, 161, 166))
+            pdraw.text((14, ph_i - 30), f"{fobj['cw']} waiting · {fobj['aw']:.1f} s avg", font=f_num, fill=(242, 242, 240))
+            img.paste(panel, (ox + 12, 56))
 
         draw.rectangle([0, 444, W, H], fill=(11, 11, 12))
         draw.text((18, 454), "Simulation only. Not validated against real Chandigarh traffic.", font=f_sm, fill=(113, 113, 122))

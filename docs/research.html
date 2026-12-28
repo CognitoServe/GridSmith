@@ -133,7 +133,7 @@
         <p>The clearest positive RL finding was architectural. Sharing one compact policy across all 6 crossing junctions (using a road-type flag and 4 masked neighbour slots) beat a single joint policy across both mean delay and seed stability.</p>
         <div class="art-fig">
           <div id="chart-e2"></div>
-          <div class="art-fig-cap">Mean best validation delay across 3 training seeds (lower is better). Orange = shared policy, grey = joint policy.</div>
+          <div class="art-fig-cap">Mean best validation delay across 3 training seeds (lower is better). Note: shared PPO reports <code>bl_delay_s</code> while joint PPO reports <code>avg_waiting_time_s (pre-s2b val)</code> — different metrics and validation sets, shown for historical context only.</div>
         </div>
         <details class="data-details">
           <summary>Show the numbers: training evidence by group</summary>
@@ -174,8 +174,8 @@
         <span class="sec-idx">06</span>
         <h2>Roundabout controller defects &amp; v8.1 fix</h2>
         <p>Earlier v5 runs showed <code>ft_best_val</code> beating our roundabout controller (<code>bb_opt_widened</code>) by ~9% over 24 h. Phase R diagnosis proved that was a <strong>defect in our controller</strong>, not proof against adaptive control: (1) a pre-step <code>elapsed</code> check added +1 s per phase (+2 s/cycle), (2) empty-entry skipping staggered opposite pairs (+2.9 s morning), (3) the off-peak search skipped cycles below 55 s, and (4) random warmup calls drifted junctions out of phase.</p>
-        <p>In <strong>v8.1</strong> we fixed the off-by-one (unit-tested for exact 8–60 s greens), added optional synchronised pairs and rest-in-main alignment, and passed an exact <strong>0.000 s equivalence test across 30/30 validation episodes</strong> (<code>960.0</code> and <code>2,544.0</code> switches/h). Re-optimising honestly (Rule 12 on, no forced clock) and testing once on reserved fresh seeds cut 24 h delay from <strong>29.45 s → 26.55 s (−9.9%, 3 of 3 days, OAC wins &lt;10%)</strong> versus 33.79 s for the pre-fix v5 controller. Off-peak improved <strong>−12.9%</strong> (15/15) and evening improved <strong>−2.5%</strong> (11/15); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2).</p>
-        <p id="rb-v9-note"><strong>Round 2 (v9):</strong> Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result. Round 2 check, 5 days: 26.95 s vs 30.93 s (−12.9%, not pooled with round 1). Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On round-2 morning seed 6216429, fixed-time was 51.46 s (not flagged, longest wait 509 s), v8.1 was 53.18 s (flagged, longest wait 315 s), and v9 was 60.36 s (flagged); both plans were near the threshold (0 teleports, 0 collisions, 0 safety violations). Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured). At 1.0x morning on 10 validation seeds, direct per-arm measurements confirm queues build on entry approaches (up to 6.04 halted vehicles on D3 SE and 4.30 on U3 SW) while mean ring occupancy sits at 8.4%. The nominal morning scenario sits close to the capacity edge (fine at 1.0x, 6–8 of 10 runs collapse at 1.1x), which makes morning results noisy.</p>
+        <p>In <strong>v8.1</strong> we fixed the off-by-one (unit-tested for exact 8–60 s greens), added optional synchronised pairs and rest-in-main alignment, and passed an exact <strong>0.000 s equivalence test across 30/30 validation episodes</strong> (<code>960.0</code> and <code>2,544.0</code> switches/h). Re-optimising honestly (Rule 12 on, no forced clock) and testing once on reserved fresh seeds cut 24 h delay from <strong>29.45 s → 26.55 s (−9.9%, 3 of 3 days, OAC wins &lt;10%)</strong> versus 33.79 s for the pre-fix v5 controller. Off-peak improved <strong>−12.9%</strong> (15/15); evening (−2.5%, 11/15) is <strong>unconfirmed</strong> after a post-test validation scan found an 80 s fixed-time cycle ~4% better; fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2).</p>
+        <p id="rb-v9-note"><strong>Round 2 (v9):</strong> Round 2 (v9) did not beat Round 1 (v8.1): it was 0.07 s slower over 24 h (27.02 s vs 26.95 s on the same 5 days) and 2.36 s slower at the morning peak (41.74 s vs 39.38 s), so v8.1 remains the current result. Round 2 check, 5 days: 26.95 s vs 30.93 s (−12.9%, not pooled with round 1). Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On round-2 morning seed 6216429, fixed-time was 51.46 s (not flagged, longest wait 509 s), v8.1 was 53.18 s (flagged, longest wait 315 s), and v9 was 60.36 s (flagged); both plans were near the threshold (0 teleports, 0 collisions, 0 safety violations). Both plans collapse at 1.1x demand with the ring only 9.4% full; at 1.1x, per-arm entry queues were not directly recorded, so entry approaches are inferred as the bottleneck rather than directly measured. Separately, at 1.0x morning on 10 validation seeds, direct per-arm measurements show queues building on entry approaches (FT up to 6.04 halted vehicles on D3 SE and 4.30 on U3 SW; adaptive 4.66 on D3 SE and 4.66 on U3 SW) while mean ring occupancy sits at 8.4%. The nominal morning scenario sits close to the capacity edge (fine at 1.0x, 6–8 of 10 runs collapse at 1.1x), which makes morning results noisy.</p>
         <div class="callout-line is-grey" id="rb-diag-line">Loading v8.1 fresh-seed summary…</div>
         <details class="data-details">
           <summary>Show the numbers: roundabout v8.1 fresh-seed &amp; stress table</summary>
@@ -249,10 +249,10 @@ function barHtml(rows, maxV) {
   const rl = c.rl_study;
   const bn = rl.by_the_numbers;
   document.getElementById('research-kpis').innerHTML = [
-    [bn.total_sim_run_rows_logged.toLocaleString('en-US'), 'Simulation runs logged'],
-    [bn.distinct_seeds_in_results.toLocaleString('en-US'), 'Distinct seeds'],
+    [bn.total_sim_run_rows_logged.toLocaleString('en-US'), 'Simulation runs (v7 snapshot)'],
+    [bn.distinct_seeds_in_results.toLocaleString('en-US'), 'Distinct seeds (v7 snapshot)'],
     [`${(((bn.phase_changes_raw_audited + c.roundabout_v81_audit.total_phase_changes_checked + c.roundabout_v9_audit.total_phase_changes_checked) / 1e6)).toFixed(2)} M`, 'Audited signal changes'],
-    [String(bn.unit_tests_defined), 'Automated tests'],
+    [String(bn.unit_tests_defined), 'Automated tests (v7 snapshot)'],
   ].map(([v, k]) => `<div class="art-kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
   // E1 table
@@ -275,8 +275,8 @@ function barHtml(rows, maxV) {
     { label: 'Joint single policy (all 6 together)', val: gJoint.mean_best_val_s, cls: 'is-ft' },
   ], e2Max);
   document.getElementById('tbl-e2-wrap').innerHTML = `<table class="v8-table">
-    <thead><tr><th>Group (internal ID)</th><th class="num">Seeds</th><th class="num">Mean best val</th><th class="num">SD</th><th class="num">Train min</th></tr></thead>
-    <tbody>${rl.e2_training_evidence.groups.map(g => `<tr><td>${g.title} <span class="v8-code">(${g.id})</span></td><td class="num">${g.n_qualified}/${g.n_seeds}</td><td class="num">${g.mean_best_val_s.toFixed(2)} s</td><td class="num">±${g.sd_best_val_s.toFixed(2)} s</td><td class="num">${g.total_train_minutes.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
+    <thead><tr><th>Group (internal ID)</th><th>Metric</th><th class="num">Seeds</th><th class="num">Mean best val</th><th class="num">SD</th><th class="num">Train min</th></tr></thead>
+    <tbody>${rl.e2_training_evidence.groups.map(g => `<tr><td>${g.title} <span class="v8-code">(${g.id})</span></td><td>${g.metric || ''}</td><td class="num">${g.n_qualified}/${g.n_seeds}</td><td class="num">${g.mean_best_val_s.toFixed(2)} s</td><td class="num">±${g.sd_best_val_s.toFixed(2)} s</td><td class="num">${g.total_train_minutes.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
 
   // E3 ablations
   const e3 = rl.e3_ablations;
@@ -320,19 +320,29 @@ function barHtml(rows, maxV) {
     document.getElementById('rb-diag-line').textContent =
       `24 h roundabout delay (v8.1): ${rb24.adaptive_s.toFixed(2)} s vs tuned fixed-time ${rb24.ft_s.toFixed(2)} s (${rb24.pct_change >= 0 ? '+' : '−'}${Math.abs(rb24.pct_change).toFixed(1)}%, ${rbDays}, ${rb24.verdict}). ${c.roundabout_test_rounds.morning_peak_note.replace(/^f/, 'F')}. Raw audit: 0 violations in ${c.roundabout_v81_audit.total_phase_changes_checked.toLocaleString('en-US')} checks.`;
   }
+  const rbBadge = (v) => {
+    const cls = v === 'way better' ? 'badge-gain'
+      : (v.includes('FT wins') || v.includes('disqualified')) ? 'badge-loss'
+      : v.includes('OAC wins') ? 'badge-warn'
+      : 'badge-neutral';
+    return `<span class="badge ${cls}">${v}</span>`;
+  };
   document.getElementById('tbl-rb-wrap').innerHTML = `<table class="v8-table">
     <thead><tr><th>Scenario</th><th class="num">Tuned FT</th><th class="num">GridSmith OAC</th><th class="num">Change</th><th class="num">Wins</th><th>Verdict</th></tr></thead>
     <tbody>${c.roundabouts_table.map(r => {
       const isN3 = /n=3\b/.test(r.label);
       const chg = isN3 ? `${r.pct_change >= 0 ? '+' : '−'}${Math.abs(r.pct_change).toFixed(1)}%` : `${r.pct_change >= 0 ? '+' : '−'}${Math.abs(r.pct_change).toFixed(2)}%`;
       const wins = isN3 ? `${r.wins.replace('/', ' of ')} days` : r.wins;
-      return `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${chg}</td><td class="num">${wins}</td><td>${r.verdict}</td></tr>`;
+      return `<tr><td>${r.label}</td><td class="num">${r.ft_s.toFixed(2)} s</td><td class="num">${r.adaptive_s.toFixed(2)} s</td><td class="num">${chg}</td><td class="num">${wins}</td><td>${rbBadge(r.verdict)}</td></tr>`;
     }).join('')}</tbody></table>`;
 
   // Mistakes timeline
   document.getElementById('tbl-mistakes-wrap').innerHTML = `<table class="v8-table">
-    <thead><tr><th>Version</th><th>What went wrong</th></tr></thead>
-    <tbody>${rl.mistakes_timeline.map(m => `<tr><td class="v8-code">${m.version || m.phase || ''}</td><td><strong>${m.title || ''}</strong> ${m.lesson || m.summary || ''}</td></tr>`).join('')}</tbody></table>`;
+    <thead><tr><th>Version</th><th>What went wrong &amp; fix</th></tr></thead>
+    <tbody>${rl.mistakes_timeline.map(m => {
+      const desc = [m.what_happened, m.how_caught, m.fix].filter(Boolean).join(' ');
+      return `<tr><td class="v8-code">${m.version || m.phase || ''}</td><td><strong>${m.title || ''}</strong>${desc ? `<br><span style="color:var(--muted);">${desc}</span>` : ''}</td></tr>`;
+    }).join('')}</tbody></table>`;
 })();
 </script>
 <script src="./assets/dataset_slot.js" defer></script>

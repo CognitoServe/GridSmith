@@ -97,7 +97,7 @@ def main() -> None:
         f"24 h {h24['bb_opt_v81_s']:.2f} s vs {h24['ft_best_val_s']:.2f} s "
         f"({h24['ci95']['pct_change']:+.1f}%, {h24['ci95']['wins_a']} of 3 days, {h24['verdict']}). "
         f"Off-peak: {nm['offpeak']['ci95']['pct_change']:+.1f}% (15/15); "
-        f"evening: {nm['evening']['ci95']['pct_change']:+.1f}% (11/15); "
+        f"evening: {nm['evening']['ci95']['pct_change']:+.1f}% (11/15, unconfirmed: stronger baseline found after test); "
         f"fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). "
         f"At 1.5x assumed stress demand both plans collapse 10/10."
     )

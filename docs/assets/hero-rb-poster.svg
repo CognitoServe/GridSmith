@@ -1,7 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Signalised roundabout comparison D2">
+<defs>
+  <clipPath id="clipL"><rect x="21" y="24" width="448" height="395" rx="9"/></clipPath>
+  <clipPath id="clipR"><rect x="491" y="24" width="448" height="395" rx="9"/></clipPath>
+</defs>
 <rect width="960" height="440" fill="#0B0B0C"/>
 <rect x="20" y="20" width="450" height="400" rx="10" fill="#0E0E10" stroke="#232326"/>
 <rect x="21" y="21" width="448" height="3" rx="1" fill="#8A8A90" opacity="0.85"/>
+<g clip-path="url(#clipL)">
 <line x1="50" y1="40" x2="50" y2="400" stroke="#1E1E22" stroke-width="1"/>
 <line x1="95" y1="40" x2="95" y2="400" stroke="#1E1E22" stroke-width="1"/>
 <line x1="140" y1="40" x2="140" y2="400" stroke="#1E1E22" stroke-width="1"/>
@@ -64,10 +69,12 @@
 <polyline points="1695.5,-814.7 305.2,193.7" fill="none" stroke="#222227" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="245.0" cy="224.0" r="45.1" fill="#151519" stroke="#8A8A90" stroke-width="2.2"/>
 <circle cx="245.0" cy="224.0" r="22.1" fill="none" stroke="#2D2D33" stroke-width="1.2"/>
+</g>
 <text x="40" y="52" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="16" font-weight="600">Tuned fixed-time plan</text>
 <text x="40" y="388" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="13">Full clip avg wait: 25.61 s · D2 roundabout (seed 1160113)</text>
 <rect x="490" y="20" width="450" height="400" rx="10" fill="#0E0E10" stroke="#232326"/>
 <rect x="491" y="21" width="448" height="3" rx="1" fill="#FF6A1A" opacity="0.85"/>
+<g clip-path="url(#clipR)">
 <line x1="520" y1="40" x2="520" y2="400" stroke="#1E1E22" stroke-width="1"/>
 <line x1="565" y1="40" x2="565" y2="400" stroke="#1E1E22" stroke-width="1"/>
 <line x1="610" y1="40" x2="610" y2="400" stroke="#1E1E22" stroke-width="1"/>
@@ -130,6 +137,7 @@
 <polyline points="2165.5,-814.7 775.2,193.7" fill="none" stroke="#222227" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="715.0" cy="224.0" r="45.1" fill="#151519" stroke="#FF6A1A" stroke-width="2.2"/>
 <circle cx="715.0" cy="224.0" r="22.1" fill="none" stroke="#2D2D33" stroke-width="1.2"/>
+</g>
 <text x="510" y="52" fill="#F2F2F0" font-family="Geist, system-ui, sans-serif" font-size="16" font-weight="600">GridSmith OAC</text>
 <text x="510" y="388" fill="#A1A1A6" font-family="Geist Mono, monospace" font-size="13">Full clip avg wait: 24.50 s · D2 roundabout (seed 1160113)</text>
 </svg>

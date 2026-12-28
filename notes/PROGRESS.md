@@ -95,7 +95,7 @@ Tested validation-selected `shared_stage_d` (`seed_740000`, no retraining) vs `a
 
 ---
 
-## PART 3b: Owner Additions (Visual, `-20.70%` Split, `+20%` Cliff, BB-Opt Non-AI Baseline) — **DONE**
+## PART 3b: Owner Additions (Visual, `-20.70%` Split, `+20%` Cliff, BB-Opt Optimisation-based Baseline) — **DONE**
 - **Decision applied:** **Option 1** (`optA_only` default, `optA_m6_180` documented as `"max-safety mode"`, Safety Rule 4 `min_green = 8 s` untouched).
 - **Side-by-side `sumo-gui`:** Built `agents/watch_grid_compare.py` (vehicles coloured green→yellow→orange→red by wait time, `delay=120 ms`).
 - **Split of Stage 2b `-20.70%` (`results/chandigarh_3x2/stage3b/`):**
@@ -103,7 +103,7 @@ Tested validation-selected `shared_stage_d` (`seed_740000`, no retraining) vs `a
   - Biggest approaches: `evening U_NW_to_U1 -47.12 s (-42.6%)`, `morning U_SE_to_U3 -38.85 s (-38.6%)`, `evening U_SE_to_U3 -27.23 s`, `morning U_NW_to_U1 -25.19 s`. Small off-peak losses: `S3_NE_to_U3 +2.39 s`, `S3_SW_to_D3 +1.88 s`.
   - Junctions (`seed 750113` queue): `morning U2 -45.3%`, `U3 -36.8%`, `U1 -33.1%`; `evening U1 -44.7%`.
 - **`+20%` demand cliff (`plus20_cliff_summary.csv`):** ALL 8 `actuated` configs (`ext ∈ {1.0..2.5}`, `gap ∈ {2.0..3.5}`, `capSL ∈ {35..60}`) collapsed `4/5` or `5/5` seeds, with **`99%` of undeparted cars (`56.8–268.6` vs `0.4` D/S)** piling onto 2-lane Udyog Path entry stubs.
-- **Strong non-AI baseline (`bb_opt_coord_actuated`):** Evolutionary black-box optimiser on `s2b_val_5` with full tuning freedom (`ext_s`, `gap`, caps, `cycle_s`, offsets, `cs`, ring order) reached `M=58.27 s`, `E=56.18 s`, `O=24.76 s` (`0/5` col each). Wall-clock time (Part 3b): `61m52s`.
+- **Strong optimisation-based baseline (`bb_opt_coord_actuated`):** Evolutionary black-box optimiser on `s2b_val_5` with full tuning freedom (`ext_s`, `gap`, caps, `cycle_s`, offsets, `cs`, ring order) reached `M=58.27 s`, `E=56.18 s`, `O=24.76 s` (`0/5` col each). Wall-clock time (Part 3b): `61m52s`.
 
 ---
 
@@ -113,7 +113,7 @@ Tested validation-selected `shared_stage_d` (`seed_740000`, no retraining) vs `a
   - `fair_coordinated_ft`: **`76.28 s`** bl (`72.88 s` wait, `6` col)
   - `actuated_dual_ring`: **`62.49 s`** bl (`62.51 s` wait, `0` col)
   - **`shared_stage_d_3seed`:** **`49.56 ± 1.63 s`** bl (`50.12 ± 1.68 s` wait, **`-20.70%`**, 95% CI `[-16.32, -9.82] s`, **`42/45` wins**, **`0/135` col** vs `actuated`; **`-35.03%`, `45/45` wins** vs `fair_coordinated_ft`)
-  - **`bb_opt_coord_actuated` (non-AI):** **`46.72 s`** bl (`47.17 s` wait, **`-25.24%`, `44/45` wins** vs `actuated`, **`0/45` col** — **beats `shared_stage_d_3seed` by `2.84 s` / `6.08%`, `7/45` AI wins, and won all 5 stress tests!**)
+  - **`bb_opt_coord_actuated` (optimisation-based):** **`46.72 s`** bl (`47.17 s` wait, **`-25.24%`, `44/45` wins** vs `actuated`, **`0/45` col** — **beats `shared_stage_d_3seed` by `2.84 s` / `6.08%`, `7/45` AI wins, and won all 5 stress tests!**)
 - Hack checks (`shared_stage_d_3seed`): `max_internal_fullness = 0.29`, `0` samples `> 80%`, `pend_end = 0.00`, `unfinished = 171.73`, worst `maxW = 463.0 s` (lowest of all 4 groups!).
 - Frozen bundle: `results/chandigarh_3x2/stage4/v4_chandigarh_final_bundle.zip` (SHA-256: `671341c917390747f0e68cf3b2bf3000afbe55dc5c6d56021ad3d5a17c7582b1`).
 - Wall-clock time (Part 3): `54m04s`. Full report: `results/chandigarh_3x2/FINAL_RESULTS.md`.

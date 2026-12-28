@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 LK = ROOT / "launch_kit"
 OUT = LK / "_verify_frames"
-TIMESTAMPS = [1.0, 6.0, 10.0, 15.0, 20.0, 26.0, 32.0, 36.0, 42.0, 49.0]
+TIMESTAMPS = [float(t) for t in range(0, 52, 2)]  # 26 frames: 0, 2, 4, ..., 50 s
 
 
 def probe(mp4: Path) -> dict:
@@ -48,15 +48,15 @@ def make_contact_sheet(mp4: Path, tag: str, thumb_w: int = 480) -> Path:
         th = int(round(im.height * (tw / im.width)))
         im = im.resize((tw, th), Image.Resampling.LANCZOS)
         d = ImageDraw.Draw(im)
-        d.rectangle([8, 8, 108, 36], fill=(11, 11, 12))
-        d.text((16, 13), f"t = {ts:.0f} s", fill=(255, 106, 26))
+        d.rectangle([tw - 88, th - 26, tw - 6, th - 6], fill=(11, 11, 12))
+        d.text((tw - 80, th - 22), f"t = {ts:.0f} s", fill=(255, 106, 26))
         imgs.append((ts, im))
-    cols, rows = 5, 2
+    cols, rows = 6, 5
     tw, th = imgs[0][1].size
-    sheet = Image.new("RGB", (cols * tw + (cols + 1) * 12, rows * th + (rows + 1) * 12), (18, 18, 22))
+    sheet = Image.new("RGB", (cols * tw + (cols + 1) * 10, rows * th + (rows + 1) * 10), (18, 18, 22))
     for idx, (_, im) in enumerate(imgs):
         r, c = divmod(idx, cols)
-        sheet.paste(im, (12 + c * (tw + 12), 12 + r * (th + 12)))
+        sheet.paste(im, (10 + c * (tw + 10), 10 + r * (th + 10)))
     out_p = OUT / f"contact_{tag}.png"
     sheet.save(out_p, optimize=True)
     return out_p

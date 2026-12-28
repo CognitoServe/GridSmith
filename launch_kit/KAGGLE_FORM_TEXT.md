@@ -1,13 +1,13 @@
-# Kaggle Dataset Form Text (`GridSmith-Bench v1`, tag `data-v1.2`)
+# Kaggle Dataset Form Text (`GridSmith-Bench v1`, tag `data-v1.3`)
 
 Paste these exact fields when creating/uploading the dataset (private first). Zero credentials or CLI needed.
 
-## Title (`27` chars — limit `6–50`)
+## Title (`15` chars — limit `6–50`)
 ```text
-GridSmith-Bench v1 (SUMO)
+GridSmith-Bench
 ```
 
-## Subtitle (`68` chars — limit `20–80`)
+## Subtitle (`66` chars — limit `20–80`)
 ```text
 Simulated Chandigarh-style traffic signal control benchmark (SUMO)
 ```
@@ -17,7 +17,7 @@ Simulated Chandigarh-style traffic signal control benchmark (SUMO)
 
 ## Tags
 ```text
-simulation, traffic, transportation, benchmark, reinforcement-learning, openstreetmap
+traffic, transportation, simulation, reinforcement-learning, smart-cities, sumo
 ```
 
 ## Description (Markdown — paste verbatim)
@@ -27,9 +27,9 @@ simulation, traffic, transportation, benchmark, reinforcement-learning, openstre
 GridSmith-Bench v1 packages an offline, reproducible traffic-signal-control benchmark built on 6 connected junctions in Chandigarh, India (Dakshin Marg and Udyog Path) modelled both as 4-way crossings and as signalised roundabouts.
 
 ### Important note on `results/runs.csv`
-`results/runs.csv` is the **evaluation set** (**3,506** validation and test runs). The **28,203** tuning and exploration evaluations are **not** included.
+`results/runs.csv` is the **evaluation set** (**3,506** validation and test runs); it **excludes tuning and exploration runs**.
 
-### What is inside (`data-v1.2`)
+### What is inside (`data-v1.3`)
 - `networks/`: sanitized SUMO `.net.xml` files + configs (`chandigarh_3x2`, `chandigarh_rb6`) and OpenStreetMap `ODbL-1.0` attribution.
 - `demand/`: reproducible mixed-traffic demand generators (cars, two-wheelers, autos, buses, trucks; lane-based only).
 - `controllers/`: 10 versioned controller JSONs (tuned fixed-time baselines, GridSmith OAC v8.1 and v9, crossings OAC, default actuated, final RL policy, plus explicitly flagged defective `v5` roundabout controller).
@@ -52,5 +52,5 @@ Live 3D replay: https://cognitoserve.github.io/GridSmith/
 ```
 
 ## Notes
-- Core release tag: **`data-v1.2`** (`dataset_release/gridsmith-bench-v1/`).
+- Core release tag: **`data-v1.3`** (`dataset_release/gridsmith-bench-v1/`).
 - No secrets, tokens, private paths, or raw multi-GB XML archives are included.

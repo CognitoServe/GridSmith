@@ -1,14 +1,19 @@
 # Changelog — GridSmith-Bench
 
+## v1.3.0 (`data-v1.3`)
+- Synced `README.md`, `DATASET_CARD.md`, `CHANGELOG.md`, `CITATION.cff`, cover image, and `dataset-metadata.json` to `data-v1.3` and aligned `9.4%` roundabout ring fullness across all docs (`step_d_sweep_summary.json`).
+- Clarified controller labels as optimisation-based across metadata/docs and aligned dataset scope notes to exclude tuning and exploration runs.
+- Preserved neutral `unconfirmed` verdict on `paired_comparisons.csv` (`rb_r1_3`) and updated charts/docs accordingly.
+
 ## v1.2.0 (`data-v1.2`)
 - Synced `results/claims.json` and `results/paired_comparisons.csv` with the updated roundabout evening verdict (`"unconfirmed: stronger baseline found after test"` — post-test validation scan found an `80 s` FT cycle ~4% better than the `90 s` plan tested).
 - Switched tripinfo `.csv.gz` compression to deterministic `mtime=0` headers so identical rebuilds produce byte-identical archives.
-- Updated `DATASET_CARD.md`, `README.md`, cover image, `CITATION.cff`, and `dataset-metadata.json` to `data-v1.2`.
+- Updated `DATASET_CARD.md`, cover image, `CITATION.cff`, and `dataset-metadata.json` to `data-v1.2` (`README.md` tag line updated in `data-v1.3`).
 
 ## v1.1.0 (`data-v1.1`)
 - Re-exported roundabout replays (`replay_left/right.rbz`, `hero_rb_left/right.rbz`) with frozen **`v8.1`** controller (`seed 1160113`, `24.50 s` vs `25.61 s` FT).
 - Clarified on cover image and `KNOWN_ISSUES.md` that roundabout `trips/*.csv.gz` files are from pre-fix `v5` (`v5_gate_a2`).
-- Documented `runs.csv` as the `3,506`-row evaluation set (excludes `28,203` tuning/exploration runs) and logged the `9` filled `pattern` + `45` retagged `v5-pre-fix` rows.
+- Documented `runs.csv` as the `3,506`-row evaluation set (excludes tuning and exploration runs) and logged the `9` filled `pattern` + `45` retagged `v5-pre-fix` rows.
 
 ## v1.0.0 (`data-v1`)
 - Initial public benchmark release packaging verified data across repository milestones `v4`–`v9`:

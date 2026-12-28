@@ -85,17 +85,22 @@ def make_fallback_svg(geom: dict, rb_meta: dict, left_info: dict, right_info: di
 
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Signalised roundabout comparison D2">',
+        '<defs>',
+        '  <clipPath id="clipL"><rect x="21" y="24" width="448" height="395" rx="9"/></clipPath>',
+        '  <clipPath id="clipR"><rect x="491" y="24" width="448" height="395" rx="9"/></clipPath>',
+        '</defs>',
         f'<rect width="{W}" height="{H}" fill="{bg}"/>',
     ]
     panels = [
-        (20, "Tuned fixed-time plan", grey, left_info, rb_meta["left"]["xml_avg_wait_s"]),
-        (490, "GridSmith OAC", orange, right_info, rb_meta["right"]["xml_avg_wait_s"]),
+        (20, "clipL", "Tuned fixed-time plan", grey, left_info, rb_meta["left"]["xml_avg_wait_s"]),
+        (490, "clipR", "GridSmith OAC", orange, right_info, rb_meta["right"]["xml_avg_wait_s"]),
     ]
-    for px, title, acc, info, full_aw in panels:
+    for px, cid, title, acc, info, full_aw in panels:
         pw, ph = 450, 400
         lines.append(f'<rect x="{px}" y="20" width="{pw}" height="{ph}" rx="10" fill="{surf}" stroke="{bdr}"/>')
         lines.append(f'<rect x="{px+1}" y="21" width="{pw-2}" height="3" rx="1" fill="{acc}" opacity="0.85"/>')
         mx, my, sc = px + pw * 0.5, 224, 1.35
+        lines.append(f'<g clip-path="url(#{cid})">')
         # Subtle grid
         for gx in range(px + 30, px + pw, 45):
             lines.append(f'<line x1="{gx}" y1="40" x2="{gx}" y2="400" stroke="#1E1E22" stroke-width="1"/>')
@@ -112,6 +117,7 @@ def make_fallback_svg(geom: dict, rb_meta: dict, left_info: dict, right_info: di
         ir = rb["island_r"] * sc
         lines.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{ir+1:.1f}" fill="#151519" stroke="{acc}" stroke-width="2.2"/>')
         lines.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{ir*0.5:.1f}" fill="none" stroke="#2D2D33" stroke-width="1.2"/>')
+        lines.append('</g>')
         lines.append(f'<text x="{px+20}" y="52" fill="{fg}" font-family="Geist, system-ui, sans-serif" font-size="16" font-weight="600">{title}</text>')
         lines.append(f'<text x="{px+20}" y="388" fill="{mut}" font-family="Geist Mono, monospace" font-size="13">Full clip avg wait: {full_aw:.2f} s · D2 roundabout (seed {rb_meta["seed"]})</text>')
     lines.append("</svg>")

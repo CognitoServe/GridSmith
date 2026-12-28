@@ -9,19 +9,16 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 ## Project at a Glance
 
 <!-- V7_AT_A_GLANCE:START -->
-*(Simulation inventory from `results/v7_rl/by_the_numbers.json`; tests, tags, commits, and combined disjoint raw audits refreshed at `10c6e65`.)*
+*(Every count below is reproducible directly from files committed in `main`; raw SUMO `.xml` tripinfo files and `.zip` model checkpoints are gitignored and live only as a local snapshot, not in the repo.)*
 
-| Metric | Value |
-|---|---:|
-| Simulation runs logged (v7 snapshot) | **28,203** (across `156` CSVs) |
-| Raw SUMO `tripinfo.xml` files (v7 snapshot) | **5,876** *(current `results/` holds `5,684` tripinfo / `5,841` total `.xml`)* |
-| Distinct seeds recorded (v7 snapshot) | **1,758** |
-| Timed RL training runs / hours | **21** runs (**`9.01 h`**) |
-| Saved model checkpoints | **374** `.zip` archives |
-| Raw-audited phase changes (disjoint total) | **9,568,379** across **847** runs (`0` violations) |
-| Unit tests · Tags | **103** tests (`20` files) · **14** tags (incl. `data-v1`) |
+| Metric | Value | How to reproduce in repo |
+|---|---:|---|
+| Logged CSV rows under `results/` | **100,158** (across `521` CSV files) | `python -c "import pathlib; cs=list(pathlib.Path('results').rglob('*.csv')); print(len(cs), sum(max(0, sum(1 for _ in p.open())-1) for p in cs))"` |
+| Evaluation dataset (`GridSmith-Bench v1`) | **3,506** runs (`190` distinct seeds in `runs.csv`; `231` registered; `24` paired rows) | `python -c "import pandas as pd; print(len(pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv')))"` |
+| Raw-audited phase changes (disjoint total) | **9,568,379** across **847** runs (`0` violations) | Sum in `docs/data/claims.json` (`roundabout_raw_audit` + `rl_study.by_the_numbers`) |
+| Unit test modules | **20** test files (`.\.venv\Scripts\python.exe -m unittest discover -s tests`) | `.\.venv\Scripts\python.exe -m unittest discover -s tests` *(venv has `sumo_rl`)* |
 
-*Audit breakdown (zero overlap between sets): Roundabouts v5 Round 3 **`32,079`** (`9` runs) + Crossings v7 E4 **`4,516,404`** (`504` runs) + Roundabouts v8.1 **`1,946,212`** (`184` runs) + Roundabouts v9 **`3,073,684`** (`150` runs) = **`9,568,379`** (`0` violations).*
+*Audit breakdown (zero overlap between sets): Roundabouts v5 Round 3 **`32,079`** (`9` runs) + Crossings v7 E4 **`4,516,404`** (`504` runs) + Roundabouts v8.1 **`1,946,212`** (`184` runs) + Roundabouts v9 **`3,073,684`** (`150` runs) = **`9,568,379`** (`0` violations). Local snapshot, not in repo: `results/` on the build machine also held un-committed `.xml` tripinfo outputs and `.zip` checkpoints excluded by `.gitignore`.*
 <!-- V7_AT_A_GLANCE:END -->
 
 ---
@@ -34,9 +31,9 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 1. **4-phase crossings (24 h, Safe mode, `v1-capsemantics`):** **GridSmith OAC** cuts backlog-inclusive delay from **63.23 s → 48.58 s** (**`-23.16%`**, **3 of 3 days**, `0` bad events) vs the tuned fixed-time plan (`dr_ft`).
 2. **Signalised roundabouts (24 h, `v8.1`):**
    - **Headline:** **`26.55 s` vs `29.45 s`** (**`-9.9%`**, **3 of 3 days**, `OAC wins (<10%)`; pre-fix v5 controller was `33.79 s`).
-   - **By time of day:** off-peak **`-12.9%` (`15/15`)**; evening **`-2.5%` (`11/15`)**; fixed-time is level or slightly ahead at the morning peak (`+1.3%` round 1, `+3.3%` round 2).
+   - **By time of day:** off-peak **`-12.9%` (`15/15`)**; evening **`-2.5%` (`11/15`, unconfirmed: stronger baseline found after test)**; fixed-time is level or slightly ahead at the morning peak (`+1.3%` round 1, `+3.3%` round 2).
    - **Fixes & audit:** `+1 s` pre-step `elapsed` off-by-one fixed, optional synchronised pairs added, `0.000 s` **equivalence test** passed across `30/30` validation runs, and **`0` violations / `1,946,212` audited changes**.
-   - **Capacity limit:** Both plans collapse at `1.1x` demand with the ring only about `10%` full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).
+   - **Capacity limit:** Both plans collapse at `1.1x` demand with the ring only `9.4%` full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).
 3. **High-demand limit (`scale = 0.90`):** crossing gains narrow **under 10%** (**`-9.46%`**, `10/10` wins) as queues saturate.
 
 ![Per-scenario delay reduction: Roundabouts vs Crossings](data/per_scenario_gains.svg)
@@ -53,7 +50,7 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 | Normal Evening (Safe mode, n=15) | 81.55 s | **60.55 s** | **-25.75%** | [-23.13, -18.91] | 15/15 | `way better` |
 | Normal Off-Peak (Safe mode, n=15) | 39.59 s | **33.47 s** | **-15.47%** | [-6.75, -5.51] | 15/15 | `way better` |
 | Random ±25% Morning (Safe mode, n=10) | 71.91 s | **61.04 s** | **-15.11%** | [-13.27, -8.10] | 10/10 | `way better` |
-| Random ±25% Evening (Safe mode, n=10) | 91.35 s | **62.21 s** | **-31.90%** | [-39.84, -20.45] | 10/10 | `way better` |
+| Random ±25% Evening (Safe mode, n=10) | 91.35 s | **62.21 s** | **-31.90%** | [-39.84, -20.45] | 10/10 | `disqualified (bad events)` *(1 collapse on seed `2254449`, vs 2 for `dr_ft`)* |
 
 - **Safe mode cost (`optA_m6_180` vs `optA_only`, 24 h):** `42.02 s` → `48.58 s` (`+6.56 s`, `+15.61%`).
 - **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `0`, OAC `42`, RL `97`, untuned `default_actuated` `39`; **Safe mode = `0 / 0 / 0 / 0`**.
@@ -115,7 +112,7 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 ## RL Deep Dive (v7)
 
 <!-- V7_RL_DEEP_DIVE:START -->
-Full formulation, training curves, ablations, unseen-demand generalisation, and walkthrough live on the live **`Research`** page ([research.html](research.html)) and in [notes/RL_EXPLAINER.md](../notes/RL_EXPLAINER.md).
+Full formulation, training curves, ablations, unseen-demand generalisation, and walkthrough live on the **`Research`** page ([research.html](research.html)) and in [notes/RL_EXPLAINER.md](../notes/RL_EXPLAINER.md). Every number below is generated from `docs/data/claims.json`.
 
 ![GridSmith-RL Training Loop](data/rl_loop.svg)
 
@@ -126,7 +123,7 @@ Full formulation, training curves, ablations, unseen-demand generalisation, and 
 
 ![E4 Generalisation under unseen held-out demand](data/e4_generalisation.svg)
 
-- **E4 Unseen demand (Safe mode, 60×1 h runs):** `rl_randmix` (3-seed mean) **`77.47 s`** vs `bb_opt_mix` **`64.81 s`** (**`+19.52%`**, 95% CI `[+10.52, +15.05] s`, `4/60`, **optimiser wins**); vs `dr_ft_mix` (`93.16 s`, **`-16.84%`**, `58/60`) and `dr_ft_nom` (`94.68 s`, **`-18.18%`**, `53/60`). Unseen 24 h day: `123.00 s` vs `bb_opt_mix` `64.26 s` (**`+91.41%`**, `0/3`, RL failed a full 24 h day).
+- **E4 Unseen demand (Safe mode, 60×1 h runs):** `rl_randmix` (3-seed mean) **`77.47 s`** vs `bb_opt_mix` **`64.81 s`** (**`+19.52%`**, 95% CI `[+10.30, +14.84] s`, `4/60`, **optimiser wins**); vs `dr_ft_mix` (`93.16 s`, **`-16.84%`**, `58/60`) and `dr_ft_nom` (`94.68 s`, **`-18.18%`**, `53/60`). Unseen 24 h day: `123.00 s` vs `bb_opt_mix` `64.26 s` (**`+91.41%`**, `0/3`, RL failed a full 24 h day).
 - **E4 Raw safety audit (1 Hz lamp-state changes):** `0 / 4,516,404` violations (`0` collisions, `0` teleports across `504` runs).
 <!-- V7_RL_DEEP_DIVE:END -->
 

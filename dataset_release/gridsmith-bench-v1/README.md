@@ -11,7 +11,7 @@
 - **4-way crossings (`24 h`, Safe mode, `v1-capsemantics`):** tuned fixed-time `63.23 s` vs GridSmith OAC `48.58 s` (**`-23.2%`**, `3 of 3 days`).
 - **Signalised roundabouts (`24 h`, `v8.1` Round 1):** tuned fixed-time `29.45 s` vs GridSmith OAC `26.55 s` (**`-9.9%`**, `3 of 3 days`). Gain comes mostly from off-peak; fixed-time is level or slightly ahead at the morning peak, and evening is unconfirmed (post-test validation scan found an `80 s` fixed-time cycle ~4% better than the `90 s` plan tested).
 - **Round 2 check (`5 fresh v9 days`, not pooled):** frozen `v8.1` `26.95 s` vs `30.93 s` (`-12.9%`, `5 of 5 days`). Round 2 (`v9`) scored `27.02 s` and did not beat `v8.1`.
-- **Capacity limit:** both roundabout controllers collapse at **`1.1×` assumed demand** with the ring only `~10%` full — entry approaches limit capacity.
+- **Capacity limit:** both roundabout controllers collapse at **`1.1×` assumed demand** with the ring only `9.4%` full — entry approaches limit capacity.
 - **Safety audit:** `0` safety violations across millions of raw-SUMO checked transitions (`safety_audit.csv`).
 
 ## Quick Start (pandas only, offline)
@@ -29,7 +29,7 @@ Or open `loader/quickstart.ipynb`.
 - `networks/` — SUMO networks, configs, and OSM attribution (`ATTRIBUTION.md`)
 - `demand/` — scenario definitions, vehicle mix, and route generators
 - `controllers/` — exact JSON parameter sets (including known-defective `v5` and `v1-capsemantics` flags)
-- `results/` — `runs.csv` (`3506` rows — **evaluation set only**: validation and test runs; does **not** include the `28,203` tuning and exploration runs), `paired_comparisons.csv` (`24` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`24` representative files)
+- `results/` — `runs.csv` (`3506` rows — **evaluation set only**: validation and test runs; **excludes tuning and exploration runs**), `paired_comparisons.csv` (`24` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`24` representative files)
 - `replays/` — `.rbz` binary replays (`FORMAT.md`)
 - `loader/` — pandas-only loader, `quickstart.ipynb`, and `RUN_YOUR_OWN_CONTROLLER.md`
 

@@ -15,9 +15,9 @@
     "roundabouts": "ft_best_val"
   },
   "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
-  "winner_note": "GridSmith OAC outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (43.06 s vs 52.69 s default mode; 49.25 s vs 60.85 s Safe mode; 0 of 3 days for RL).",
+  "winner_note": "GridSmith OAC outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (Round 4: 43.06 s vs 52.69 s default mode; 49.25 s vs 60.85 s Safe mode; 0 of 3 days for RL).",
   "way_better_rule": "Badge comparisons are measured against the best tuned fixed-time plan for each network. \"way better\" requires a paired 95% confidence interval below 0, at least 10% lower backlog-inclusive delay, and zero bad events.",
-  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (−9.9%, 3 of 3 days, OAC wins (<10%)). Off-peak: −12.9% (15/15); evening: −2.5% (11/15); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At 1.5x assumed stress demand both plans collapse 10/10.",
+  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (−9.9%, 3 of 3 days, OAC wins (<10%)). Off-peak: −12.9% (15/15); evening: −2.5% (11/15, unconfirmed: stronger baseline found after test); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At 1.5x assumed stress demand both plans collapse 10/10.",
   "phase_parity": {
     "equal_budget_evals_dr_ft": 324,
     "equal_budget_evals_bb_opt": 308,
@@ -89,7 +89,7 @@
       ],
       "wins": "3/3",
       "bad": 0,
-      "verdict": "way better"
+      "verdict": "not recommended, see Safe mode"
     },
     {
       "label": "24 h headline (optA_m6_180 max-safety, n=3)",
@@ -172,8 +172,9 @@
         -20.455
       ],
       "wins": "10/10",
-      "bad": 0,
-      "verdict": "way better"
+      "bad": 1,
+      "verdict": "disqualified (bad events)",
+      "note": "bb_opt optA_m6_180 had 1 collapse on seed 2254449 (bl_delay_s=99.354 s); dr_ft had 2 collapses on seeds 2248111 and 2254449. 0 teleports, 0 collisions, 0 safety violations."
     }
   ],
   "demand_sweep": [
@@ -2056,6 +2057,7 @@
       "reason": "E3+E4 consumed 6.59 h of the ~10 h compute budget; skipped E5 cleanly to prioritise full verification and live GitHub Pages publishing."
     },
     "by_the_numbers": {
+      "snapshot_note": "Historical v7 snapshot (2026-12-26). Current repo totals (521 CSVs / 100,158 rows / 5,843 XMLs / 106 tests) are in docs/RESULTS.md.",
       "total_sim_run_rows_logged": 28203,
       "result_csv_files_counted": 156,
       "raw_tripinfo_xml_files_saved": 5876,
@@ -2134,9 +2136,9 @@
       },
       {
         "version": "v4",
-        "title": "Non-AI black-box optimiser beat 3-seed RL",
+        "title": "Optimisation-based black-box search beat 3-seed RL",
         "what_happened": "Once given the exact same tuning freedom on validation seeds, static per-scenario black-box optimisation (GridSmith OAC) beat 3-seed PPO (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
-        "how_caught": "Added equal-freedom non-AI baseline instead of comparing RL only against weak defaults.",
+        "how_caught": "Added equal-freedom optimisation baseline instead of comparing RL only against weak defaults.",
         "fix": "Renamed winning controller honestly to GridSmith OAC (optimised adaptive control) \u2014 never 'AI'.",
         "evidence": {
           "hash": "6e5efa5",
@@ -2173,7 +2175,7 @@
         "title": "Misleading roundabout badges vs non-best FT baseline",
         "what_happened": "Round 3's unified CSV compared roundabouts against ft_retuned_30_120 (31.04 s) instead of best validation FT ft_best_val (28.52 s), producing false 'way better' badges.",
         "how_caught": "v6 Fix Round audit of badge baseline references.",
-        "fix": "Rebuilt claims.json strictly vs ft_best_val (0 roundabout 'way better' rows; FT wins 4/6, ties 2/6) and added tests/test_claims_badges.py to block regressions.",
+        "fix": "Rebuilt claims.json strictly vs ft_best_val (pre-fix v5: 0 roundabout 'way better' rows; FT wins 4/6, ties 2/6) and added tests/test_claims_badges.py to block regressions.",
         "evidence": {
           "hash": "c2a6c27",
           "date": "2026-12-24",
@@ -2248,7 +2250,7 @@
       "pooled_with_round1": false,
       "verdict": null
     },
-    "collapse_note": "Both plans collapse at 1.1x demand with the ring only about 10 % full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).",
+    "collapse_note": "Both plans collapse at 1.1x demand with the ring only 9.4% full; the evidence points to the entry approaches, not the ring, as the limit (not directly measured).",
     "rounds": [
       {
         "round": 1,

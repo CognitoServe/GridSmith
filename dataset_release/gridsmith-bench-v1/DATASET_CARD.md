@@ -9,7 +9,7 @@ Provide a transparent, reproducible, hard-safety traffic signal benchmark compar
 All data are generated synthetically using Eclipse SUMO `1.29.0` (`--step-length 1.0 --lateral-resolution 0 --time-to-teleport 300`). Road coordinates and roundabout radii derive from OpenStreetMap (Sector 33 / Dakshin Marg / Udyog Path, Chandigarh, India). No real traffic sensor feeds or city signal logs were collected.
 
 ## Splits & Seed Hygiene
-- **`runs.csv` scope:** `runs.csv` is the **evaluation set** (`3,506` validation and test rows). It does **not** include the `28,203` tuning and exploration runs logged across the repository history.
+- **`runs.csv` scope:** `runs.csv` is the **evaluation set** (`3,506` validation and test rows). It **excludes tuning and exploration runs** logged across the repository history.
 - Disjoint seed sets (`validation`, `burned-test`, `reserved-unused`) recorded in `results/seed_registry.csv` matching `notes/seed_registry.md` in `https://github.com/CognitoServe/GridSmith`.
 - Never tune on or reuse `burned-test` seeds. Register new fresh seeds when benchmarking new controllers.
 
@@ -42,10 +42,10 @@ All data are generated synthetically using Eclipse SUMO `1.29.0` (`--step-length
 See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestrians, `v1-capsemantics` `+1 s` green-cap behaviour in crossings adaptive controller, historical `v5` roundabout bugs).
 
 ## Optional Raw Archive (`gridsmith-bench-raw`)
-Raw tripinfo XML files (`5,684` in `results/`, `5,841` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `https://github.com/CognitoServe/GridSmith` for metadata and regeneration instructions.
+Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `https://github.com/CognitoServe/GridSmith` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.2.0` (git tag `data-v1.2`).
+- Version: `v1.3.0` (git tag `data-v1.3`).
 - Repo: https://github.com/CognitoServe/GridSmith
 - Live visual replay: https://cognitoserve.github.io/GridSmith/
 - Cite using `CITATION.cff`.

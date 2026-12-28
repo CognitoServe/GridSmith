@@ -159,6 +159,13 @@ class TestSiteNumbersAndAssets(unittest.TestCase):
         for key in ("e2_training_evidence", "e3_ablations", "e4_generalisation", "bb_opt_val_mean_ref_s", "overall_60_1h_rl_vs"):
             self.assertIn(key, research_html, f"docs/research.html missing dynamic binding {key!r}")
 
+    def test_consistency_audit_clean(self) -> None:
+        import sys
+        sys.path.insert(0, str(ROOT / "agents"))
+        import v10_consistency_audit as audit
+        findings = audit.run_audit()
+        self.assertEqual(findings, [], "\n" + "\n".join(f"[{f.rule}] {f.file}:{f.line} -> {f.detail}" for f in findings[:25]))
+
 
 if __name__ == "__main__":
     unittest.main()

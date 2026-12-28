@@ -28,7 +28,7 @@
   3. All `10/10` roundabout safety rule tests pass (`0.302 s`).
 - **Validation tuning (`v5_val_5`, `30/30` confirmed runs `0` collapsed / `0` tel / `0` col / `0` viol):**
   - `current_style_ft` (ASSUMPTION, cycle `90 s`): `M=36.78 s` (`C90_D58_U56_O0`), `E=32.22 s` (`C90_D53_U56_O0`), `O=26.05 s` (`C90_D45_U45_O0`), overall **`31.69 s`**.
-  - `bb_opt_coord_actuated` (non-AI): `M=46.49 s`, `E=41.19 s`, `O=22.76 s`, overall **`36.81 s`**.
+  - `bb_opt_coord_actuated` (optimisation-based): `M=46.49 s`, `E=41.19 s`, `O=22.76 s`, overall **`36.81 s`**.
 - **Residual PPO 3-seed training (`55.0 min`, `--sim-cycles 9600`, `57.6k` SB3 steps/seed, residual around `bb_opt` incl. `ext`, `gap`, `caps`):**
   - `seed=1130000`: `rb6_res_57600_steps`, `val_bl_s = 37.131 s`, `0` tel/col/viol/col, **qualified**.
   - `seed=1140000`: `rb6_res_19200_steps`, `val_bl_s = 37.623 s`, `0` tel/col/viol, `1` collapsed, **not qualified**.
@@ -39,7 +39,7 @@
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **`current_style_ft`** (ASSUMPTION) | **`30.93 s`** | **`34.98 s`** | **`31.79 s`** | `26.01 s` | **`179.9 s`** | **`0`** | **`0`** | **`0`** | **`0/45`** |
 | `default_actuated` | `125.55 s` | `177.36 s` | `150.96 s` | `48.33 s` | `362.4 s` | `0` | `0` | `0` | `30/45` |
-| `bb_opt_coord_actuated` (non-AI) | `36.40 s` | `44.64 s` | `41.94 s` | **`22.63 s`** | `236.5 s` | **`2`** | `0` | `0` | `0/45` |
+| `bb_opt_coord_actuated` (optimisation-based) | `36.40 s` | `44.64 s` | `41.94 s` | **`22.63 s`** | `236.5 s` | **`2`** | `0` | `0` | `0/45` |
 | `residual_ppo_s1130000` | `35.77 s` | `43.36 s` | `41.13 s` | `22.82 s` | `228.0 s` | **`2`** | `0` | `0` | `0/45` |
 | `residual_ppo_s1140000` | `36.44 s` | `44.07 s` | `41.70 s` | `23.55 s` | `238.3 s` | **`2`** | `0` | `0` | `0/45` |
 | `residual_ppo_s1150000` | `36.23 s` | `43.65 s` | `41.54 s` | `23.51 s` | `239.5 s` | **`2`** | `0` | `0` | `0/45` |

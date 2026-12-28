@@ -21,6 +21,7 @@ ALLOWED_BADGES = {
     "within noise / tie",
     "under 10%",
     "disqualified (bad events)",
+    "not recommended, see Safe mode",
     "unconfirmed: stronger baseline found after test",
 }
 
@@ -37,12 +38,18 @@ class TestClaimsBadges(unittest.TestCase):
             if row.get("verdict"):
                 self.assertIn(row["verdict"], ALLOWED_BADGES)
                 self.assertEqual(row.get("compared_against"), "dr_ft", f"Bad baseline in {row['label']}")
+            if row.get("verdict") == "way better":
+                self.assertEqual(row.get("bad", 0), 0, f"way better with bad events in {row['label']}")
+                self.assertLessEqual(row["pct_change"], -10.0, f"way better with <10% gain in {row['label']}")
+                self.assertLess(row["ci95_s"][1], 0.0, f"way better without CI<0 in {row['label']}")
 
     def test_demand_sweep_badges_compare_only_vs_dr_ft(self) -> None:
         for row in self.claims["demand_sweep"]:
             if row.get("verdict"):
                 self.assertIn(row["verdict"], ALLOWED_BADGES)
                 self.assertEqual(row.get("compared_against"), "dr_ft", f"Bad baseline in scale={row['scale']}")
+            if row.get("verdict") == "way better":
+                self.assertEqual(row.get("bad", 0), 0, f"way better with bad events in scale={row['scale']}")
 
     def test_roundabouts_badges_compare_only_vs_ft_best_val_strict_way_better(self) -> None:
         best = self.claims["best_ft_baselines"]["roundabouts"]

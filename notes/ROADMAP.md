@@ -23,9 +23,9 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
    - **Correlated 10% failure (`min_green = 8 s` unchanged):** `optA_only` stays default (`0.00%` clean cost; `114/100` tel under correlated failure — requires redundant sensors). `optA_m6_180` documented as **max-safety mode** (`0/0` tel, `+7.83% / +12.45%` clean cost, `95.6%` right-turn firings).
 4. **Stage 4 — Final Freeze & Review** (`STATUS: done — tag v4-chandigarh-final`):
    - **15 never-used seeds (`645/645` raw XMLs verified, `max|Δwait| = 0.00005 s`, `0` col/viol):** `shared_stage_d_3seed` **`49.56 ± 1.63 s`** vs `actuated_dual_ring` `62.49 s` (**`-20.70%`**, `42/45`, **`0/135` col**, **Gate C PASS**), vs `fair_coordinated_ft` `76.28 s` (**`-35.03%`**, `45/45`).
-   - **Honest catch:** Non-AI black-box-optimised **`bb_opt_coord_actuated`** hit **`46.72 s`** (`-25.24%` vs actuated, beating AI by `2.84 s` / `6.08%` clean and on all 5 stress tests). See `results/chandigarh_3x2/FINAL_RESULTS.md`.
-5. **3D Demo & Public Release (`v6-public`)** (`STATUS: published in docs/`):
-   - Zero-CDN dual-tab Three.js side-by-side page (`docs/`, `~41 MB`, `docs/data/SHA256SUMS.txt`): Hero tab = **v4 4-phase crossings** (`dr_ft` dual-ring phase-parity FT vs `bb_opt_coord_actuated` in `optA_m6_180` max-safety mode, `morning / evening / offpeak` picker, `GATE X2 PASS`); Second tab = **v5 6 signalised roundabouts** (*"Where adaptive does not help"*, `28.52 s` FT vs `31.06 s` adaptive over 24 h). Results modal includes `demand_sweep.svg` (`scale 0.50–0.90`).
+   - **Honest catch:** Optimisation-based black-box-optimised **`bb_opt_coord_actuated`** hit **`46.72 s`** (`-25.24%` vs actuated, beating AI by `2.84 s` / `6.08%` clean and on all 5 stress tests). See `results/chandigarh_3x2/FINAL_RESULTS.md`.
+5. **3D Demo, RL Study & Open Dataset (`v8.1` / `v9` / `data-v1.3`)** (`STATUS: published in docs/`):
+   - Zero-CDN roundabout-first Three.js site (`docs/`, under `60 MB`, `docs/data/SHA256SUMS.txt`): Hero = **v8.1 signalised roundabouts** (`26.55 s` vs `29.45 s`, `−9.9%`, 3 days, mostly off-peak, morning peak a tie, evening unconfirmed); secondary = **v4 4-way crossings** (`48.58 s` vs `63.23 s`, `−23.2%`, Safe mode, `v1-capsemantics`). Full offline benchmark in `dataset_release/gridsmith-bench-v1/` (`data-v1.3`, `42.60 MB`).
 
 ## Known Risks & Simplifications
 - Roundabouts are flattened into signalised 4-arm junctions without circulatory weaving or free-left slip lanes.

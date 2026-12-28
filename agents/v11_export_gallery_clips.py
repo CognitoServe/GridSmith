@@ -285,7 +285,7 @@ def main() -> None:
             art_nw_vph=float(op_cfg["arterial_nw_vph"]),
             art_se_vph=float(op_cfg["arterial_se_vph"]),
             cross_arm_vph=float(op_cfg["cross_arm_vph"]),
-            duration_s=960,
+            duration_s=3900,
         )
         fp_op = get_ft_best_val_plan("offpeak")
         ft_op = FixedTimeRoundaboutController(

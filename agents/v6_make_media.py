@@ -1,7 +1,7 @@
-"""Generate docs/social_preview.png (1200x630), docs/preview.mp4 (20s), and docs/preview.gif from real data.
+"""[DEPRECATED — superseded by agents/v8_make_media.py]
+Generate legacy v6 light-slate docs/social_preview.png (1200x630), docs/preview.mp4 (20s), and docs/preview.gif.
 
-Pulls all headline numbers directly from docs/data/claims.json (never hand-typed!).
-Renders exact 10 Hz replay trajectories & true signal heads from docs/data/x_morning_{left,right}.rbz.
+Do not run against current v8+ docs/ — use agents/v8_make_media.py instead.
 """
 
 from __future__ import annotations

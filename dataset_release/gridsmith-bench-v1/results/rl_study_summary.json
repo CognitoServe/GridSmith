@@ -1641,6 +1641,7 @@
     "reason": "E3+E4 consumed 6.59 h of the ~10 h compute budget; skipped E5 cleanly to prioritise full verification and live GitHub Pages publishing."
   },
   "by_the_numbers": {
+    "snapshot_note": "Historical v7 snapshot (2026-12-26). Current repo totals (521 CSVs / 100,158 rows / 5,843 XMLs / 106 tests) are in docs/RESULTS.md.",
     "total_sim_run_rows_logged": 28203,
     "result_csv_files_counted": 156,
     "raw_tripinfo_xml_files_saved": 5876,
@@ -1719,9 +1720,9 @@
     },
     {
       "version": "v4",
-      "title": "Non-AI black-box optimiser beat 3-seed RL",
+      "title": "Optimisation-based black-box search beat 3-seed RL",
       "what_happened": "Once given the exact same tuning freedom on validation seeds, static per-scenario black-box optimisation (GridSmith OAC) beat 3-seed PPO (43.06 s vs 52.69 s optA_only; 49.25 s vs 60.85 s Safe mode; 0/3 RL wins).",
-      "how_caught": "Added equal-freedom non-AI baseline instead of comparing RL only against weak defaults.",
+      "how_caught": "Added equal-freedom optimisation baseline instead of comparing RL only against weak defaults.",
       "fix": "Renamed winning controller honestly to GridSmith OAC (optimised adaptive control) \u2014 never 'AI'.",
       "evidence": {
         "hash": "6e5efa5",
@@ -1758,7 +1759,7 @@
       "title": "Misleading roundabout badges vs non-best FT baseline",
       "what_happened": "Round 3's unified CSV compared roundabouts against ft_retuned_30_120 (31.04 s) instead of best validation FT ft_best_val (28.52 s), producing false 'way better' badges.",
       "how_caught": "v6 Fix Round audit of badge baseline references.",
-      "fix": "Rebuilt claims.json strictly vs ft_best_val (0 roundabout 'way better' rows; FT wins 4/6, ties 2/6) and added tests/test_claims_badges.py to block regressions.",
+      "fix": "Rebuilt claims.json strictly vs ft_best_val (pre-fix v5: 0 roundabout 'way better' rows; FT wins 4/6, ties 2/6) and added tests/test_claims_badges.py to block regressions.",
       "evidence": {
         "hash": "c2a6c27",
         "date": "2026-12-24",

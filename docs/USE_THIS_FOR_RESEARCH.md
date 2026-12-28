@@ -28,7 +28,7 @@ Every controller runs inside the same 1-second safety kernel (`envs/roundabout_e
 Use **`agents/eval_custom_controller.py`** (validation seeds only — never tune on burned test seeds!):
 
 ```bash
-python agents/eval_custom_controller.py --network roundabouts --scenario offpeak --controller bb_opt_v81 --seeds 1120113 1122217 1124319 1126429 1128531
+python agents/eval_custom_controller.py --network roundabouts --scenario offpeak --controller bb_opt_v81 --seeds 1120113,1122217,1124319,1126429,1128531
 ```
 
 Or evaluate an existing Python controller callable (`--spec module:factory_fn`) against `ft_best_val` on the exact same route files. The script reports:
@@ -37,7 +37,7 @@ Or evaluate an existing Python controller callable (`--spec module:factory_fn`) 
 - Paired delta (`candidate - fixed-time`), percent change, win count, and **paired bootstrap 95% CI only when `n >= 10`** (for `n < 10`, prints per-seed values instead).
 
 ## How to Report Results
-1. **Seed hygiene:** register brand-new test seeds in `notes/seed_registry.md` after proving they are unused via `git grep -wE`. Never reuse any burned test seed from `results/seed_registry.csv`.
+1. **Seed hygiene:** register brand-new test seeds in `notes/seed_registry.md` after proving they are unused via `git grep -wE`. Never reuse any burned test seed from `dataset_release/gridsmith-bench-v1/results/seed_registry.csv`.
 2. **Tuning fairness:** tune fixed-time baselines on the same validation seeds with comparable search budget and cycle range.
 3. **Statistics:** use paired comparisons (`n >= 10` for 95% bootstrap CIs; per-seed values when `n < 10`). Report every training seed and `mean ± sd` for learned policies.
 4. **Disqualification rule:** any run with `teleports > 0`, `collisions > 0`, or `safety_violations > 0` cannot be called a win. Report negative results and ties plainly.

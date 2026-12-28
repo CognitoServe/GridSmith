@@ -322,9 +322,9 @@ function drawBoard(ctx, bx, by, bw, bh, geom, stream, tLocal, opts) {
   }
 
   // Top label pill inside board
-  ctx.font = `700 ${Math.round(bw < 520 ? 19 : 22)}px ${SANS}`;
+  ctx.font = `700 ${Math.round(bw < 520 ? 22 : 24)}px ${SANS}`;
   const tw = ctx.measureText(label).width;
-  roundRect(ctx, bx + 18, by + 18, tw + 30, 42, 8);
+  roundRect(ctx, bx + 18, by + 18, tw + 30, 44, 8);
   ctx.fillStyle = 'rgba(11,11,12,0.88)';
   ctx.fill();
   ctx.lineWidth = 1.5;
@@ -332,17 +332,17 @@ function drawBoard(ctx, bx, by, bw, bh, geom, stream, tLocal, opts) {
   ctx.stroke();
   ctx.fillStyle = accent === OAC_COL ? OAC_COL : '#E4E4E7';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, bx + 33, by + 39);
+  ctx.fillText(label, bx + 33, by + 40);
 
   // Bottom live readout pill inside board
   const metricTxt = `${f.cw} stopped · ${f.aw.toFixed(1)} s avg`;
-  ctx.font = `600 ${Math.round(bw < 520 ? 18 : 21)}px ${MONO}`;
+  ctx.font = `600 ${Math.round(bw < 520 ? 22 : 24)}px ${MONO}`;
   const mw = ctx.measureText(metricTxt).width;
-  roundRect(ctx, bx + 18, by + bh - 58, mw + 28, 40, 8);
+  roundRect(ctx, bx + 18, by + bh - 60, mw + 30, 42, 8);
   ctx.fillStyle = 'rgba(11,11,12,0.88)';
   ctx.fill();
   ctx.fillStyle = TXT;
-  ctx.fillText(metricTxt, bx + 32, by + bh - 38);
+  ctx.fillText(metricTxt, bx + 33, by + bh - 39);
 
   ctx.restore();
 }
@@ -363,18 +363,18 @@ function drawTopBar(ctx, W, padX, topY, eyebrow, rightChip) {
   ctx.fillText('GridSmith', padX + 52, topY + 19);
 
   if (eyebrow) {
-    ctx.font = `600 22px ${MONO}`;
+    ctx.font = `600 24px ${MONO}`;
     ctx.fillStyle = OAC_COL;
     ctx.fillText('·  ' + eyebrow, padX + 206, topY + 19);
   }
   if (rightChip) {
-    ctx.font = `600 18px ${MONO}`;
-    const cw = ctx.measureText(rightChip).width + 26;
-    roundRect(ctx, W - padX - cw, topY + 2, cw, 34, 6);
+    ctx.font = `600 22px ${MONO}`;
+    const cw = ctx.measureText(rightChip).width + 28;
+    roundRect(ctx, W - padX - cw, topY, cw, 38, 6);
     ctx.fillStyle = SURF2; ctx.fill();
     ctx.strokeStyle = BORDER; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = MUT;
-    ctx.fillText(rightChip, W - padX - cw + 13, topY + 19);
+    ctx.fillText(rightChip, W - padX - cw + 14, topY + 19);
   }
 }
 
@@ -397,12 +397,12 @@ function drawCaptionBand(ctx, W, H, headline, subline, padX, portrait) {
     y += portrait ? 52 : 54;
   }
   if (subline) {
-    ctx.font = `400 ${portrait ? 27 : 25}px ${SANS}`;
+    ctx.font = `400 ${portrait ? 29 : 26}px ${SANS}`;
     ctx.fillStyle = MUT;
     const sLines = wrapText(ctx, subline, W - padX * 2);
     for (const ln of sLines) {
       ctx.fillText(ln, padX, y + 6);
-      y += portrait ? 36 : 34;
+      y += portrait ? 38 : 35;
     }
   }
 }
@@ -411,8 +411,10 @@ let ASSETS = null;
 
 async function initAssets() {
   const j = (u) => fetch(u).then((r) => r.json());
-  const [claims, meta, heroMeta, netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R] = await Promise.all([
+  const [claims, clipCards, registry, meta, heroMeta, netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R] = await Promise.all([
     j('../docs/data/claims.json'),
+    j('./CLIP_CARDS.json'),
+    j('../docs/data/numbers_registry.json'),
     j('../docs/data/meta.json'),
     j('../docs/data/hero_rb_meta.json'),
     j('../docs/data/network_geom.json'),
@@ -425,6 +427,8 @@ async function initAssets() {
     loadRbz('../docs/data/gal_rb_offpeak_right.rbz'),
     loadRbz('../docs/data/gal_x_evening_left.rbz'),
     loadRbz('../docs/data/gal_x_evening_right.rbz'),
+    loadRbz('./clips/rb_morning_med_left.rbz'),
+    loadRbz('./clips/rb_morning_med_right.rbz'),
     loadRbz('../docs/data/gal_rb_stress11_left.rbz'),
     loadRbz('../docs/data/gal_rb_stress11_right.rbz'),
   ]);
@@ -455,9 +459,12 @@ async function initAssets() {
   const ov = rl.e4_generalisation.overall_60_1h_rl_vs;
   const audited = rl.by_the_numbers.phase_changes_raw_audited + claims.roundabout_v81_audit.total_phase_changes_checked + claims.roundabout_v9_audit.total_phase_changes_checked;
 
+  const cardById = Object.fromEntries(clipCards.clips.map((c) => [c.id, c]));
+  const regById = Object.fromEntries(registry.entries.map((e) => [e.id, e]));
+
   ASSETS = {
-    claims, meta, heroMeta, netGeom, xGeom,
-    heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R,
+    claims, clipCards, cardById, regById, meta, heroMeta, netGeom, xGeom,
+    heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R,
     v657: { idx: vid, startFrame: startV, center: [cX, cY], meta: meta.ride_along_car },
     nums: { rb24, rbMorn, rbOff, x24, xEve, r2M, sj, ov, audited },
   };
@@ -474,7 +481,7 @@ function drawBarPanel(ctx, x, y, w, h, title, subtitle, rows) {
   ctx.font = `700 ${w < 700 ? 28 : 30}px ${SANS}`;
   ctx.fillStyle = TXT;
   ctx.fillText(title, x + 36, y + 32);
-  ctx.font = `400 ${w < 700 ? 20 : 22}px ${SANS}`;
+  ctx.font = `400 ${w < 700 ? 24 : 24}px ${SANS}`;
   ctx.fillStyle = MUT;
   ctx.fillText(subtitle, x + 36, y + 72);
 
@@ -482,7 +489,7 @@ function drawBarPanel(ctx, x, y, w, h, title, subtitle, rows) {
   let ry = y + 132;
   const stepY = Math.min(115, (h - 165) / rows.length);
   for (const r of rows) {
-    ctx.font = `600 ${w < 700 ? 22 : 24}px ${SANS}`;
+    ctx.font = `600 ${w < 700 ? 24 : 24}px ${SANS}`;
     ctx.fillStyle = r.color === OAC_COL ? TXT : MUT;
     ctx.textAlign = 'left';
     ctx.fillText(r.name, x + 36, ry);
@@ -515,7 +522,12 @@ function renderVideoFrame(tSec, W, H) {
   W = virtW; H = virtH;
   const padX = portrait ? 48 : 64;
   const topY = portrait ? 40 : 32;
-  const { netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R, v657, nums } = ASSETS;
+  const { netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R, v657, nums, cardById, regById } = ASSETS;
+  const cXeve = cardById.x_evening;
+  const cV657 = cardById.v_657;
+  const cOff = cardById.rb_offpeak;
+  const cMorn = cardById.rb_morning_med;
+  const cS11 = cardById.rb_stress11;
   const d2Rb = [netGeom.roundabouts.D2.x, netGeom.roundabouts.D2.y];
   const d2X = [xGeom.roundabouts.D2.x, xGeom.roundabouts.D2.y];
 
@@ -538,22 +550,22 @@ function renderVideoFrame(tSec, W, H) {
     }
   };
 
-  if (tSec < 4.0) {
-    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT D2', 'SIMULATION ONLY');
-    drawTwoBoards(netGeom, heroL, heroR, tSec * 1.4, {
-      center: d2Rb, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned fixed-time plan', rightLabel: 'GridSmith OAC',
+  if (tSec < 10.0) {
+    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS');
+    drawTwoBoards(xGeom, xeL, xeR, tSec * 1.6, {
+      center: d2X, span: 195, focusJid: 'D2',
+      leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
     });
     drawCaptionBand(
       ctx, W, H,
-      'Same traffic. Same cars. Two signal plans.',
-      'Real Chandigarh OSM geometry · single-run excerpt (seed 1160113, not the average).',
+      `Same traffic. Crossings evening: ${cXeve.cohort_pct.toFixed(1)}% delay (${cXeve.cohort_wins}).`,
+      `${cXeve.cohort_left_s.toFixed(2)} s → ${cXeve.cohort_right_s.toFixed(2)} s cohort · single-run seed ${cXeve.seed} (${cXeve.full_run_left_s.toFixed(2)} vs ${cXeve.full_run_right_s.toFixed(2)} s, v1-capsemantics).`,
       padX, portrait
     );
-  } else if (tSec < 12.0) {
-    drawTopBar(ctx, W, padX, topY, 'SAME CAR · v_657', 'SINGLE RUN (SEED 1160113)');
-    const tLoc = (tSec - 4.0);
-    const fBase = v657.startFrame / fullL.hz + tLoc * 4.5;
+  } else if (tSec < 13.0) {
+    drawTopBar(ctx, W, padX, topY, `SAME CAR · ${cV657.veh_id}`, `SEED ${cV657.seed} (SINGLE RUN)`);
+    const tLoc = (tSec - 10.0);
+    const fBase = v657.startFrame / fullL.hz + tLoc * 14.0;
     const fCur = Math.min(fullL.totalFrames - 1, Math.floor(fBase * fullL.hz));
     const trailL = [], trailR = [];
     for (let k = Math.max(v657.startFrame, fCur - 220); k <= fCur; k += 8) {
@@ -566,80 +578,68 @@ function renderVideoFrame(tSec, W, H) {
       const bw = W - padX * 2;
       const bh = (availH - gap) / 2;
       drawBoard(ctx, padX, boardsTop, bw, bh, netGeom, fullL, fBase, {
-        center: camC, span: 420, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${v657.meta.left_trip_s} s`,
+        center: camC, span: 420, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailL,
       });
       drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, netGeom, fullR, fBase, {
-        center: camC, span: 420, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${v657.meta.right_trip_s} s`,
+        center: camC, span: 420, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailR,
       });
     } else {
       const bw = (W - padX * 2 - gap) / 2;
       drawBoard(ctx, padX, boardsTop, bw, availH, netGeom, fullL, fBase, {
-        center: camC, span: 480, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${v657.meta.left_trip_s} s`,
+        center: camC, span: 480, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailL,
       });
       drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, netGeom, fullR, fBase, {
-        center: camC, span: 480, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${v657.meta.right_trip_s} s`,
+        center: camC, span: 480, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailR,
       });
     }
     drawCaptionBand(
       ctx, W, H,
-      `Tracking one vehicle: ${v657.meta.left_trip_s} s vs ${v657.meta.right_trip_s} s trip.`,
-      `Wait time ${v657.meta.left_wait_s} s vs ${v657.meta.right_wait_s} s · median trip-diff car, single run (not the average).`,
+      `Same car (${cV657.veh_id}): ${cV657.clip_left_s.toFixed(1)} vs ${cV657.clip_right_s.toFixed(1)} s trip (${cV657.diff_pct.toFixed(1)}%).`,
+      `Wait times equal (${cV657.wait_left_s.toFixed(1)} vs ${cV657.wait_right_s.toFixed(1)} s) · single run (seed ${cV657.seed}, not the average).`,
       padX, portrait
     );
   } else if (tSec < 22.0) {
     drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS');
-    drawTwoBoards(netGeom, opL, opR, (tSec - 12.0) * 1.8, {
+    drawTwoBoards(netGeom, opL, opR, (tSec - 13.0) * 1.8, {
       center: d2Rb, span: 195, focusJid: 'D2',
       leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
     });
     drawCaptionBand(
       ctx, W, H,
-      `Roundabout off-peak: ${nums.rbOff.pct_change.toFixed(1)}% delay (15/15 seeds).`,
-      `${nums.rbOff.ft_s.toFixed(2)} s → ${nums.rbOff.adaptive_s.toFixed(2)} s avg · visual clip is one single run (seed 4235429).`,
+      `Roundabout off-peak: ${cOff.cohort_pct.toFixed(1)}% delay (${cOff.cohort_wins} seeds).`,
+      `${cOff.cohort_left_s.toFixed(2)} s → ${cOff.cohort_right_s.toFixed(2)} s cohort · single-run clip (seed ${cOff.seed}: ${cOff.full_run_left_s.toFixed(2)} vs ${cOff.full_run_right_s.toFixed(2)} s).`,
       padX, portrait
     );
-  } else if (tSec < 30.0) {
-    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS');
-    drawTwoBoards(xGeom, xeL, xeR, (tSec - 22.0) * 1.8, {
-      center: d2X, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
-    });
-    drawCaptionBand(
-      ctx, W, H,
-      `Crossings evening: ${nums.xEve.pct_change.toFixed(1)}% delay (15/15 seeds).`,
-      `${nums.xEve.dr_ft_s.toFixed(2)} s → ${nums.xEve.adaptive_s.toFixed(2)} s avg · single-run clip (seed 2237541, v1-capsemantics).`,
-      padX, portrait
-    );
-  } else if (tSec < 34.0) {
-    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · MORNING PEAK', 'NOT A WIN');
-    drawTwoBoards(netGeom, heroL, heroR, (tSec - 30.0) * 2.0 + 12, {
+  } else if (tSec < 31.0) {
+    drawTopBar(ctx, W, padX, topY, 'MORNING PEAK · MEDIAN SEED', 'NOT A WIN · TIE');
+    drawTwoBoards(netGeom, mmL, mmR, (tSec - 22.0) * 1.8, {
       center: d2Rb, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
+      leftLabel: 'Tuned FT (slightly ahead)', rightLabel: 'GridSmith OAC (v8.1)',
     });
     drawCaptionBand(
       ctx, W, H,
-      'Roundabout morning peak: a tie.',
-      `Fixed-time is level or slightly ahead (+${r1(nums.rbMorn.pct_change)}% round 1, +${r1(nums.r2M.pct_change)}% round 2). Single-run clip.`,
+      `Roundabout morning peak: a tie (+${r1(cMorn.cohort_pct)}% R1, +${r1(nums.r2M.pct_change)}% R2).`,
+      `Median test seed ${cMorn.seed}: ${cMorn.full_run_left_s.toFixed(2)} vs ${cMorn.full_run_right_s.toFixed(2)} s (+${cMorn.single_run_pct.toFixed(1)}%, 0 collapses).`,
       padX, portrait
     );
   } else if (tSec < 38.0) {
     drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE');
-    drawTwoBoards(netGeom, s11L, s11R, (tSec - 34.0) * 2.0, {
+    drawTwoBoards(netGeom, s11L, s11R, (tSec - 31.0) * 2.0, {
       center: d2Rb, span: 195, focusJid: 'D2',
       leftLabel: 'Retuned FT (collapses)', rightLabel: 'Retuned adaptive (collapses)',
     });
     drawCaptionBand(
       ctx, W, H,
       'At 1.1× assumed demand, both plans collapse.',
-      'Ring stays ~9% full; evidence points to entry approaches. Single-run val clip (seed 1126429).',
+      `Ring stays ${cS11.ring_occ_pct.toFixed(1)}% full; evidence points to entry approaches. Val seed ${cS11.seed}.`,
       padX, portrait
     );
-  } else if (tSec < 46.0) {
-    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'FROM CLAIMS.JSON');
+  } else if (tSec < 45.0) {
+    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'BLACK-BOX BEAT PPO');
     const panelH = portrait ? (availH - gap) / 2 : availH * 0.88;
     const panelY = portrait ? boardsTop : boardsTop + (availH - panelH) * 0.5;
     const panelW = portrait ? W - padX * 2 : (W - padX * 2 - gap) / 2;
@@ -656,7 +656,7 @@ function renderVideoFrame(tSec, W, H) {
     const p2y = portrait ? panelY + panelH + gap : panelY;
     drawBarPanel(ctx, p2x, p2y, panelW, panelH,
       'Unseen 1 h demand (60 runs)',
-      'RL beat tuned FT (−16.8%), lost to optimiser (+19.5%)',
+      `RL beat FT (${nums.ov.dr_ft_mix.pct_change.toFixed(1)}%), lost to OAC (+${nums.ov.bb_opt_mix.pct_change.toFixed(1)}%)`,
       [
         { name: 'GridSmith OAC (mixed)', val: nums.ov.bb_opt_mix.ref_mean_s, valTxt: `${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} s`, color: OAC_COL },
         { name: 'GridSmith-RL (PPO)', val: nums.ov.bb_opt_mix.rl_mean_s, valTxt: `${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s`, color: RL_COL },
@@ -666,7 +666,7 @@ function renderVideoFrame(tSec, W, H) {
     drawCaptionBand(
       ctx, W, H,
       'Black-box search beat PPO on unseen demand.',
-      'Parameter sharing eliminated all 6 joint-PPO collapses, but OAC beat RL 64.81 s vs 77.47 s.',
+      `Sharing eliminated all 6 collapses, but OAC beat RL ${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} vs ${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s.`,
       padX, portrait
     );
   } else {
@@ -684,9 +684,8 @@ function renderVideoFrame(tSec, W, H) {
     ctx.fillStyle = MUT;
     ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 10 : 18));
 
-    // Headline pair strip
-    const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1) · 3 simulated days`;
-    ctx.font = `600 ${portrait ? 24 : 26}px ${SANS}`;
+    const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1, evening unconfirmed) · 3 simulated days`;
+    ctx.font = `600 ${portrait ? 26 : 26}px ${SANS}`;
     const pl = wrapText(ctx, pillTxt, W - padX * 2);
     let py = centerY + (portrait ? 86 : 82);
     ctx.fillStyle = TXT;
@@ -729,7 +728,7 @@ function renderCover(W, H) {
 
   ctx.font = `500 15px ${MONO}`;
   ctx.fillStyle = MUT;
-  ctx.fillText('Not validated against real Chandigarh data · Single-run excerpt (seed 1160113) · cognitoserve.github.io/GridSmith/', 52, 570);
+  ctx.fillText('Simulation only · 18-min mixed excerpt (seed 1160113, morning peak is a tie) · cognitoserve.github.io/GridSmith/', 52, 570);
 }
 
 window.__GS_STAGE__ = { initAssets, renderVideoFrame, renderCover };

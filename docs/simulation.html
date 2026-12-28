@@ -285,6 +285,7 @@
   th { color: var(--text); font-weight: 600; }
   td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .tag-wb { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: #0F241A; color: #6EE7A8; }
+  .tag-unconf { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: #1F1F24; color: #D4D4D8; border: 1px solid #323238; }
   .tag-no { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: var(--surface-2); color: var(--muted); }
   .tag-loss { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 14px; background: #2A1214; color: #FF8A80; }
   .lim-list { text-align: left; font-size: 15px; color: var(--muted); line-height: 24px; padding-left: 20px; }
@@ -526,6 +527,7 @@ import {
 function badgeHtml(verdict) {
   if (verdict === 'way better') return `<span class="tag-wb">${verdict}</span>`;
   if (verdict.includes('FT wins') || verdict.includes('disqualified')) return `<span class="tag-loss">${verdict}</span>`;
+  if (verdict.includes('unconfirmed')) return `<span class="tag-unconf">${verdict}</span>`;
   return `<span class="tag-no">${verdict}</span>`;
 }
 function fmtCi(ci) { return ci ? `[${ci[0] >= 0 ? '+' : ''}${ci[0].toFixed(2)}, ${ci[1] >= 0 ? '+' : ''}${ci[1].toFixed(2)}]` : '—'; }
@@ -536,7 +538,9 @@ function fmtCiOrDays(r) {
 function fmtPctForRow(r) {
   const isN3 = /n=3\b/.test(r.label || '');
   const d = isN3 ? 1 : 2;
-  return `${r.pct_change >= 0 ? '+' : '−'}${Math.abs(r.pct_change).toFixed(d)}%`;
+  const f = Math.pow(10, d);
+  const rounded = (Math.round((Math.abs(r.pct_change) + 1e-9) * f) / f).toFixed(d);
+  return `${r.pct_change >= 0 ? '+' : '−'}${rounded}%`;
 }
 const DISPLAY_LABELS = {
   '24 h headline (optA_only default, n=3)': '24 h day (default recall)',
@@ -918,9 +922,11 @@ function renderAt(tSec, nowMs) {
   document.getElementById('clock').textContent = `${fmtTime(playTimeSec)} / ${fmtTime(curMeta.total_s)}`;
   if (nowMs === 0 || nowMs - lastMmPaint >= 100) {
     lastMmPaint = nowMs;
-    runSumL += rl.frame.aw; runSumR += rr.frame.aw; runCnt++;
-    document.getElementById('l-run').textContent = `Run avg: ${(runSumL / runCnt).toFixed(1)} s`;
-    document.getElementById('r-run').textContent = `Run avg: ${(runSumR / runCnt).toFixed(1)} s`;
+    if (playing || runCnt === 0) {
+      runSumL += rl.frame.aw; runSumR += rr.frame.aw; runCnt++;
+      document.getElementById('l-run').textContent = `Run avg: ${(runSumL / runCnt).toFixed(1)} s`;
+      document.getElementById('r-run').textContent = `Run avg: ${(runSumR / runCnt).toFixed(1)} s`;
+    }
     drawMinimapSide('left', left, leftData, fIdx);
     drawMinimapSide('right', right, rightData, fIdx);
   }
@@ -966,7 +972,7 @@ document.querySelectorAll('.cam').forEach(b => b.onclick = () => setCam(b.datase
 document.getElementById('sel-rb').onchange = (e) => { if (e.target.value) setCam('rb', e.target.value); };
 document.getElementById('sel-qual').onchange = (e) => { left.setQuality(e.target.value); right.setQuality(e.target.value); };
 document.getElementById('btn-ride').onclick = () => setCam('ride');
-document.querySelectorAll('.jump').forEach(b => b.onclick = () => { playTimeSec = (curMeta.key_moments[b.dataset.jump] || 0) / curMeta.hz; });
+document.querySelectorAll('.jump').forEach(b => b.onclick = () => { playTimeSec = (curMeta.key_moments[b.dataset.jump] || 0) / curMeta.hz; runSumL = 0; runSumR = 0; runCnt = 0; });
 window.addEventListener('resize', () => { left.resize(); right.resize(); });
 
 const camCycle = ['tilt', 'top', 'drone'];

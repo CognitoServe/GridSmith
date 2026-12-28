@@ -21,6 +21,7 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 def main() -> None:
     c = json.loads(CLAIMS_PATH.read_text(encoding="utf-8"))
+    reg = {e["id"]: e for e in json.loads((ROOT / "docs" / "data" / "numbers_registry.json").read_text(encoding="utf-8"))["entries"]}
     x24 = next(r for r in c["crossings_table"] if "optA_m6_180 max-safety" in r["label"])
     rb24 = next(r for r in c["roundabouts_table"] if "24 h" in r["label"])
     rb_morn = next(r for r in c["roundabouts_table"] if "Normal Morning" in r["label"])
@@ -160,7 +161,7 @@ def main() -> None:
     <ul>
       <li>Dakshin Marg &amp; Udyog Path geometry from OpenStreetMap.</li>
       <li>Hard safety shield: <strong>4 s</strong> yellow, <strong>2 s</strong> all-red, <strong>8–60 s</strong> green, no conflicts.</li>
-      <li><strong>GridSmith OAC:</strong> rule-based adaptive control tuned by search (not AI).</li>
+      <li><strong>GridSmith OAC:</strong> optimisation-based adaptive control, not a learned policy.</li>
       <li><strong>GridSmith-RL:</strong> experimental shared PPO policy.</li>
     </ul>
   </div>
@@ -188,7 +189,7 @@ def main() -> None:
     <div class="big-num">{x24['pct_change']:.1f}%</div>
     <p><strong>{x24['dr_ft_s']:.2f} s → {x24['adaptive_s']:.2f} s</strong> in Safe mode (3 simulated days).</p>
     <div class="card">
-      <p>Fixing a weak fixed-time baseline cut the claim from <strong>~−59%</strong> to <strong>~−23%</strong> (91.99&nbsp;→&nbsp;63.23&nbsp;s).</p>
+      <p>Early R4 <strong>{reg['early_raw_claim_pct']['value']:.1f}%</strong> (default recall vs 106.1&nbsp;s FT). After parity ({pp['legacy_ft_24h_s']:.2f}&nbsp;→&nbsp;{pp['dual_ring_ft_24h_s']:.2f}&nbsp;s), Safe mode is <strong>{x24['pct_change']:.1f}%</strong>.</p>
     </div>
   </div>
   <div class="foot"><span>Safe mode (+15.6% cost)</span><span>v1-capsemantics</span></div>
@@ -214,7 +215,7 @@ def main() -> None:
     <h2>Where adaptive control did not win.</h2>
     <ul>
       <li class="is-grey"><strong>Morning peak tie:</strong> fixed-time matched or beat OAC (+{r1(rb_morn['pct_change'])}% R1, +{r1(r2m['pct_change'])}% R2).</li>
-      <li class="is-grey"><strong>1.1× demand:</strong> both roundabout plans collapse (~9% ring full).</li>
+      <li class="is-grey"><strong>1.1× demand:</strong> both roundabout plans collapse (ring {reg['rb_11x_ring_occ_pct']['value']:.1f}% full).</li>
       <li class="is-grey"><strong>90% crossings sweep:</strong> gain shrinks to <strong>{sw90['pct_change']:.1f}%</strong>.</li>
     </ul>
   </div>
@@ -242,7 +243,7 @@ def main() -> None:
     <div class="big-num is-white">3,506</div>
     <p>evaluation runs with networks, safety audits, replays, and a pandas-only notebook.</p>
     <div class="card">
-      <p>Excludes 28,203 tuning runs. <strong>ODbL-1.0</strong> geometry · <strong>MIT</strong> code · tag <strong>data-v1.2</strong>.</p>
+      <p>Excludes tuning and exploration runs. <strong>ODbL-1.0</strong> geometry · <strong>MIT</strong> code · tag <strong>data-v1.3</strong>.</p>
     </div>
   </div>
   <div class="foot"><span>Zero SUMO needed</span><span>Reproducible</span></div>
@@ -272,13 +273,13 @@ def main() -> None:
 Minimum body text size: `38 px` (`28.5 pt`) on `1080×1350` slides. All numbers generated from `docs/data/claims.json`.
 
 1. **Slide 1 (Hook):** Dark cover slide titled "Same traffic. Two signal systems." asking whether adaptive traffic-signal control beats a well-tuned fixed-time plan. States simulation only using Chandigarh OpenStreetMap road geometry with synthetic demand, not real data.
-2. **Slide 2 (What I built):** Lists the 6-junction grid (4-way crossings and signalised roundabouts), hard safety shield (4 s yellow, 2 s all-red, 8–60 s green, no conflicts), GridSmith OAC (rule-based adaptive control tuned by search, not AI), and experimental GridSmith-RL shared PPO policy.
+2. **Slide 2 (What I built):** Lists the 6-junction grid (4-way crossings and signalised roundabouts), hard safety shield (4 s yellow, 2 s all-red, 8–60 s green, no conflicts), GridSmith OAC (optimisation-based adaptive control, not a learned policy), and experimental GridSmith-RL shared PPO policy.
 3. **Slide 3 (Fair test):** Large number 0 safety violations across {aud_str} checked signal changes. Notes comparable crossings tuning budgets ({pp['equal_budget_evals_dr_ft']} vs {pp['equal_budget_evals_bb_opt']} evaluations), fresh seeds run once, and backlog-inclusive delay.
-4. **Slide 4 (Crossings):** Big figure {x24['pct_change']:.1f}% delay on 4-way crossings over 24 h ({x24['dr_ft_s']:.2f} s to {x24['adaptive_s']:.2f} s, Safe mode, 3 simulated days). Notes fixing a weak fixed-time baseline cut the claim from roughly -59% to -23% (91.99 s to 63.23 s).
+4. **Slide 4 (Crossings):** Big figure {x24['pct_change']:.1f}% delay on 4-way crossings over 24 h ({x24['dr_ft_s']:.2f} s to {x24['adaptive_s']:.2f} s, Safe mode, 3 simulated days). Notes early Round 4 default recall vs legacy 106.06 s FT was {reg['early_raw_claim_pct']['value']:.1f}%; after adding lead-lag parity ({pp['legacy_ft_24h_s']:.2f} s to {pp['dual_ring_ft_24h_s']:.2f} s), Safe mode is {x24['pct_change']:.1f}%.
 5. **Slide 5 (Roundabouts):** Big figure {rb24['pct_change']:.1f}% delay on signalised roundabouts over 24 h ({rb24['ft_s']:.2f} s to {rb24['adaptive_s']:.2f} s, v8.1, 3 simulated days). Off-peak {rb_off['pct_change']:.1f}% (15/15); evening {rb_eve['pct_change']:.1f}% marked unconfirmed after a post-test 80 s fixed-time scan was ~4% better.
-6. **Slide 6 (Honest failures):** Lists roundabout morning peak tie (+{r1(rb_morn['pct_change'])}% round 1, +{r1(r2m['pct_change'])}% round 2), both plans collapsing at 1.1× assumed demand (~9% ring full), and crossings 90% sweep shrinking to {sw90['pct_change']:.1f}%.
+6. **Slide 6 (Honest failures):** Lists roundabout morning peak tie (+{r1(rb_morn['pct_change'])}% round 1, +{r1(r2m['pct_change'])}% round 2), both plans collapsing at 1.1× assumed demand (ring {reg['rb_11x_ring_occ_pct']['value']:.1f}% full), and crossings 90% sweep shrinking to {sw90['pct_change']:.1f}%.
 7. **Slide 7 (RL study):** Crossings RL findings: shared PPO beat joint PPO ({sj['shared_bl_mean_s']:.2f} s vs {sj['joint_bl_mean_s']:.2f} s, 0 vs 6 collapses), residual RL matched OAC on validation ({e3_res['mean_val_bl_s']:.2f} s vs {e3_ref:.2f} s), unseen 1 h RL beat FT ({ov['dr_ft_mix']['pct_change']:.1f}%) but lost to OAC (+{ov['bb_opt_mix']['pct_change']:.1f}%), and failed 24 h ({h24['means']['rl_randmix_3seed']['bl_s']:.1f} s vs {h24['means']['bb_opt_mix']['bl_s']:.1f} s).
-8. **Slide 8 (Open dataset):** GridSmith-Bench v1 (tag data-v1.2): 3,506 evaluation runs (excludes 28,203 tuning runs), networks, safety audits, replays, and an offline pandas-only notebook under ODbL-1.0 / MIT.
+8. **Slide 8 (Open dataset):** GridSmith-Bench v1 (tag data-v1.3): 3,506 evaluation runs (excludes tuning and exploration runs), networks, safety audits, replays, and an offline pandas-only notebook under ODbL-1.0 / MIT.
 9. **Slide 9 (Links & disclaimer):** Links to cognitoserve.github.io/GridSmith/ and github.com/CognitoServe/GridSmith, noting it is not real Chandigarh data, with no pedestrians or lane-less filtering.
 """
     OUT_ALT.write_text(alt_md, encoding="utf-8")

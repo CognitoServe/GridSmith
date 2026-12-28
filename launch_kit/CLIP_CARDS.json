@@ -1,0 +1,133 @@
+{
+  "_meta": {
+    "description": "Ground-truth clip card numbers for launch_kit video & assertions.",
+    "sources": [
+      "docs/data/claims.json",
+      "docs/data/gallery_meta.json",
+      "docs/data/meta.json",
+      "results/v81_roundabouts/fresh_test_all_runs.csv"
+    ]
+  },
+  "clips": [
+    {
+      "id": "x_evening",
+      "scene_window_s": [
+        0.0,
+        10.0
+      ],
+      "label_kind": "win",
+      "seed": 2237541,
+      "full_run_left_s": 65.1,
+      "full_run_right_s": 54.41,
+      "clip_left_s": 67.1,
+      "clip_right_s": 55.5,
+      "clip_left_cw_end": 77,
+      "clip_right_cw_end": 46,
+      "cohort_left_s": 81.55,
+      "cohort_right_s": 60.55,
+      "cohort_pct": -25.75,
+      "cohort_wins": "15/15"
+    },
+    {
+      "id": "v_657",
+      "scene_window_s": [
+        10.0,
+        13.0
+      ],
+      "label_kind": "trip_pair",
+      "seed": 1160113,
+      "veh_id": "v_657",
+      "clip_left_s": 99.3,
+      "clip_right_s": 97.0,
+      "wait_left_s": 18.2,
+      "wait_right_s": 18.3,
+      "diff_s": -2.3,
+      "diff_pct": -2.3
+    },
+    {
+      "id": "rb_offpeak",
+      "scene_window_s": [
+        13.0,
+        22.0
+      ],
+      "label_kind": "win",
+      "seed": 4235429,
+      "full_run_left_s": 14.38,
+      "full_run_right_s": 12.42,
+      "clip_left_s": 13.5,
+      "clip_right_s": 10.6,
+      "cohort_left_s": 14.624,
+      "cohort_right_s": 12.737,
+      "cohort_pct": -12.9,
+      "cohort_wins": "15/15"
+    },
+    {
+      "id": "rb_morning_med",
+      "scene_window_s": [
+        22.0,
+        31.0
+      ],
+      "label_kind": "tie",
+      "seed": 4216429,
+      "full_run_left_s": 39.02,
+      "full_run_right_s": 40.55,
+      "single_run_pct": 3.9,
+      "clip_left_s": 22.7,
+      "clip_right_s": 21.7,
+      "clip_left_cw_end": 43,
+      "clip_right_cw_end": 25,
+      "cohort_left_s": 37.272,
+      "cohort_right_s": 37.736,
+      "cohort_pct": 1.25,
+      "cohort_wins": "7/15",
+      "left": {
+        "file": "rb_morning_med_left.rbz",
+        "frames": 300,
+        "hz": 10,
+        "raw_kb": 71.0,
+        "gz_kb": 33.5,
+        "sha256": "614e00d34e1c36fb91256f02c48f1ed437ca3e9fef1d0b23546236602b59357d",
+        "mean_veh_in_view": 22.2,
+        "max_veh_in_view": 28,
+        "start_aw_s": 22.6,
+        "end_aw_s": 22.7,
+        "start_cw": 54,
+        "end_cw": 43,
+        "teleports": 0,
+        "collisions": 0,
+        "safety_violations": 0
+      },
+      "right": {
+        "file": "rb_morning_med_right.rbz",
+        "frames": 300,
+        "hz": 10,
+        "raw_kb": 58.3,
+        "gz_kb": 30.4,
+        "sha256": "7987cc6ac2225881752c2ee024979e0b9c979497de70a161801f17fe94408be1",
+        "mean_veh_in_view": 17.9,
+        "max_veh_in_view": 25,
+        "start_aw_s": 21.4,
+        "end_aw_s": 21.7,
+        "start_cw": 36,
+        "end_cw": 25,
+        "teleports": 0,
+        "collisions": 0,
+        "safety_violations": 0
+      }
+    },
+    {
+      "id": "rb_stress11",
+      "scene_window_s": [
+        31.0,
+        38.0
+      ],
+      "label_kind": "collapse",
+      "seed": 1126429,
+      "full_run_left_s": 59.02,
+      "full_run_right_s": 59.61,
+      "clip_left_s": 27.4,
+      "clip_right_s": 29.1,
+      "ring_occ_pct": 9.4
+    }
+  ]
+}

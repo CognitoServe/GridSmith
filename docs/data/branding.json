@@ -11,13 +11,13 @@
   "internal_mapping": [
     {
       "display_name": "GridSmith",
-      "internal_id": "Traffic_Management (v6.2)",
+      "internal_id": "Traffic_Management (v8.1 / v9)",
       "role": "Project & interactive 3D replay"
     },
     {
       "display_name": "GridSmith OAC (Optimised Adaptive Control)",
-      "internal_id": "bb_opt_coord_actuated / bb_opt_widened",
-      "role": "Non-AI black-box-optimised adaptive controller (crossings / roundabouts)"
+      "internal_id": "bb_opt_coord_actuated (crossings) / bb_opt_v81 (roundabouts)",
+      "role": "Optimisation-based adaptive controller (black-box search, not a learned policy)"
     },
     {
       "display_name": "Safe mode",

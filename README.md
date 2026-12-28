@@ -53,7 +53,7 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 ## What I Learned
 
 **Engineering**
-- A weak baseline makes any controller look great: giving fixed-time proper lead-lag phases cut its delay from `91.99 s` to `63.23 s`; my first crossings claim was about `-59%`, and fixing the baseline cut it to about `-23%` (`-23.2%` in Safe mode).
+- A weak baseline makes any controller look great: in Round 4, `optA_only` vs legacy 4-phase FT (`106.06 s`) looked like **`−59.4%`**; adding lead-lag parity cut the `24 h` FT baseline (`91.99 s` → `63.23 s`), and Safe mode (`48.58 s` vs `63.23 s`) is **`−23.2%`**.
 - My first roundabout controller lost (`+8.9%`) until I found a one-second off-by-one in controller timing, a missed short-cycle range off-peak, and opposite entries being staggered, then verified equality with fixed-time (`0.000 s` on `30/30` validation runs) before re-testing.
 - A second improvement round (`v9`) did not beat `v8.1`, so I kept `v8.1` and disclosed `2` test rounds.
 
@@ -69,11 +69,11 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 ## What This Does Not Show
 - Real-world Chandigarh congestion, travel-time savings, or live deployment readiness.
 - Pedestrian crossings or lane-less two-wheeler/auto filtering (lane-based driving only).
-- Consistent morning-peak gains on roundabouts (both plans collapse at `1.1×` demand; the evidence points to the entry approaches, not the ring, as the limit — not directly measured).
+- Consistent morning-peak gains on roundabouts (both plans collapse at `1.1×` demand with the ring `9.4%` full; the evidence points to the entry approaches, not the ring, as the limit — not directly measured).
 - That RL beats a well-tuned adaptive optimiser.
 
 ## Dataset (`GridSmith-Bench v1`)
-- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.2`).
+- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.3`).
 - Contains `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline notebook.
 - Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files are from pre-fix `v5` (results tables include `v8.1`).
 - Building your own controller? See [docs/USE_THIS_FOR_RESEARCH.md](docs/USE_THIS_FOR_RESEARCH.md).
@@ -102,5 +102,5 @@ python agents/v5_export_docs_replay.py --demo-ctrl bb_opt_v81 --seed 1160113 --t
 ```
 
 ## Licence & Citation
-- **Code:** [MIT License](LICENSE) · **Map geometry:** © OpenStreetMap contributors ([ODbL](https://opendatabasecommons.org/licenses/odbl/)) · **Simulator:** Eclipse SUMO (EPL-2.0) · **3D / Fonts:** Three.js (MIT), Geist (OFL 1.1).
+- **Code:** [MIT License](LICENSE) · **Map geometry:** © OpenStreetMap contributors ([ODbL](https://opendatacommons.org/licenses/odbl/)) · **Simulator:** Eclipse SUMO (EPL-2.0) · **3D / Fonts:** Three.js (MIT), Geist (OFL 1.1).
 - Cite via [CITATION.cff](CITATION.cff).

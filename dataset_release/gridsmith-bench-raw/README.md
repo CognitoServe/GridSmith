@@ -2,7 +2,7 @@
 
 > Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the "current-style" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.
 
-The full project history contains **`5,684` raw SUMO `tripinfo.xml` files** (`5,841` total `.xml` under `results/`, several gigabytes uncompressed). They are **not** bundled inside the core `gridsmith-bench-v1` dataset.
+The full project history contains **`5,686` raw SUMO `tripinfo.xml` files** (`5,843` total `.xml` under `results/`, several gigabytes uncompressed). They are **not** bundled inside the core `gridsmith-bench-v1` dataset.
 
 To regenerate any run's raw XML locally:
 1. Clone `https://github.com/CognitoServe/GridSmith` and install Eclipse SUMO `1.29.0`.

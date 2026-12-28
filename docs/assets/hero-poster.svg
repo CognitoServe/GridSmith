@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-label="Isometric comparison of GridSmith real Chandigarh 3x2 road network during morning rush">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-label="Isometric comparison of GridSmith Chandigarh-style 3x2 road geometry during morning rush">
 <defs>
   <radialGradient id="glowL" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#8A8A90" stop-opacity="0.16"/><stop offset="100%" stop-color="#0B0B0C" stop-opacity="0"/></radialGradient>
   <radialGradient id="glowR" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FF6A1A" stop-opacity="0.22"/><stop offset="100%" stop-color="#0B0B0C" stop-opacity="0"/></radialGradient>

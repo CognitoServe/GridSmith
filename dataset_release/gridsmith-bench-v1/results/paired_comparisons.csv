@@ -1,11 +1,11 @@
 comparison_id,network,label,baseline,candidate,n,baseline_mean_s,candidate_mean_s,mean_delta_s,pct_change,ci95_lo_s,ci95_hi_s,wins,bad_events,verdict
-cross_1,chandigarh_3x2,"24 h headline (optA_only default, n=3)",dr_ft,bb_opt_coord_actuated,3,63.23,42.02,-21.21,-33.55,,,3/3,0,way better
+cross_1,chandigarh_3x2,"24 h headline (optA_only default, n=3)",dr_ft,bb_opt_coord_actuated,3,63.23,42.02,-21.21,-33.55,,,3/3,0,"not recommended, see Safe mode"
 cross_2,chandigarh_3x2,"24 h headline (optA_m6_180 max-safety, n=3)",dr_ft,bb_opt_coord_actuated,3,63.23,48.58,-14.65,-23.16,,,3/3,0,way better
 cross_3,chandigarh_3x2,"Normal Morning (m6_180, n=15)",dr_ft,bb_opt_coord_actuated,15,72.89,64.86,-8.03,-11.02,-9.638,-6.373,15/15,0,way better
 cross_4,chandigarh_3x2,"Normal Evening (m6_180, n=15)",dr_ft,bb_opt_coord_actuated,15,81.55,60.55,-21.0,-25.75,-23.133,-18.911,15/15,0,way better
 cross_5,chandigarh_3x2,"Normal Off-Peak (m6_180, n=15)",dr_ft,bb_opt_coord_actuated,15,39.59,33.47,-6.12,-15.47,-6.755,-5.506,15/15,0,way better
 cross_6,chandigarh_3x2,"Random ±25% Morning (m6_180, n=10)",dr_ft,bb_opt_coord_actuated,10,71.91,61.04,-10.87,-15.11,-13.27,-8.104,10/10,0,way better
-cross_7,chandigarh_3x2,"Random ±25% Evening (m6_180, n=10)",dr_ft,bb_opt_coord_actuated,10,91.35,62.21,-29.14,-31.9,-39.845,-20.455,10/10,0,way better
+cross_7,chandigarh_3x2,"Random ±25% Evening (m6_180, n=10)",dr_ft,bb_opt_coord_actuated,10,91.35,62.21,-29.14,-31.9,-39.845,-20.455,10/10,1,disqualified (bad events)
 cross_sweep_1,chandigarh_3x2,Demand sweep scale=0.50 (morning),dr_ft,bb_opt_coord_actuated_m6_180,10,65.04,46.33,-18.71,-28.76,-26.04,-12.57,10/10,0,way better
 cross_sweep_2,chandigarh_3x2,Demand sweep scale=0.65 (morning),dr_ft,bb_opt_coord_actuated_m6_180,10,67.15,55.58,-11.57,-17.23,-12.908,-10.282,10/10,0,way better
 cross_sweep_3,chandigarh_3x2,Demand sweep scale=0.75 (morning),dr_ft,bb_opt_coord_actuated_m6_180,10,74.06,62.19,-11.87,-16.02,-13.484,-10.076,10/10,0,way better

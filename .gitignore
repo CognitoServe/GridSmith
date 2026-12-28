@@ -41,3 +41,4 @@ Thumbs.db
 # Ephemeral launch-kit scratch copies (source lives in dataset_release/gridsmith-bench-v1/)
 launch_kit/kaggle_upload/
 launch_kit/_verify_frames/
+launch_kit/gridsmith-bench-v1.zip*

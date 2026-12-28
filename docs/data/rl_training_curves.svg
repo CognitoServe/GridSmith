@@ -23,5 +23,5 @@
 <rect x="300" y="239" width="450" height="16" rx="4" fill="#18181B"/>
 <rect x="300" y="239" width="239.8" height="16" rx="4" fill="#8A8A90"/>
 <text x="762" y="251" fill="#A1A1A6" font-family="Geist Mono, ui-monospace, Consolas, monospace" font-size="12.5" font-weight="600">37.11 s</text>
-<text x="24" y="310" fill="#71717A" font-family="Inter, Geist, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5">Source: docs/data/claims.json (rl_study.e2_training_evidence). Roundabout RL rows are pre-v8.1; simulation only.</text>
+<text x="24" y="310" fill="#71717A" font-family="Inter, Geist, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5">Note: Shared PPO uses bl_delay_s; Joint PPO uses avg_waiting_time_s (pre-s2b val) — different metrics. Roundabout RL is pre-v8.1.</text>
 </svg>

@@ -46,7 +46,7 @@ def main() -> None:
 This notebook works **completely offline** using only `pandas`, `matplotlib`, and Python's standard library.
 It verifies the headline comparisons from `results/runs.csv` and `results/paired_comparisons.csv`, checks the raw-SUMO safety audit totals, and draws **3 simple charts** in plain language.
 
-*Important note:* `results/runs.csv` is the **evaluation set** (3,506 validation and test runs). The 28,203 tuning and exploration evaluations are not included.
+*Important note:* `results/runs.csv` is the **evaluation set** (3,506 validation and test runs); it excludes tuning and exploration runs.
 """,
             "cell-00-intro",
         ),
@@ -77,7 +77,9 @@ audit = pd.read_csv(DATA / 'results' / 'safety_audit.csv')
 claims = json.loads((DATA / 'results' / 'claims.json').read_text(encoding='utf-8'))
 
 print(f'Evaluation runs: {len(runs):,} | Paired rows: {len(paired)} | Networks: {sorted(runs.network.unique())}')
-print(f'Raw safety audit: {int(audit.safety_violations.sum())} violations across {int(audit.runs_audited.sum())} audited runs')
+tls_aud = audit[audit['audit_type'] == 'raw_tls_transitions']
+xml_aud = audit[audit['audit_type'] == 'xml_metric_recompute']
+print(f'Raw TLS signal audit: {int(tls_aud.safety_violations.sum())} violations across {int(tls_aud.runs_audited.sum())} audited runs ({int(tls_aud.phase_changes_audited.sum()):,} changes); XML recompute checks: {int(xml_aud.runs_audited.sum())} runs')
 """,
             "cell-01-load",
         ),
@@ -175,21 +177,32 @@ fig, ax = plt.subplots(figsize=(8.6, 4.4))
 x = range(len(sc_labels))
 w = 0.36
 ax.bar([i - w/2 for i in x], sc_ft, width=w, color=FT_COL, label='Tuned fixed-time plan')
-ax.bar([i + w/2 for i in x], sc_ad, width=w, color=OAC_COL, label='GridSmith OAC (v8.1)')
+from matplotlib.patches import Patch
+oac_cols = ['#52525B', '#52525B', OAC_COL]
+bars_ad = ax.bar([i + w/2 for i in x], sc_ad, width=w, color=oac_cols, edgecolor='#232326', linewidth=0.9)
+bars_ad[1].set_hatch('///')
+ax.legend(
+    handles=[
+        Patch(facecolor=FT_COL, label='Tuned fixed-time plan'),
+        Patch(facecolor=OAC_COL, label='GridSmith OAC (way better)'),
+        Patch(facecolor='#52525B', hatch='///', edgecolor='#232326', label='GridSmith OAC (tie / unconfirmed)'),
+    ],
+    frameon=False,
+)
 for i, fv, av, p in zip(x, sc_ft, sc_ad, sc_pct):
+    txt_col = OAC_COL if i == 2 else MUT
     ax.text(i - w/2, fv + 0.8, f'{fv:.1f}s', ha='center', fontsize=9.5, color=MUT)
-    ax.text(i + w/2, av + 0.8, f'{av:.1f}s\\n({p:+.1f}%)', ha='center', fontsize=9.5, fontweight='bold', color=OAC_COL)
+    ax.text(i + w/2, av + 0.8, f'{av:.1f}s\\n({p:+.1f}%)', ha='center', fontsize=9.5, fontweight='bold', color=txt_col)
 ax.set_xticks(list(x))
 ax.set_xticklabels(sc_labels, fontsize=10.5)
 ax.set_ylim(0, max(sc_ft) * 1.25)
 ax.set_ylabel('Average backlog-inclusive delay (s)')
 ax.set_title('Roundabouts by Time of Day (15 fresh seeds per scenario)', fontsize=13, fontweight='bold', pad=12)
-ax.legend(frameon=False)
 ax.grid(axis='y', color='#232326', linewidth=0.8)
 ax.set_axisbelow(True)
 fig.tight_layout()
 plt.show()
-print('*Caption: Post-test scan found an 80 s evening fixed-time cycle ~4% better than the 90 s plan tested; no evening win claimed.')
+print('*Caption: Post-test scan found an 80 s evening fixed-time cycle ~4% better than the 90 s plan tested; marked unconfirmed, no evening win claimed.')
 """,
             "cell-07-c2-code",
         ),

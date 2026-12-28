@@ -470,6 +470,7 @@
     document.getElementById('hero-right-run').textContent = `Full 24 h: ${rb24.adaptive_s.toFixed(2)} s`;
 
     const rbMorn = claims.roundabouts_table.find((r) => r.label.includes('Normal Morning'));
+    const rbEve = claims.roundabouts_table.find((r) => r.label.includes('Normal Evening'));
     const rbOff = claims.roundabouts_table.find((r) => r.label.includes('Normal Off-Peak'));
     const rb24Days = `${rb24.wins.replace('/', ' of ')} days`;
     const x24Days = `${x24.wins.replace('/', ' of ')} days`;
@@ -496,7 +497,7 @@
       barRowHtml('GridSmith OAC (v8.1)', rb24.adaptive_s, rbMax, 'is-oac') +
       barRowHtml('Tuned fixed-time plan', rb24.ft_s, rbMax, 'is-ft', true) +
       `</div>` +
-      `<p class="compare-takeaway">${claims.roundabout_test_rounds.morning_peak_note.replace(/^f/, 'F')}. In round 2, 1 of 15 morning runs jammed for GridSmith; 0 of 15 jammed for the tuned fixed-time plan. ${r2v81.label} (${r2v81.pct_change.toFixed(1)}%, ${r2v81.days}, not pooled). ${claims.roundabout_test_rounds.collapse_note}</p>` +
+      `<p class="compare-takeaway">${claims.roundabout_test_rounds.morning_peak_note.replace(/^f/, 'F')}; evening (${rbEve.pct_change.toFixed(1)}%, ${rbEve.wins}) is <strong>${rbEve.verdict}</strong>. In round 2, 1 of 15 morning runs jammed for GridSmith; 0 of 15 for FT. ${r2v81.label} (${r2v81.pct_change.toFixed(1)}%, ${r2v81.days}, not pooled). ${claims.roundabout_test_rounds.collapse_note}</p>` +
       `<p class="compare-foot">Fresh seeds never used for tuning. <a href="./research.html#roundabouts">What the diagnosis found</a>.</p>` +
       `</article>`;
 
@@ -555,12 +556,11 @@
       }
       if (!galMeta || !Array.isArray(galMeta.scenes)) return;
 
-      const rbEve = claims.roundabouts_table.find((r) => r.label.includes('Normal Evening'));
       const cohortFor = (id) => {
-        if (id === 'rb_offpeak') return { text: `15-seed avg: ${rbOff.ft_s.toFixed(1)} s → ${rbOff.adaptive_s.toFixed(1)} s (${rbOff.pct_change.toFixed(1)}%, ${rbOff.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better' };
-        if (id === 'x_evening') return { text: `15-seed avg: ${xEve.dr_ft_s.toFixed(1)} s → ${xEve.adaptive_s.toFixed(1)} s (${xEve.pct_change.toFixed(1)}%, ${xEve.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better' };
-        if (id === 'rb_morning') return { text: `15-seed avg: ${rbMorn.ft_s.toFixed(1)} s → ${rbMorn.adaptive_s.toFixed(1)} s (+${rbMorn.pct_change.toFixed(1)}%, ${rbMorn.wins})`, badgeCls: 'badge-neutral', badgeTxt: 'within noise / tie' };
-        return { text: `1.1× morning: both collapse (ring ~9% full)`, badgeCls: 'badge-loss', badgeTxt: 'both collapse' };
+        if (id === 'rb_offpeak') return { text: `15-seed avg: ${rbOff.ft_s.toFixed(1)} s → ${rbOff.adaptive_s.toFixed(1)} s (${rbOff.pct_change.toFixed(1)}%, ${rbOff.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better', runLbl: 'Run (bl)' };
+        if (id === 'x_evening') return { text: `15-seed avg: ${xEve.dr_ft_s.toFixed(1)} s → ${xEve.adaptive_s.toFixed(1)} s (${xEve.pct_change.toFixed(1)}%, ${xEve.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better', runLbl: 'Run (avg wait)' };
+        if (id === 'rb_morning') return { text: `15-seed avg: ${rbMorn.ft_s.toFixed(1)} s → ${rbMorn.adaptive_s.toFixed(1)} s (+${rbMorn.pct_change.toFixed(1)}%, ${rbMorn.wins})`, badgeCls: 'badge-neutral', badgeTxt: rbMorn.verdict, runLbl: '18-min mixed (avg wait)' };
+        return { text: `1.1× morning: both collapse (ring 9.4% full)`, badgeCls: 'badge-loss', badgeTxt: 'both collapse', runLbl: 'Run (bl)' };
       };
 
       const geomCache = {};
@@ -677,7 +677,7 @@
           `<div class="gal-board"><canvas class="gc-l"></canvas><span class="gal-tag">${sc.left_label}</span><span class="gal-nums gn-l">—</span></div>` +
           `<div class="gal-board"><canvas class="gc-r"></canvas><span class="gal-tag is-oac">${sc.right_label}</span><span class="gal-nums gn-r">—</span></div>` +
           `</div>` +
-          `<div class="gal-stat-row"><span>${coh.text}</span><span class="is-accent">Run: ${sc.single_run_left_s.toFixed(1)} s vs ${sc.single_run_right_s.toFixed(1)} s</span></div>` +
+          `<div class="gal-stat-row"><span>${coh.text}</span><span class="is-accent">${coh.runLbl}: ${sc.single_run_left_s.toFixed(1)} s vs ${sc.single_run_right_s.toFixed(1)} s</span></div>` +
           `<p class="gal-note">${sc.seed_note}</p>` +
           `<div class="gal-foot"><span>Junction D2 · single-run replay</span><a href="${sc.sim_href}">Open full view →</a></div>`;
         grid.appendChild(card);
