@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>GridSmith Deterministic Launch Video Stage</title>
+<style>
+  @font-face {
+    font-family: "Geist";
+    src: url("../docs/assets/fonts/geist-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  @font-face {
+    font-family: "Geist Mono";
+    src: url("../docs/assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0B0B0C;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const BG = '#0B0B0C';
+const SURF = '#131315';
+const SURF2 = '#19191E';
+const BORDER = '#2A2A32';
+const TXT = '#F2F2F0';
+const MUT = '#A1A1A6';
+const FT_COL = '#8A8A90';
+const OAC_COL = '#FF6A1A';
+const RL_COL = '#B4B4BC';
+const GREEN = '#4ADE80';
+const YELLOW = '#FACC15';
+const RED = '#EF4444';
+const SANS = '"Geist", "Segoe UI", sans-serif';
+const MONO = '"Geist Mono", Consolas, monospace';
+
+const ARM_LIST = ['NW', 'NE', 'SE', 'SW'];
+const ENTRY_BITS = { D1: 0, D2: 4, D3: 8, U1: 12, U2: 16, U3: 20 };
+
+function parseRbzRaw(buf) {
+  const dv = new DataView(buf);
+  const magic = dv.getUint32(0, true);
+  if (magic !== 0x52423635) throw new Error('Bad RBZ magic: ' + magic.toString(16));
+  const hz = dv.getUint16(4, true);
+  const totalFrames = dv.getUint16(6, true);
+  const frames = new Array(totalFrames);
+  let off = 16;
+  for (let i = 0; i < totalFrames; i++) {
+    const t = dv.getUint16(off, true);
+    const nVeh = dv.getUint16(off + 2, true);
+    const cw = dv.getUint16(off + 4, true);
+    const thru = dv.getUint16(off + 6, true);
+    const stuck = dv.getUint16(off + 8, true);
+    const aw = dv.getUint16(off + 10, true) / 10.0;
+    const lo = dv.getUint32(off + 12, true);
+    const hi = dv.getUint32(off + 16, true);
+    const recOffset = off + 20;
+    frames[i] = { t, nVeh, cw, thru, stuck, aw, lo, hi, recOffset };
+    off = recOffset + nVeh * 10;
+  }
+  return { hz, totalFrames, dv, frames };
+}
+
+async function loadRbz(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('Fetch failed: ' + url);
+  const ds = new DecompressionStream('gzip');
+  const ab = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+  return parseRbzRaw(ab);
+}
+
+function tlsCode(f, idx) {
+  const w = idx < 16 ? f.lo : f.hi;
+  const sh = (idx < 16 ? idx : idx - 16) * 2;
+  return (w >>> sh) & 3;
+}
+
+function vehPosInFrame(stream, fi, targetIdx) {
+  const f = stream.frames[fi];
+  let o = f.recOffset;
+  const dv = stream.dv;
+  for (let k = 0; k < f.nVeh; k++, o += 10) {
+    if (dv.getUint16(o, true) === targetIdx) {
+      return {
+        x: dv.getInt16(o + 2, true) / 10.0,
+        y: dv.getInt16(o + 4, true) / 10.0,
+        ang: (dv.getUint16(o + 6, true) / 65535.0) * Math.PI * 2,
+        flags: dv.getUint8(o + 8),
+        spd: dv.getUint8(o + 9) / 10.0,
+      };
+    }
+  }
+  return null;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function wrapText(ctx, text, maxW) {
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const nxt = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(nxt).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+    } else cur = nxt;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawGridBg(ctx, W, H) {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.032)';
+  ctx.lineWidth = 1;
+  const step = 64;
+  for (let x = 0; x < W; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+}
+
+const r1 = (x) => (Math.round((x + Number.EPSILON) * 10) / 10).toFixed(1);
+
+function drawBoard(ctx, bx, by, bw, bh, geom, stream, tLocal, opts) {
+  const { accent, label, center, focusJid = 'D2', span = 205, highlightVid = -1, trail = null } = opts;
+  ctx.save();
+  roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = '#0E0E11';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+  ctx.clip();
+
+  const [cx, cy] = center;
+  const sc = Math.min(bw, bh) / span;
+  const tx = (x) => bx + bw * 0.5 + (x - cx) * sc;
+  const ty = (y) => by + bh * 0.5 - (y - cy) * sc;
+
+  // PCB subtle background grid inside board
+  ctx.strokeStyle = accent === OAC_COL ? 'rgba(255,106,26,0.06)' : 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let g = -160; g <= 160; g += 40) {
+    ctx.beginPath(); ctx.moveTo(tx(cx + g), by); ctx.lineTo(tx(cx + g), by + bh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx, ty(cy + g)); ctx.lineTo(bx + bw, ty(cy + g)); ctx.stroke();
+  }
+
+  // Asphalt roads
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const ln of geom.lanes || []) {
+    if (!ln.pts || ln.pts.length < 2) continue;
+    if (Math.hypot(ln.pts[0][0] - cx, ln.pts[0][1] - cy) > 290) continue;
+    ctx.strokeStyle = '#22222A';
+    ctx.lineWidth = Math.max(3, (ln.w || 3.2) * sc * 1.15);
+    ctx.beginPath();
+    ctx.moveTo(tx(ln.pts[0][0]), ty(ln.pts[0][1]));
+    for (let i = 1; i < ln.pts.length; i++) ctx.lineTo(tx(ln.pts[i][0]), ty(ln.pts[i][1]));
+    ctx.stroke();
+  }
+  // Faint lane markings
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 8]);
+  for (const ln of geom.lanes || []) {
+    if (!ln.pts || ln.pts.length < 2 || ln.idx === 0) continue;
+    if (Math.hypot(ln.pts[0][0] - cx, ln.pts[0][1] - cy) > 260) continue;
+    ctx.beginPath();
+    ctx.moveTo(tx(ln.pts[0][0]), ty(ln.pts[0][1]));
+    for (let i = 1; i < ln.pts.length; i++) ctx.lineTo(tx(ln.pts[i][0]), ty(ln.pts[i][1]));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Central island or crossing hub (with smooth ring asphalt halo so quadrants join seamlessly)
+  for (const [jid, jObj] of Object.entries(geom.roundabouts || {})) {
+    if (focusJid && jid !== focusJid) continue;
+    if (Math.hypot(jObj.x - cx, jObj.y - cy) > span * 0.95) continue;
+    if (jObj.island_r > 0) {
+      ctx.beginPath();
+      ctx.arc(tx(jObj.x), ty(jObj.y), (jObj.island_r + 6.8) * sc, 0, Math.PI * 2);
+      ctx.strokeStyle = '#22222A';
+      ctx.lineWidth = 14.5 * sc;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(tx(jObj.x), ty(jObj.y), jObj.island_r * sc, 0, Math.PI * 2);
+      ctx.fillStyle = '#151519';
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(tx(jObj.x), ty(jObj.y), jObj.island_r * 0.62 * sc, 0, Math.PI * 2);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(tx(jObj.x), ty(jObj.y), jObj.island_r * 0.24 * sc, 0, Math.PI * 2);
+      ctx.fillStyle = accent === OAC_COL ? 'rgba(255,106,26,0.22)' : 'rgba(138,138,144,0.20)';
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#18181D';
+      ctx.fillRect(tx(jObj.x - 16), ty(jObj.y + 16), 32 * sc, 32 * sc);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(tx(jObj.x - 16), ty(jObj.y + 16), 32 * sc, 32 * sc);
+    }
+  }
+
+  // Stop lines
+  ctx.strokeStyle = 'rgba(242,242,240,0.45)';
+  ctx.lineWidth = 2.4;
+  for (const sl of geom.stop_lines || []) {
+    if (focusJid && sl.j !== focusJid) continue;
+    if (Math.hypot(sl.x - cx, sl.y - cy) > span * 0.95) continue;
+    const px = -sl.uy, py = sl.ux;
+    ctx.beginPath();
+    ctx.moveTo(tx(sl.x - px * sl.w * 0.5), ty(sl.y - py * sl.w * 0.5));
+    ctx.lineTo(tx(sl.x + px * sl.w * 0.5), ty(sl.y + py * sl.w * 0.5));
+    ctx.stroke();
+  }
+
+  // Replay frame interpolation
+  const dur = stream.totalFrames / stream.hz;
+  const fFloat = ((tLocal % dur) + dur) % dur * stream.hz;
+  const fIdx = Math.min(stream.totalFrames - 1, Math.floor(fFloat));
+  const f = stream.frames[fIdx];
+
+  // Optional trail for highlighted vehicle
+  if (highlightVid >= 0 && trail && trail.length > 1) {
+    ctx.strokeStyle = accent === OAC_COL ? 'rgba(255,106,26,0.85)' : 'rgba(242,242,240,0.75)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    let started = false;
+    for (const pt of trail) {
+      if (!pt) continue;
+      if (!started) { ctx.moveTo(tx(pt.x), ty(pt.y)); started = true; }
+      else ctx.lineTo(tx(pt.x), ty(pt.y));
+    }
+    ctx.stroke();
+  }
+
+  // Draw vehicles
+  let o = f.recOffset;
+  const dv = stream.dv;
+  let hiPos = null;
+  for (let k = 0; k < f.nVeh; k++, o += 10) {
+    const vid = dv.getUint16(o, true);
+    const vx = dv.getInt16(o + 2, true) / 10.0;
+    const vy = dv.getInt16(o + 4, true) / 10.0;
+    const ang = (dv.getUint16(o + 6, true) / 65535.0) * Math.PI * 2;
+    const flags = dv.getUint8(o + 8);
+    const vt = flags & 7;
+    const spd = dv.getUint8(o + 9) / 10.0;
+    const isHi = (vid === highlightVid);
+    if (isHi) hiPos = { x: vx, y: vy, spd };
+    const vl = (vt === 3 ? 10.2 : vt === 4 ? 7.8 : vt === 1 ? 2.5 : vt === 2 ? 3.2 : 4.6) * sc;
+    const vw = (vt === 3 || vt === 4 ? 2.7 : vt === 1 ? 1.2 : 2.0) * sc;
+    ctx.save();
+    ctx.translate(tx(vx), ty(vy));
+    ctx.rotate(ang - Math.PI * 0.5);
+    ctx.fillStyle = isHi ? '#FFFFFF' : (spd < 0.35 ? OAC_COL : (flags & 128 ? RED : '#D4D4D8'));
+    roundRect(ctx, -vl * 0.5, -vw * 0.5, vl, vw, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (hiPos) {
+    const pulse = 1 + 0.22 * Math.sin(tLocal * 8);
+    ctx.beginPath();
+    ctx.arc(tx(hiPos.x), ty(hiPos.y), 18 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = accent === OAC_COL ? OAC_COL : '#FFFFFF';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(tx(hiPos.x), ty(hiPos.y), 26 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = accent === OAC_COL ? 'rgba(255,106,26,0.35)' : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Signal lamps
+  const seen = {};
+  for (const sp of geom.signal_poles || []) {
+    const key = sp.j + ':' + sp.arm;
+    if (focusJid && sp.j !== focusJid) continue;
+    if (!focusJid && Math.hypot(sp.x - cx, sp.y - cy) > span * 0.95) continue;
+    if (seen[key]) continue;
+    seen[key] = true;
+    const ei = ARM_LIST.indexOf(sp.arm);
+    if (ei < 0) continue;
+    const c = tlsCode(f, (ENTRY_BITS[sp.j] || 0) + ei);
+    ctx.beginPath();
+    ctx.arc(tx(sp.x), ty(sp.y), 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = c === 2 ? GREEN : c === 1 ? YELLOW : RED;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = BG;
+    ctx.stroke();
+  }
+
+  // Top label pill inside board
+  ctx.font = `700 ${Math.round(bw < 520 ? 19 : 22)}px ${SANS}`;
+  const tw = ctx.measureText(label).width;
+  roundRect(ctx, bx + 18, by + 18, tw + 30, 42, 8);
+  ctx.fillStyle = 'rgba(11,11,12,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+  ctx.fillStyle = accent === OAC_COL ? OAC_COL : '#E4E4E7';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx + 33, by + 39);
+
+  // Bottom live readout pill inside board
+  const metricTxt = `${f.cw} stopped · ${f.aw.toFixed(1)} s avg`;
+  ctx.font = `600 ${Math.round(bw < 520 ? 18 : 21)}px ${MONO}`;
+  const mw = ctx.measureText(metricTxt).width;
+  roundRect(ctx, bx + 18, by + bh - 58, mw + 28, 40, 8);
+  ctx.fillStyle = 'rgba(11,11,12,0.88)';
+  ctx.fill();
+  ctx.fillStyle = TXT;
+  ctx.fillText(metricTxt, bx + 32, by + bh - 38);
+
+  ctx.restore();
+}
+
+function drawTopBar(ctx, W, padX, topY, eyebrow, rightChip) {
+  // Brand logo mark
+  roundRect(ctx, padX, topY, 38, 38, 8);
+  ctx.fillStyle = SURF; ctx.fill();
+  ctx.strokeStyle = BORDER; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = FT_COL; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(padX + 10, topY + 19); ctx.lineTo(padX + 28, topY + 19); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(padX + 19, topY + 10); ctx.lineTo(padX + 19, topY + 28); ctx.stroke();
+  ctx.beginPath(); ctx.arc(padX + 19, topY + 19, 4.5, 0, Math.PI * 2); ctx.fillStyle = OAC_COL; ctx.fill();
+
+  ctx.font = `700 28px ${SANS}`;
+  ctx.fillStyle = TXT;
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GridSmith', padX + 52, topY + 19);
+
+  if (eyebrow) {
+    ctx.font = `600 22px ${MONO}`;
+    ctx.fillStyle = OAC_COL;
+    ctx.fillText('·  ' + eyebrow, padX + 206, topY + 19);
+  }
+  if (rightChip) {
+    ctx.font = `600 18px ${MONO}`;
+    const cw = ctx.measureText(rightChip).width + 26;
+    roundRect(ctx, W - padX - cw, topY + 2, cw, 34, 6);
+    ctx.fillStyle = SURF2; ctx.fill();
+    ctx.strokeStyle = BORDER; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = MUT;
+    ctx.fillText(rightChip, W - padX - cw + 13, topY + 19);
+  }
+}
+
+function drawCaptionBand(ctx, W, H, headline, subline, padX, portrait) {
+  const bandH = portrait ? 240 : 158;
+  const by = H - bandH;
+  ctx.fillStyle = 'rgba(11,11,12,0.92)';
+  ctx.fillRect(0, by, W, bandH);
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(W, by); ctx.stroke();
+
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = TXT;
+  ctx.font = `700 ${portrait ? 44 : 46}px ${SANS}`;
+  const hLines = wrapText(ctx, headline, W - padX * 2);
+  let y = by + (portrait ? 30 : 24);
+  for (const ln of hLines) {
+    ctx.fillText(ln, padX, y);
+    y += portrait ? 52 : 54;
+  }
+  if (subline) {
+    ctx.font = `400 ${portrait ? 27 : 25}px ${SANS}`;
+    ctx.fillStyle = MUT;
+    const sLines = wrapText(ctx, subline, W - padX * 2);
+    for (const ln of sLines) {
+      ctx.fillText(ln, padX, y + 6);
+      y += portrait ? 36 : 34;
+    }
+  }
+}
+
+let ASSETS = null;
+
+async function initAssets() {
+  const j = (u) => fetch(u).then((r) => r.json());
+  const [claims, meta, heroMeta, netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R] = await Promise.all([
+    j('../docs/data/claims.json'),
+    j('../docs/data/meta.json'),
+    j('../docs/data/hero_rb_meta.json'),
+    j('../docs/data/network_geom.json'),
+    j('../docs/data/x_geom.json'),
+    loadRbz('../docs/data/hero_rb_left.rbz'),
+    loadRbz('../docs/data/hero_rb_right.rbz'),
+    loadRbz('../docs/data/replay_left.rbz'),
+    loadRbz('../docs/data/replay_right.rbz'),
+    loadRbz('../docs/data/gal_rb_offpeak_left.rbz'),
+    loadRbz('../docs/data/gal_rb_offpeak_right.rbz'),
+    loadRbz('../docs/data/gal_x_evening_left.rbz'),
+    loadRbz('../docs/data/gal_x_evening_right.rbz'),
+    loadRbz('../docs/data/gal_rb_stress11_left.rbz'),
+    loadRbz('../docs/data/gal_rb_stress11_right.rbz'),
+  ]);
+
+  // Locate a lively v_657 window inside the full 18-minute replay (same car, both sides)
+  const vid = meta.ride_along_car.veh_idx;
+  let vFirstL = -1, vFirstR = -1;
+  for (let i = 0; i < fullL.totalFrames; i++) if (vehPosInFrame(fullL, i, vid)) { vFirstL = i; break; }
+  for (let i = 0; i < fullR.totalFrames; i++) if (vehPosInFrame(fullR, i, vid)) { vFirstR = i; break; }
+  const startV = Math.max(0, Math.min(vFirstL, vFirstR) - 20);
+  // Precompute center of v_657 path so camera frames it cleanly
+  const samplePts = [];
+  for (let i = startV; i < Math.min(fullL.totalFrames, startV + 400); i += 5) {
+    const p = vehPosInFrame(fullL, i, vid) || vehPosInFrame(fullR, i, vid);
+    if (p) samplePts.push(p);
+  }
+  const cX = samplePts.length ? samplePts.reduce((a, b) => a + b.x, 0) / samplePts.length : netGeom.roundabouts.D2.x;
+  const cY = samplePts.length ? samplePts.reduce((a, b) => a + b.y, 0) / samplePts.length : netGeom.roundabouts.D2.y;
+
+  const rb24 = claims.roundabouts_table.find((r) => r.label.includes('24 h'));
+  const rbMorn = claims.roundabouts_table.find((r) => r.label.includes('Normal Morning'));
+  const rbOff = claims.roundabouts_table.find((r) => r.label.includes('Normal Off-Peak'));
+  const x24 = claims.crossings_table.find((r) => r.label.includes('optA_m6_180 max-safety'));
+  const xEve = claims.crossings_table.find((r) => r.label.includes('Normal Evening'));
+  const r2M = claims.roundabout_test_rounds.round2_v81_morning;
+  const rl = claims.rl_study;
+  const sj = rl.e2_training_evidence.shared_vs_joint_comparison;
+  const ov = rl.e4_generalisation.overall_60_1h_rl_vs;
+  const audited = rl.by_the_numbers.phase_changes_raw_audited + claims.roundabout_v81_audit.total_phase_changes_checked + claims.roundabout_v9_audit.total_phase_changes_checked;
+
+  ASSETS = {
+    claims, meta, heroMeta, netGeom, xGeom,
+    heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R,
+    v657: { idx: vid, startFrame: startV, center: [cX, cY], meta: meta.ride_along_car },
+    nums: { rb24, rbMorn, rbOff, x24, xEve, r2M, sj, ov, audited },
+  };
+  await document.fonts.ready;
+  return true;
+}
+
+function drawBarPanel(ctx, x, y, w, h, title, subtitle, rows) {
+  roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = SURF; ctx.fill();
+  ctx.strokeStyle = BORDER; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.textBaseline = 'top';
+  ctx.font = `700 ${w < 700 ? 28 : 30}px ${SANS}`;
+  ctx.fillStyle = TXT;
+  ctx.fillText(title, x + 36, y + 32);
+  ctx.font = `400 ${w < 700 ? 20 : 22}px ${SANS}`;
+  ctx.fillStyle = MUT;
+  ctx.fillText(subtitle, x + 36, y + 72);
+
+  const maxV = Math.max(...rows.map((r) => r.val)) * 1.18;
+  let ry = y + 132;
+  const stepY = Math.min(115, (h - 165) / rows.length);
+  for (const r of rows) {
+    ctx.font = `600 ${w < 700 ? 22 : 24}px ${SANS}`;
+    ctx.fillStyle = r.color === OAC_COL ? TXT : MUT;
+    ctx.textAlign = 'left';
+    ctx.fillText(r.name, x + 36, ry);
+    ctx.font = `700 ${w < 700 ? 24 : 26}px ${MONO}`;
+    ctx.fillStyle = r.color === OAC_COL ? OAC_COL : TXT;
+    ctx.textAlign = 'right';
+    ctx.fillText(r.valTxt, x + w - 36, ry);
+    ctx.textAlign = 'left';
+
+    const trackY = ry + 36;
+    const trackW = w - 72;
+    roundRect(ctx, x + 36, trackY, trackW, 24, 6);
+    ctx.fillStyle = '#202026'; ctx.fill();
+    roundRect(ctx, x + 36, trackY, Math.max(18, trackW * (r.val / maxV)), 24, 6);
+    ctx.fillStyle = r.color; ctx.fill();
+    ry += stepY;
+  }
+}
+
+function renderVideoFrame(tSec, W, H) {
+  const c = document.getElementById('c');
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ctx = c.getContext('2d');
+  const portrait = H > W;
+  // Design in canonical 1920x1080 or 1080x1350 space and scale cleanly to output W x H
+  const virtW = portrait ? 1080 : 1920;
+  const virtH = portrait ? 1350 : 1080;
+  const scaleK = W / virtW;
+  ctx.setTransform(scaleK, 0, 0, scaleK, 0, 0);
+  W = virtW; H = virtH;
+  const padX = portrait ? 48 : 64;
+  const topY = portrait ? 40 : 32;
+  const { netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, s11L, s11R, v657, nums } = ASSETS;
+  const d2Rb = [netGeom.roundabouts.D2.x, netGeom.roundabouts.D2.y];
+  const d2X = [xGeom.roundabouts.D2.x, xGeom.roundabouts.D2.y];
+
+  drawGridBg(ctx, W, H);
+
+  const boardsTop = topY + 66;
+  const capH = portrait ? 240 : 158;
+  const availH = H - boardsTop - capH - 28;
+  const gap = portrait ? 20 : 28;
+  const drawTwoBoards = (geom, sL, sR, tL, optsBase) => {
+    if (portrait) {
+      const bw = W - padX * 2;
+      const bh = (availH - gap) / 2;
+      drawBoard(ctx, padX, boardsTop, bw, bh, geom, sL, tL, { ...optsBase, accent: FT_COL, label: optsBase.leftLabel });
+      drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, geom, sR, tL, { ...optsBase, accent: OAC_COL, label: optsBase.rightLabel });
+    } else {
+      const bw = (W - padX * 2 - gap) / 2;
+      drawBoard(ctx, padX, boardsTop, bw, availH, geom, sL, tL, { ...optsBase, accent: FT_COL, label: optsBase.leftLabel });
+      drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, geom, sR, tL, { ...optsBase, accent: OAC_COL, label: optsBase.rightLabel });
+    }
+  };
+
+  if (tSec < 4.0) {
+    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT D2', 'SIMULATION ONLY');
+    drawTwoBoards(netGeom, heroL, heroR, tSec * 1.4, {
+      center: d2Rb, span: 195, focusJid: 'D2',
+      leftLabel: 'Tuned fixed-time plan', rightLabel: 'GridSmith OAC',
+    });
+    drawCaptionBand(
+      ctx, W, H,
+      'Same traffic. Same cars. Two signal plans.',
+      'Real Chandigarh OSM geometry · single-run excerpt (seed 1160113, not the average).',
+      padX, portrait
+    );
+  } else if (tSec < 12.0) {
+    drawTopBar(ctx, W, padX, topY, 'SAME CAR · v_657', 'SINGLE RUN (SEED 1160113)');
+    const tLoc = (tSec - 4.0);
+    const fBase = v657.startFrame / fullL.hz + tLoc * 4.5;
+    const fCur = Math.min(fullL.totalFrames - 1, Math.floor(fBase * fullL.hz));
+    const trailL = [], trailR = [];
+    for (let k = Math.max(v657.startFrame, fCur - 220); k <= fCur; k += 8) {
+      trailL.push(vehPosInFrame(fullL, k, v657.idx));
+      trailR.push(vehPosInFrame(fullR, k, v657.idx));
+    }
+    const pNow = vehPosInFrame(fullL, fCur, v657.idx) || vehPosInFrame(fullR, fCur, v657.idx);
+    const camC = pNow ? [pNow.x * 0.4 + v657.center[0] * 0.6, pNow.y * 0.4 + v657.center[1] * 0.6] : v657.center;
+    if (portrait) {
+      const bw = W - padX * 2;
+      const bh = (availH - gap) / 2;
+      drawBoard(ctx, padX, boardsTop, bw, bh, netGeom, fullL, fBase, {
+        center: camC, span: 420, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${v657.meta.left_trip_s} s`,
+        highlightVid: v657.idx, trail: trailL,
+      });
+      drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, netGeom, fullR, fBase, {
+        center: camC, span: 420, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${v657.meta.right_trip_s} s`,
+        highlightVid: v657.idx, trail: trailR,
+      });
+    } else {
+      const bw = (W - padX * 2 - gap) / 2;
+      drawBoard(ctx, padX, boardsTop, bw, availH, netGeom, fullL, fBase, {
+        center: camC, span: 480, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${v657.meta.left_trip_s} s`,
+        highlightVid: v657.idx, trail: trailL,
+      });
+      drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, netGeom, fullR, fBase, {
+        center: camC, span: 480, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${v657.meta.right_trip_s} s`,
+        highlightVid: v657.idx, trail: trailR,
+      });
+    }
+    drawCaptionBand(
+      ctx, W, H,
+      `Tracking one vehicle: ${v657.meta.left_trip_s} s vs ${v657.meta.right_trip_s} s trip.`,
+      `Wait time ${v657.meta.left_wait_s} s vs ${v657.meta.right_wait_s} s · median trip-diff car, single run (not the average).`,
+      padX, portrait
+    );
+  } else if (tSec < 22.0) {
+    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS');
+    drawTwoBoards(netGeom, opL, opR, (tSec - 12.0) * 1.8, {
+      center: d2Rb, span: 195, focusJid: 'D2',
+      leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
+    });
+    drawCaptionBand(
+      ctx, W, H,
+      `Roundabout off-peak: ${nums.rbOff.pct_change.toFixed(1)}% delay (15/15 seeds).`,
+      `${nums.rbOff.ft_s.toFixed(2)} s → ${nums.rbOff.adaptive_s.toFixed(2)} s avg · visual clip is one single run (seed 4235429).`,
+      padX, portrait
+    );
+  } else if (tSec < 30.0) {
+    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS');
+    drawTwoBoards(xGeom, xeL, xeR, (tSec - 22.0) * 1.8, {
+      center: d2X, span: 195, focusJid: 'D2',
+      leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
+    });
+    drawCaptionBand(
+      ctx, W, H,
+      `Crossings evening: ${nums.xEve.pct_change.toFixed(1)}% delay (15/15 seeds).`,
+      `${nums.xEve.dr_ft_s.toFixed(2)} s → ${nums.xEve.adaptive_s.toFixed(2)} s avg · single-run clip (seed 2237541, v1-capsemantics).`,
+      padX, portrait
+    );
+  } else if (tSec < 34.0) {
+    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · MORNING PEAK', 'NOT A WIN');
+    drawTwoBoards(netGeom, heroL, heroR, (tSec - 30.0) * 2.0 + 12, {
+      center: d2Rb, span: 195, focusJid: 'D2',
+      leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
+    });
+    drawCaptionBand(
+      ctx, W, H,
+      'Roundabout morning peak: a tie.',
+      `Fixed-time is level or slightly ahead (+${r1(nums.rbMorn.pct_change)}% round 1, +${r1(nums.r2M.pct_change)}% round 2). Single-run clip.`,
+      padX, portrait
+    );
+  } else if (tSec < 38.0) {
+    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE');
+    drawTwoBoards(netGeom, s11L, s11R, (tSec - 34.0) * 2.0, {
+      center: d2Rb, span: 195, focusJid: 'D2',
+      leftLabel: 'Retuned FT (collapses)', rightLabel: 'Retuned adaptive (collapses)',
+    });
+    drawCaptionBand(
+      ctx, W, H,
+      'At 1.1× assumed demand, both plans collapse.',
+      'Ring stays ~9% full; evidence points to entry approaches. Single-run val clip (seed 1126429).',
+      padX, portrait
+    );
+  } else if (tSec < 46.0) {
+    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'FROM CLAIMS.JSON');
+    const panelH = portrait ? (availH - gap) / 2 : availH * 0.88;
+    const panelY = portrait ? boardsTop : boardsTop + (availH - panelH) * 0.5;
+    const panelW = portrait ? W - padX * 2 : (W - padX * 2 - gap) / 2;
+    drawBarPanel(ctx, padX, panelY, panelW, panelH,
+      'Shared vs joint PPO (crossings)',
+      '15 seeds × 3 scenarios · lower delay is better',
+      [
+        { name: 'Shared PPO (0 collapses)', val: nums.sj.shared_bl_mean_s, valTxt: `${nums.sj.shared_bl_mean_s.toFixed(2)} s`, color: OAC_COL },
+        { name: 'Untuned actuated (ref)', val: nums.sj.actuated_bl_s, valTxt: `${nums.sj.actuated_bl_s.toFixed(2)} s`, color: FT_COL },
+        { name: 'Joint PPO (6 collapses)', val: nums.sj.joint_bl_mean_s, valTxt: `${nums.sj.joint_bl_mean_s.toFixed(2)} s`, color: '#63636B' },
+      ]
+    );
+    const p2x = portrait ? padX : padX + panelW + gap;
+    const p2y = portrait ? panelY + panelH + gap : panelY;
+    drawBarPanel(ctx, p2x, p2y, panelW, panelH,
+      'Unseen 1 h demand (60 runs)',
+      'RL beat tuned FT (−16.8%), lost to optimiser (+19.5%)',
+      [
+        { name: 'GridSmith OAC (mixed)', val: nums.ov.bb_opt_mix.ref_mean_s, valTxt: `${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} s`, color: OAC_COL },
+        { name: 'GridSmith-RL (PPO)', val: nums.ov.bb_opt_mix.rl_mean_s, valTxt: `${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s`, color: RL_COL },
+        { name: 'Tuned FT (mixed)', val: nums.ov.dr_ft_mix.ref_mean_s, valTxt: `${nums.ov.dr_ft_mix.ref_mean_s.toFixed(2)} s`, color: FT_COL },
+      ]
+    );
+    drawCaptionBand(
+      ctx, W, H,
+      'Black-box search beat PPO on unseen demand.',
+      'Parameter sharing eliminated all 6 joint-PPO collapses, but OAC beat RL 64.81 s vs 77.47 s.',
+      padX, portrait
+    );
+  } else {
+    drawTopBar(ctx, W, padX, topY, 'SUMMARY & AUDIT', 'OPEN SOURCE · MIT');
+    const centerY = H * 0.44;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${portrait ? 112 : 128}px ${MONO}`;
+    ctx.fillStyle = OAC_COL;
+    ctx.fillText('0', W * 0.5, centerY - (portrait ? 140 : 125));
+    ctx.font = `700 ${portrait ? 42 : 48}px ${SANS}`;
+    ctx.fillStyle = TXT;
+    ctx.fillText('safety violations', W * 0.5, centerY - (portrait ? 55 : 42));
+    ctx.font = `600 ${portrait ? 30 : 32}px ${MONO}`;
+    ctx.fillStyle = MUT;
+    ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 10 : 18));
+
+    // Headline pair strip
+    const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1) · 3 simulated days`;
+    ctx.font = `600 ${portrait ? 24 : 26}px ${SANS}`;
+    const pl = wrapText(ctx, pillTxt, W - padX * 2);
+    let py = centerY + (portrait ? 86 : 82);
+    ctx.fillStyle = TXT;
+    for (const ln of pl) { ctx.fillText(ln, W * 0.5, py); py += 36; }
+
+    ctx.font = `600 ${portrait ? 28 : 30}px ${MONO}`;
+    ctx.fillStyle = OAC_COL;
+    ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 44);
+    ctx.textAlign = 'left';
+
+    drawCaptionBand(
+      ctx, W, H,
+      'Fresh test seeds. Zero safety violations.',
+      'Simulation only, not validated against real Chandigarh data.',
+      padX, portrait
+    );
+  }
+}
+
+function renderCover(W, H) {
+  const c = document.getElementById('c');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const { netGeom, heroL, heroR, nums } = ASSETS;
+  const d2Rb = [netGeom.roundabouts.D2.x, netGeom.roundabouts.D2.y];
+  drawGridBg(ctx, W, H);
+  drawTopBar(ctx, W, 52, 34, 'CHANDIGARH OSM GEOMETRY', 'SIMULATION ONLY');
+
+  ctx.textBaseline = 'top';
+  ctx.font = `700 54px ${SANS}`;
+  ctx.fillStyle = TXT;
+  ctx.fillText('Same traffic. Two signal systems.', 52, 98);
+  ctx.font = `400 23px ${SANS}`;
+  ctx.fillStyle = MUT;
+  ctx.fillText(`24 h delay: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1) · 0 / ${nums.audited.toLocaleString('en-US')} violations`, 52, 166);
+
+  const bw = (W - 52 * 2 - 24) / 2;
+  drawBoard(ctx, 52, 222, bw, 318, netGeom, heroL, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', accent: FT_COL, label: 'Tuned fixed-time plan' });
+  drawBoard(ctx, 52 + bw + 24, 222, bw, 318, netGeom, heroR, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', accent: OAC_COL, label: 'GridSmith OAC (v8.1)' });
+
+  ctx.font = `500 15px ${MONO}`;
+  ctx.fillStyle = MUT;
+  ctx.fillText('Not validated against real Chandigarh data · Single-run excerpt (seed 1160113) · cognitoserve.github.io/GridSmith/', 52, 570);
+}
+
+window.__GS_STAGE__ = { initAssets, renderVideoFrame, renderCover };
+</script>
+</body>
+</html>

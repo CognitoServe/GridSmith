@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>GridSmith Carousel (9 slides)</title>
+<style>
+  @font-face {
+    font-family: "Geist";
+    src: url("../docs/assets/fonts/geist-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  @font-face {
+    font-family: "Geist Mono";
+    src: url("../docs/assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  @page { size: 1080px 1350px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    background: #0B0B0C;
+    color: #F2F2F0;
+    font-family: "Geist", "Segoe UI", sans-serif;
+    font-size: 38px; /* > 28 pt (37.33 px) minimum across ALL slides */
+    line-height: 1.32;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    width: 1080px;
+    height: 1350px;
+    padding: 84px 80px;
+    background: #0B0B0C;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 72px 72px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+    overflow: hidden;
+  }
+  .slide:last-child { page-break-after: auto; }
+  .eyebrow {
+    font-family: "Geist Mono", Consolas, monospace;
+    font-size: 38px;
+    font-weight: 600;
+    color: #FF6A1A;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  h1 { font-size: 86px; line-height: 1.04; font-weight: 700; letter-spacing: -0.025em; margin-top: 28px; }
+  h2 { font-size: 64px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin-top: 20px; }
+  .big-num {
+    font-family: "Geist Mono", Consolas, monospace;
+    font-size: 132px;
+    font-weight: 700;
+    line-height: 1.0;
+    color: #FF6A1A;
+    margin: 28px 0 18px;
+  }
+  .big-num.is-white { color: #F2F2F0; }
+  p { font-size: 40px; line-height: 1.36; color: #C9C9CE; }
+  strong { color: #F2F2F0; }
+  ul { list-style: none; display: flex; flex-direction: column; gap: 28px; margin-top: 28px; }
+  li {
+    font-size: 39px;
+    line-height: 1.3;
+    color: #D4D4D8;
+    padding-left: 34px;
+    border-left: 6px solid #FF6A1A;
+  }
+  li.is-grey { border-left-color: #8A8A90; }
+  .card {
+    background: #131315;
+    border: 2px solid #2A2A32;
+    border-radius: 20px;
+    padding: 40px 44px;
+    margin-top: 28px;
+  }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "Geist Mono", Consolas, monospace;
+    font-size: 38px;
+    color: #8A8A90;
+    border-top: 2px solid #232326;
+    padding-top: 26px;
+  }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div class="eyebrow">GridSmith · 1/9</div>
+  <div>
+    <h1>Same traffic. Two signal systems.</h1>
+    <p style="margin-top: 44px;">Does adaptive traffic-signal control actually beat a well-tuned fixed-time plan?</p>
+    <div class="card">
+      <p><strong>Simulation only.</strong> Chandigarh OSM road geometry; synthetic demand, not real data.</p>
+    </div>
+  </div>
+  <div class="foot"><span>SUMO Study</span><span style="color:#FF6A1A;">Swipe →</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">What I built · 2/9</div>
+  <div>
+    <h2>One 6-junction grid, two layouts.</h2>
+    <ul>
+      <li>Dakshin Marg &amp; Udyog Path geometry from OpenStreetMap.</li>
+      <li>Hard safety shield: <strong>4 s</strong> yellow, <strong>2 s</strong> all-red, <strong>8–60 s</strong> green, no conflicts.</li>
+      <li><strong>GridSmith OAC:</strong> rule-based adaptive control tuned by search (not AI).</li>
+      <li><strong>GridSmith-RL:</strong> experimental shared PPO policy.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>4-way &amp; Roundabouts</span><span>MIT</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Fair test · 3/9</div>
+  <div>
+    <h2>Strict rules before trusting any win.</h2>
+    <div class="big-num is-white">0</div>
+    <p>violations in <strong>9,568,379</strong> checked signal changes.</p>
+    <ul>
+      <li>Comparable budgets on crossings (<strong>324 vs 308</strong> evals).</li>
+      <li>Fresh test seeds run once; delay counts queued cars off-map.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Raw SUMO audit</span><span>n ≥ 10 for CIs</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Crossings · 4/9</div>
+  <div>
+    <h2>24 h delay fell on 4-way crossings.</h2>
+    <div class="big-num">-23.2%</div>
+    <p><strong>63.23 s → 48.58 s</strong> in Safe mode (3 simulated days).</p>
+    <div class="card">
+      <p>Fixing a weak fixed-time baseline cut the claim from <strong>~−59%</strong> to <strong>~−23%</strong> (91.99&nbsp;→&nbsp;63.23&nbsp;s).</p>
+    </div>
+  </div>
+  <div class="foot"><span>Safe mode (+15.6% cost)</span><span>v1-capsemantics</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Roundabouts · 5/9</div>
+  <div>
+    <h2>Smaller gain on signalised roundabouts.</h2>
+    <div class="big-num">-9.9%</div>
+    <p><strong>29.45 s → 26.55 s</strong> over 24 h (v8.1, 3 simulated days).</p>
+    <ul>
+      <li>Off-peak: <strong>-12.9%</strong> (15/15 seeds).</li>
+      <li class="is-grey">Evening (<strong>-2.5%</strong>): <strong>unconfirmed</strong> — post-test 80 s FT scan was ~4% better.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Mostly off-peak</span><span>v8.1 fixed</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Honest failures · 6/9</div>
+  <div>
+    <h2>Where adaptive control did not win.</h2>
+    <ul>
+      <li class="is-grey"><strong>Morning peak tie:</strong> fixed-time matched or beat OAC (+1.3% R1, +3.3% R2).</li>
+      <li class="is-grey"><strong>1.1× demand:</strong> both roundabout plans collapse (~9% ring full).</li>
+      <li class="is-grey"><strong>90% crossings sweep:</strong> gain shrinks to <strong>-9.5%</strong>.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>No cherry-picking</span><span>Round 2 kept v8.1</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">RL study · 7/9</div>
+  <div>
+    <h2>Black-box search beat PPO here.</h2>
+    <ul>
+      <li>Shared PPO beat joint PPO: <strong>49.44 vs 65.99 s</strong> (0 vs 6 collapses).</li>
+      <li>Residual RL matched OAC on val (<strong>46.46 vs 46.40 s</strong>).</li>
+      <li class="is-grey">Unseen 1 h (60 runs): beat FT (<strong>-16.8%</strong>), lost to OAC (<strong>+19.5%</strong>).</li>
+      <li class="is-grey">Unseen 24 h: <strong>123.0 vs 64.3 s</strong>.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Crossings RL study</span><span>Experimental</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Open dataset · 8/9</div>
+  <div>
+    <h2>GridSmith-Bench v1 (offline).</h2>
+    <div class="big-num is-white">3,506</div>
+    <p>evaluation runs with networks, safety audits, replays, and a pandas-only notebook.</p>
+    <div class="card">
+      <p>Excludes 28,203 tuning runs. <strong>ODbL-1.0</strong> geometry · <strong>MIT</strong> code · tag <strong>data-v1.2</strong>.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Zero SUMO needed</span><span>Reproducible</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Try it · 9/9</div>
+  <div>
+    <h2>Watch the replay &amp; test your own controller.</h2>
+    <div class="card" style="border-color:#FF6A1A;">
+      <p style="color:#FF6A1A; font-family:'Geist Mono',monospace; font-size:38px;">cognitoserve.github.io/GridSmith/</p>
+      <p style="margin-top:20px; font-size:38px;">github.com/CognitoServe/GridSmith</p>
+    </div>
+    <p style="margin-top:44px;">Not real Chandigarh data. No pedestrians or lane-less filtering. Built to learn what truly beats a strong baseline.</p>
+  </div>
+  <div class="foot"><span>MIT · ODbL-1.0</span><span>Simulation only</span></div>
+</section>
+
+</body>
+</html>
