@@ -1,6 +1,6 @@
 # Launch Checklist (Manual Owner Steps)
 
-Work through these in order **only after** `data-v1.8`, `launch_kit/`, and the live site are verified.
+Work through these in order **only after** `data-v1.10`, `launch_kit/`, and the live site are verified.
 
 ## 1. GitHub Repository Polish
 - [ ] Open repo **Settings / About** and paste text + topics from `launch_kit/github_drafts/ABOUT_AND_TOPICS.md` (`sumo`, `traffic-signal-control`, `reinforcement-learning`, `benchmark`).
@@ -8,8 +8,8 @@ Work through these in order **only after** `data-v1.8`, `launch_kit/`, and the l
 - [ ] Open the 4 starter issues from `launch_kit/github_drafts/STARTER_ISSUES.md` (pedestrians, real counts, another city, evening FT re-tune).
 - [ ] Verify `README.md` banner, GIF, Live demo link, dataset link (once Part 5 wires `dataset_url`), and `docs/USE_THIS_FOR_RESEARCH.md` all render cleanly.
 
-## 2. Kaggle Dataset Release (`data-v1.8`)
-- [ ] Review `launch_kit/gridsmith-bench-v1.zip` (or synced `launch_kit/kaggle_upload/`, both built from `data-v1.8`; public files only, no credentials/secrets).
+## 2. Kaggle Dataset Release (`data-v1.10`)
+- [ ] Review `launch_kit/gridsmith-bench-v1.zip` (or synced `launch_kit/kaggle_upload/`, both built from `data-v1.10`; public files only, no credentials/secrets).
 - [ ] Verify the uploaded private dataset matches `launch_kit/KAGGLE_FORM_TEXT.md` (title, subtitle, description, licence `ODbL-1.0`, evaluation-set note).
 - [ ] Verify the Kaggle notebook (`launch_kit/gridsmith_bench_notebook.ipynb`) executes cleanly with all 3 charts visible.
 - [ ] Switch dataset visibility from **Private → Public** only when you are ready (keep the disclaimer in the first line).

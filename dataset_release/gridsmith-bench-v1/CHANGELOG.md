@@ -1,5 +1,11 @@
 # Changelog — GridSmith-Bench
 
+## v1.10.0 (`data-v1.10`)
+- Aligned release metadata, `CITATION.cff`, `DATASET_CARD.md`, `cover_1200x630.png`, carousel slide 8, and docs to `data-v1.10` (includes the `112 tests` `snapshot_note` update from `data-v1.9`; zero measured numbers changed).
+
+## v1.9.0 (`data-v1.9`)
+- Updated `snapshot_note` in `results/claims.json` and `results/rl_study_summary.json` from `106 tests` to `112 tests` (zero measured numbers changed).
+
 ## v1.8.0 (`data-v1.8`)
 - Added explicit note that Kaggle shows the trips files decompressed as `.csv`, while the release itself contains `.csv.gz` (`README.md`, `KNOWN_ISSUES.md`).
 - Set `dataset-metadata.json` `"isPrivate": true` and replaced the placeholder `"id"` with `"furyxskull/gridsmith-bench-v1-sumo"`.

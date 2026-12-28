@@ -3,7 +3,7 @@
 > **Do NOT use the `kaggle` CLI or upload any API tokens.** Upload manually through the Kaggle website using this guide.
 
 ## 1. Before You Upload
-- Folder to upload: **`dataset_release/gridsmith-bench-v1/`** (`42.60 MB`, `88` files including `CHECKSUMS.sha256`, `16` top-level items — well under Kaggle's `100 GB` total / `50` top-level file limits).
+- Folder to upload: **`dataset_release/gridsmith-bench-v1/`** (`42.60 MiB` / `44.67 MB`, `88` files including `CHECKSUMS.sha256`, `16` top-level items — well under Kaggle's `100 GB` total / `50` top-level file limits).
 - Cover image ready to upload: **`dataset_release/gridsmith-bench-v1/cover_1200x630.png`** (`1200×630` PNG, dark board, grey vs orange).
 - Note: Do **not** upload `dataset_release/gridsmith-bench-raw/` (metadata stub only; full `5,686` raw tripinfo XMLs stay outside the core bundle).
 - Optional: zip `gridsmith-bench-v1/` contents into a single `.zip` file before dragging in, so Kaggle preserves the nested folder layout cleanly.
@@ -75,7 +75,7 @@ GridSmith-Bench v1 packages two real-geometry 6-junction Chandigarh-style corrid
 7. **Upload cover image** (`cover_1200x630.png`).
 
 ## 6. After Publishing
-1. Copy the live Kaggle dataset URL (e.g. `https://www.kaggle.com/datasets/<your-handle>/gridsmith-bench`).
+1. Copy the live Kaggle dataset URL (e.g. `https://www.kaggle.com/datasets/furyxskull/gridsmith-bench-v1-sumo`).
 2. Paste that URL into **`docs/data/branding.json`** under `"dataset_url"`.
 3. Update `agents/v6_verify_docs.py` line 138 (`bad_pat` allowlist) to also allow `www\.kaggle\.com/datasets/` (so the zero-CDN verifier keeps passing when `branding.json` contains your Kaggle link).
 4. Run:
