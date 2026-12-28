@@ -200,8 +200,8 @@ def build_cover(claims: dict[str, Any]) -> None:
 
     draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
     draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
-    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.6", font=_font(14, False), fill=(255, 106, 26))
-    draw.text((56, 602), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.7", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 602), "Built by Rehaan Khan | Dataset: ODbL-1.0 | Code: MIT | github.com/CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
 
@@ -998,6 +998,8 @@ def build_docs_and_metadata(claims: dict[str, Any], counts: dict[str, int]) -> N
 
 > **{DISCLAIMER}**
 
+Author: **Rehaan Khan**.
+
 **GridSmith-Bench** is a reproducible, offline traffic-signal-control benchmark built on real OpenStreetMap road geometry for two 6-junction Chandigarh-style corridors (`chandigarh_rb6` signalised roundabouts and `chandigarh_3x2` 4-way crossings) in Eclipse SUMO.
 
 - **Good for:** testing new signal controllers against fair tuned fixed-time and adaptive baselines, reproducing every published comparison offline, and studying why tuned fixed-time plans are hard to beat near saturation and on roundabouts.
@@ -1036,6 +1038,8 @@ See `DATASET_CARD.md`, `SCHEMA.md`, `KNOWN_ISSUES.md`, `LICENSE_NOTES.md`, and `
     card = f"""# Dataset Card — GridSmith-Bench v1
 
 > **{DISCLAIMER}**
+
+Author: **Rehaan Khan**.
 
 ## Purpose & Motivation
 Provide a transparent, reproducible, hard-safety traffic signal benchmark comparing tuned fixed-time plans, black-box-optimised adaptive control (**GridSmith OAC**), and parameter-shared PPO (**GridSmith-RL**) across realistic left-hand urban geometry.
@@ -1080,7 +1084,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `{REPO_URL}` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.6.0` (git tag `data-v1.6`).
+- Version: `v1.7.0` (git tag `data-v1.7`).
 - Repo: {REPO_URL}
 - Live visual replay: {LIVE_URL}
 - Cite using `CITATION.cff`.
@@ -1161,6 +1165,10 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
 
+## v1.7.0 (`data-v1.7`)
+- Set `Rehaan Khan` as author across `CITATION.cff`, `DATASET_CARD.md`, `README.md`, and `cover_1200x630.png` (and root `LICENSE`, `CITATION.cff`, `README.md`, site pages, and carousel closing slide).
+- Enforced strict URL-only rules for the GitHub org and Kaggle handle in `agents/v10_consistency_audit.py`.
+
 ## v1.6.0 (`data-v1.6`)
 - Hedged item 6 in `KNOWN_ISSUES.md` to match the repo `1.1×` capacity wording rule (*"the evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
 
@@ -1197,10 +1205,10 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
     (REL / "CITATION.cff").write_text(f"""cff-version: 1.2.0
 message: "If you use GridSmith-Bench in research or portfolio work, please cite it as below. Note: synthetic SUMO simulation, not real Chandigarh traffic data."
 title: "GridSmith-Bench: Simulated Chandigarh-style traffic signal control benchmark (SUMO)"
-version: 1.6.0
+version: 1.7.0
 date-released: 2026-12-28
 authors:
-  - name: "CognitoServe (GridSmith)"
+  - name: "Rehaan Khan"
 repository-code: "{REPO_URL}"
 url: "{LIVE_URL}"
 license: ODbL-1.0
@@ -1232,7 +1240,7 @@ keywords:
         "id": "<kaggle-username>/gridsmith-bench",
         "description": (
             f"{DISCLAIMER}\n\n"
-            "Release tag: data-v1.6. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
+            "Release tag: data-v1.7. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
             "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "

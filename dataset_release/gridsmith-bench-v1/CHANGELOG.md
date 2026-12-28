@@ -1,5 +1,9 @@
 # Changelog — GridSmith-Bench
 
+## v1.7.0 (`data-v1.7`)
+- Set `Rehaan Khan` as author across `CITATION.cff`, `DATASET_CARD.md`, `README.md`, and `cover_1200x630.png` (and root `LICENSE`, `CITATION.cff`, `README.md`, site pages, and carousel closing slide).
+- Enforced strict URL-only rules for the GitHub org and Kaggle handle in `agents/v10_consistency_audit.py`.
+
 ## v1.6.0 (`data-v1.6`)
 - Hedged item 6 in `KNOWN_ISSUES.md` to match the repo `1.1×` capacity wording rule (*"the evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
 

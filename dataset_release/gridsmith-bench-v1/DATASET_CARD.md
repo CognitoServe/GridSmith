@@ -2,6 +2,8 @@
 
 > **Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the "current-style" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.**
 
+Author: **Rehaan Khan**.
+
 ## Purpose & Motivation
 Provide a transparent, reproducible, hard-safety traffic signal benchmark comparing tuned fixed-time plans, black-box-optimised adaptive control (**GridSmith OAC**), and parameter-shared PPO (**GridSmith-RL**) across realistic left-hand urban geometry.
 
@@ -45,7 +47,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `https://github.com/CognitoServe/GridSmith` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.6.0` (git tag `data-v1.6`).
+- Version: `v1.7.0` (git tag `data-v1.7`).
 - Repo: https://github.com/CognitoServe/GridSmith
 - Live visual replay: https://cognitoserve.github.io/GridSmith/
 - Cite using `CITATION.cff`.

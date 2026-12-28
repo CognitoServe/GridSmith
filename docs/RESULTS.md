@@ -56,6 +56,7 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 - **Correlated 10% failure teleports (Round 4):** `optA_only` = FT `0`, OAC `42`, RL `97`, untuned `default_actuated` `39`; **Safe mode = `0 / 0 / 0 / 0`**.
 - **One-junction Webster hand check:** sim **`29.89 s`** vs Webster **`26.39 s`** (ratio **`1.13`**, `1,076` trips).
 - **Phase parity note:** adding lead-lag pairs cut FT 24 h delay from `91.99 s` → `63.23 s` (`81.2%` of the legacy gap came from collapse hours `[8, 9, 17, 18, 19, 20]`).
+- **Crossings baseline history (exact numbers & sources):** early Round 4 default recall (`optA_only`, `43.06 s`) vs legacy 4-phase FT (`106.06 s`) looked like `-59.4%` (`results/v4_crossing_r4/part2_24h_headline_stats.json`). Re-running on Round 5 fresh days, legacy 4-phase FT without lead-lag was `91.99 s` (`results/v6_round5/gate_x2_summary.json`); adding lead-lag parity cut tuned FT to `63.23 s`, and Safe mode (`optA_m6_180`) scored `48.58 s` (`-23.2%`, `results/v6_round5/dr_ft_parity_24h.csv`).
 
 ### Full Demand Sweep Table (10 fresh seeds/scale, vs `dr_ft`)
 

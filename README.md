@@ -12,6 +12,8 @@
 
 # GridSmith
 
+Built by Rehaan Khan.
+
 Does adaptive traffic-signal control beat a well-tuned fixed-time plan? A SUMO study on real Chandigarh road geometry, with a side-by-side 3D replay, an RL experiment and an open dataset.
 
 **Live demo:** https://cognitoserve.github.io/GridSmith/
@@ -53,7 +55,7 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 ## What I Learned
 
 **Engineering**
-- A weak baseline makes any controller look great: in Round 4, `optA_only` vs legacy 4-phase FT (`106.06 s`) looked like **`−59.4%`**; adding lead-lag parity cut the `24 h` FT baseline (`91.99 s` → `63.23 s`), and Safe mode (`48.58 s` vs `63.23 s`) is **`−23.2%`**.
+- My first crossings result looked like about -59% against a fixed-time plan without proper lead-lag phases. After I added those phases, fixed-time got much stronger and the honest number became about -23%.
 - My first roundabout controller lost (`+8.9%`) until I found a one-second off-by-one in controller timing, a missed short-cycle range off-peak, and opposite entries being staggered, then verified equality with fixed-time (`0.000 s` on `30/30` validation runs) before re-testing.
 - A second improvement round (`v9`) did not beat `v8.1`, so I kept `v8.1` and disclosed `2` test rounds.
 
@@ -73,7 +75,7 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 - That RL beats a well-tuned adaptive optimiser.
 
 ## Dataset (`GridSmith-Bench v1`)
-- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MiB` / `44.67 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.6`).
+- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MiB` / `44.67 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.7`).
 - Contains `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline notebook.
 - Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files are from pre-fix `v5` (results tables include `v8.1`).
 - Building your own controller? See [docs/USE_THIS_FOR_RESEARCH.md](docs/USE_THIS_FOR_RESEARCH.md).

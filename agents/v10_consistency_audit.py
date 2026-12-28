@@ -176,6 +176,8 @@ def collect_scan_files() -> list[tuple[Path, str]]:
     files: list[tuple[Path, str]] = []
     public_exact = [
         ROOT / "README.md",
+        ROOT / "LICENSE",
+        ROOT / "CITATION.cff",
         ROOT / "docs" / "RESULTS.md",
         ROOT / "docs" / "USE_THIS_FOR_RESEARCH.md",
         ROOT / "notes" / "RL_EXPLAINER.md",
@@ -250,6 +252,21 @@ def scan_text(rel_path: str, text: str, mode: str, allowed: set[float], findings
         # 4. Contradictory 10% ring occupancy at 1.1x (must match step_d_sweep_summary 9.4%)
         if mode == "strict" and re.search(r"ring[^\n]{0,35}(?:10\s*%|10%)", line, re.I):
             findings.append(Finding(rel_path, ln_no, "inconsistent_ring_fullness_10pct", line.strip()[:140]))
+
+        # 4b. Identity rules: CognitoServe only in GitHub URLs; furyxskull only in Kaggle URLs / kagglehub snippet; no emails or local user paths
+        if mode == "strict":
+            stripped_id = re.sub(r"https?://(?:github\.com/CognitoServe|cognitoserve\.github\.io)[^\s\"')>]*", "", line, flags=re.I)
+            stripped_id = re.sub(r"(?:github\.com/CognitoServe|cognitoserve\.github\.io)[^\s\"')>]*", "", stripped_id, flags=re.I)
+            stripped_id = re.sub(r"https?://(?:www\.)?kaggle\.com/(?:datasets|code)/furyxskull[^\s\"')>]*", "", stripped_id, flags=re.I)
+            stripped_id = re.sub(r"furyxskull/[A-Za-z0-9._-]+", "", stripped_id, flags=re.I)
+            if re.search(r"cognitoserve", stripped_id, re.I):
+                findings.append(Finding(rel_path, ln_no, "identity_cognitoserve_outside_github_url", line.strip()[:140]))
+            if re.search(r"furyxskull", stripped_id, re.I):
+                findings.append(Finding(rel_path, ln_no, "identity_furyxskull_outside_kaggle_url", line.strip()[:140]))
+            if re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", line):
+                findings.append(Finding(rel_path, ln_no, "identity_email_address", line.strip()[:140]))
+            if re.search(r"[A-Za-z]:\\Users\\|/Users/|/home/", line):
+                findings.append(Finding(rel_path, ln_no, "identity_local_user_path", line.strip()[:140]))
 
         # 5. Registry number verification on prose / SVG / HTML visible text / notebook / slides
         if check_numbers:

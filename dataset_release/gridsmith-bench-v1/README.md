@@ -2,6 +2,8 @@
 
 > **Synthetic SUMO simulation using real OpenStreetMap road geometry; traffic, demand levels and the "current-style" signal plan are assumed and NOT validated against real Chandigarh data. Not real traffic data.**
 
+Author: **Rehaan Khan**.
+
 **GridSmith-Bench** is a reproducible, offline traffic-signal-control benchmark built on real OpenStreetMap road geometry for two 6-junction Chandigarh-style corridors (`chandigarh_rb6` signalised roundabouts and `chandigarh_3x2` 4-way crossings) in Eclipse SUMO.
 
 - **Good for:** testing new signal controllers against fair tuned fixed-time and adaptive baselines, reproducing every published comparison offline, and studying why tuned fixed-time plans are hard to beat near saturation and on roundabouts.
