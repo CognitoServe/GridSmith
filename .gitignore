@@ -43,3 +43,5 @@ Thumbs.db
 launch_kit/kaggle_upload/
 launch_kit/_verify_frames/
 launch_kit/gridsmith-bench-v1.zip*
+launch_kit/SEND_TO_CLAUDE/
+launch_kit/send_to_claude.zip
