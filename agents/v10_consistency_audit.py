@@ -223,7 +223,7 @@ def collect_scan_files() -> list[tuple[Path, str]]:
     lk_root = ROOT / "launch_kit"
     if lk_root.exists():
         for p in sorted(lk_root.rglob("*")):
-            if not p.is_file() or "kaggle_upload" in p.parts or "_verify_frames" in p.parts:
+            if not p.is_file() or "kaggle_upload" in p.parts or "_verify_frames" in p.parts or "SEND_TO_CLAUDE" in p.parts:
                 continue
             if p.suffix in (".md", ".html", ".ipynb", ".json"):
                 files.append((p, "strict"))

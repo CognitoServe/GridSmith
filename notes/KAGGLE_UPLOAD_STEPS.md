@@ -21,7 +21,7 @@
    ```text
    Simulated Chandigarh-style traffic signal control benchmark (SUMO)
    ```
-7. **Slug / URL:** `gridsmith-bench` (so `dataset-metadata.json` placeholder `"<kaggle-username>/gridsmith-bench"` matches your live handle).
+7. **Slug / URL:** `gridsmith-bench-v1-sumo` (matching `dataset-metadata.json` `"id": "furyxskull/gridsmith-bench-v1-sumo"` and `"isPrivate": true`).
 8. **Visibility:** **Public** (after previewing the files and checking nothing looks unexpected).
 9. Click **Create**.
 
@@ -45,7 +45,7 @@ GridSmith-Bench v1 packages two real-geometry 6-junction Chandigarh-style corrid
 - **Roundabouts (`24 h`, Round 1 `v8.1`):** tuned fixed-time `29.45 s` vs GridSmith OAC `26.55 s` (`−9.9%`, `3 of 3 days`). Gain comes mostly from off-peak; fixed-time is level or slightly ahead at the morning peak; evening is **unconfirmed** after a post-test `80 s` fixed-time scan.
 - **Roundabouts (`24 h`, Round 2 check, `5 fresh days`, not pooled):** frozen `v8.1` `26.95 s` vs `30.93 s` (`−12.9%`, `5 of 5 days`). Round 2 (`v9`) scored `27.02 s` and was not promoted.
 - **4-way crossings (`24 h`, Safe mode, `v1-capsemantics`):** tuned fixed-time `63.23 s` vs GridSmith OAC `48.58 s` (`−23.2%`, `3 of 3 days`).
-- **Capacity limit:** both roundabout controllers collapse at `1.1×` assumed demand with the ring only `9.4%` full (entry approaches, not the ring, limit capacity).
+- **Capacity limit:** both roundabout controllers collapse at `1.1×` assumed demand with the ring only `9.4%` full — the evidence points to the entry approaches, not the ring, as the limit (not directly measured).
 - **RL study (E4 unseen `60 × 1 h`):** PPO 3-seed mean `77.47 s` vs optimised adaptive `64.81 s` (`+19.52%`, `4/60` RL wins).
 - **Safety audit:** `0` safety violations across `9,568,379` raw-SUMO checked phase changes (`results/safety_audit.csv`).
 

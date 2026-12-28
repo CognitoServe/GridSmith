@@ -2029,7 +2029,7 @@
       "reason": "E3+E4 consumed 6.59 h of the ~10 h compute budget; skipped E5 cleanly to prioritise full verification and live GitHub Pages publishing."
     },
     "by_the_numbers": {
-      "snapshot_note": "Historical v7 snapshot (2026-12-26). Current repo totals (521 CSVs / 100,158 rows / 5,843 XMLs / 106 tests) are in docs/RESULTS.md.",
+      "snapshot_note": "Historical v7 snapshot (2026-12-26). Current repo totals (521 CSVs / 100,158 rows / 5,843 XMLs / 112 tests) are in docs/RESULTS.md.",
       "total_sim_run_rows_logged": 28203,
       "result_csv_files_counted": 156,
       "raw_tripinfo_xml_files_saved": 5876,
