@@ -838,7 +838,7 @@ async function switchView(tab, scenario) {
   document.getElementById('left-name').textContent = curMeta.left_label;
   document.getElementById('right-name').textContent = curMeta.right_label;
   document.getElementById('scrubber').max = curMeta.total_frames - 1;
-  document.getElementById('foot-meta').textContent = `${brand.project} · © OpenStreetMap (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed ${curMeta.seed}`;
+  document.getElementById('foot-meta').textContent = `Built by Rehaan Khan · ${brand.project} · © OpenStreetMap contributors (ODbL) · Three.js (MIT) · SUMO (EPL-2.0) · Seed ${curMeta.seed}`;
   document.getElementById('open-seed').textContent = curMeta.seed_reason;
   playTimeSec = 0; runSumL = 0; runSumR = 0; runCnt = 0;
   setCam(camMode === 'rb' ? 'tilt' : camMode); renderAt(0, performance.now());
