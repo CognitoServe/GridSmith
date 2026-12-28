@@ -18,6 +18,7 @@ body:
     id: network
     attributes:
       label: Network
+      description: "Currently `agents/eval_custom_controller.py` automates roundabouts (`--network roundabouts`); crossings submissions may use the `envs/grid_3x2_env.py` harness."
       options:
         - Signalised roundabouts (chandigarh_rb6)
         - 4-way crossings (chandigarh_3x2)
@@ -29,7 +30,7 @@ body:
     attributes:
       label: Exact command & controller link
       placeholder: |
-        python agents/eval_custom_controller.py --spec my_mod:make_controller --scenario morning --seeds <fresh_seeds>
+        python agents/eval_custom_controller.py --spec my_mod:make_controller --scenario morning --seeds <fresh_seeds> --allow-non-val --json-out results/my_controller.json
     validations:
       required: true
   - type: textarea

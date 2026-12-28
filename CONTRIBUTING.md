@@ -29,7 +29,7 @@ Thanks for exploring **GridSmith**! All results in this repository come from a *
    - **Zero disqualifiers:** report `teleports`, `collisions`, `safety_violations`, and `collapsed` counts alongside delay.
    - **Fair baseline:** compare against a tuned fixed-time baseline on the same seeds and budget using backlog-inclusive delay.
    - **Honest statistics:** report paired 95% bootstrap CIs only when `n >= 10` (print per-seed values for `n < 10`), and disclose ties or negative results clearly.
-6. **Open an issue or PR:** use the **My controller result** issue template and attach your CSV output, controller JSON/code, seed list, and raw-SUMO audit result.
+6. **Open an issue or PR:** use the **My controller result** issue template and attach your JSON output (`--json-out`), controller JSON/code, seed list, and raw-SUMO audit result.
 
 ## Running Checks Before a PR
 
