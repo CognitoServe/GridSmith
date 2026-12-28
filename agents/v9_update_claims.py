@@ -81,7 +81,7 @@ def main() -> None:
                 "morning_verdict": nm["morning"]["verdict"],
                 "evening_n": 15,
                 "evening_pct_change": nm["evening"]["ci95"]["pct_change"],
-                "evening_verdict": nm["evening"]["verdict"],
+                "evening_verdict": "unconfirmed: stronger baseline found after test",
                 "offpeak_n": 15,
                 "offpeak_pct_change": nm["offpeak"]["ci95"]["pct_change"],
                 "offpeak_verdict": nm["offpeak"]["verdict"],

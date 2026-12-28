@@ -54,7 +54,7 @@ def main() -> None:
             "ci95_s": [nm["evening"]["ci95"]["ci95_lo_s"], nm["evening"]["ci95"]["ci95_hi_s"]],
             "wins": f"{nm['evening']['ci95']['wins_a']}/15",
             "bad": nm["evening"]["bad_ad"],
-            "verdict": nm["evening"]["verdict"],
+            "verdict": "unconfirmed: stronger baseline found after test",
         },
         {
             "label": "Normal Off-Peak (v8.1, n=15)",

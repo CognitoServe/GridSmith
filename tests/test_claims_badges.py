@@ -14,7 +14,15 @@ import unittest
 from pathlib import Path
 
 CLAIMS_PATH = Path(__file__).resolve().parent.parent / "docs" / "data" / "claims.json"
-ALLOWED_BADGES = {"way better", "OAC wins (<10%)", "FT wins", "within noise / tie", "under 10%", "disqualified (bad events)"}
+ALLOWED_BADGES = {
+    "way better",
+    "OAC wins (<10%)",
+    "FT wins",
+    "within noise / tie",
+    "under 10%",
+    "disqualified (bad events)",
+    "unconfirmed: stronger baseline found after test",
+}
 
 
 class TestClaimsBadges(unittest.TestCase):
@@ -47,6 +55,18 @@ class TestClaimsBadges(unittest.TestCase):
                 self.assertLess(row["ci95_s"][1], 0.0, f"way better without CI<0 in {row['label']}")
                 self.assertLessEqual(row["pct_change"], -10.0, f"way better with <10% gain in {row['label']}")
                 self.assertEqual(row["bad"], 0, f"way better with bad events in {row['label']}")
+            if "Normal Evening" in row["label"]:
+                self.assertEqual(
+                    row.get("verdict"),
+                    "unconfirmed: stronger baseline found after test",
+                    "Roundabout evening verdict must stay marked unconfirmed after post-test 80 s scan.",
+                )
+        r2_rounds = self.claims.get("roundabout_test_rounds", {}).get("rounds", [])
+        if len(r2_rounds) > 1:
+            self.assertEqual(
+                r2_rounds[1].get("evening_verdict"),
+                "unconfirmed: stronger baseline found after test",
+            )
 
     def test_reference_baselines_have_no_badges(self) -> None:
         refs = self.claims["reference_baselines"]

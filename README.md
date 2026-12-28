@@ -10,14 +10,16 @@
   <img alt="Simulation only" src="https://img.shields.io/badge/status-simulation%20only-d97706.svg" />
 </p>
 
-**Side-by-side 3D traffic signal simulation on real Chandigarh road geometry.**
+# GridSmith
+
+Does adaptive traffic-signal control beat a well-tuned fixed-time plan? A SUMO study on real Chandigarh road geometry, with a side-by-side 3D replay, an RL experiment and an open dataset.
 
 **Live demo:** https://cognitoserve.github.io/GridSmith/
 
 <!-- DATASET_SLOT:START -->
 <!-- DATASET_SLOT:END -->
 
-> *Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.*
+> *Chandigarh-style simulation using real road geometry; traffic, demand level and the tuned fixed-time plan NOT validated against real data.*
 
 <p align="center">
   <img src="docs/preview.gif" alt="Roundabout D2 — one 18-minute excerpt, seed 1160113, not the average; morning-peak average is a tie" width="100%" />
@@ -27,75 +29,76 @@
 
 ---
 
-## Headline Result
-- **4-way crossings (24 h, Safe mode):** tuned fixed-time **`63.23 s`** vs GridSmith OAC **`48.58 s`** (**`-23.2%`**, `3 of 3 days`).
-- **Signalised roundabouts (24 h, v8.1):** tuned fixed-time **`29.45 s`** vs GridSmith OAC **`26.55 s`** (**`-9.9%`**, `3 of 3 days`) — gains come mostly off-peak; morning-peak average is a tie.
-- **Safety audit:** **`0` violations** across **`9,568,379`** raw-SUMO checked signal changes (`847` runs). Full tables, charts, and historical runs live in [docs/RESULTS.md](docs/RESULTS.md).
-- **Validation-only FT fairness check:** a wider `[28, 125] s` random search did not beat the `90 s` roundabout baseline; a proportional cycle scan (`50–88 s`, `v5_val_5`) tied morning at `88 s` (`36.76 s` vs `36.78 s`) and found `80 s` slightly lower in evening (`31.00 s` vs `32.23 s`, `4/5` val seeds; `ft_best_val` kept unchanged). Details in [docs/RESULTS.md](docs/RESULTS.md).
-- **Round-2 morning edge case:** Collapse = throughput under 95% of demand or entry backlog growth over 25 vehicles. On seed `6216429`, fixed-time was `51.46 s` (not flagged, longest wait `509 s`), `v8.1` was `53.18 s` (flagged, longest wait `315 s`), and `v9` was `60.36 s` (flagged); both plans were near the threshold.
+## What I Built
+- **Simulator setup:** a 6-junction 3×2 grid using Dakshin Marg and Udyog Path geometry from OpenStreetMap, modelled both as 4-way crossings and as signalised roundabouts.
+- **Safety layer (enforced every second):** yellow `4 s`, all-red `2 s`, minimum green `8 s`, maximum green `60 s`, and no conflicting greens.
+- **GridSmith OAC:** an adaptive, rule-based controller whose settings are tuned by black-box search on validation seeds (not a learned policy).
+- **GridSmith-RL:** one PPO policy shared across the 6 junctions (experimental).
+- **3D replay site & open dataset:** a zero-CDN Three.js comparison viewer and an offline reproducible dataset package.
 
----
+## How I Kept the Test Fair
+- Fixed-time baselines were tuned by search on validation seeds with a comparable budget (crossings: `324` vs `308` evaluations).
+- Final numbers use fresh seeds run once.
+- Delay counts vehicles stuck waiting outside the map boundary, not just completed trips.
+- Paired bootstrap 95% confidence intervals are used for comparisons (`n ≥ 10`); no CIs are shown when `n < 10`.
+- An independent raw-SUMO audit found `0` violations across **`9,568,379`** signal changes (`847` runs).
 
-## What I Learned About RL
-- **Shared PPO beat joint PPO:** one policy shared across 6 junctions beat a single monolithic policy by `16.6 s` with zero collapses.
-- **Residual RL equalled the optimiser:** learning small tweaks around the tuned adaptive controller matched it, without improving on it.
-- **Unseen demand:** RL beat both tuned fixed-time plans on held-out demand patterns, but still lost to the optimisation-based controller.
-- **Full 24 h day:** RL failed to keep up with the optimiser over a simulated 24-hour day.
+## Results
+- **4-way crossings (24 h, Safe mode):** **`63.23 s`** → **`48.58 s`** (**`-23.2%`**, `3 of 3 days`, vs tuned fixed-time).
+- **Signalised roundabouts (24 h):** **`29.45 s`** → **`26.55 s`** (**`-9.9%`**, `3 of 3 days`), with the gain mostly off-peak and the morning peak a tie.
+- **Post-test evening caveat:** After the test, a validation scan found an evening fixed-time cycle (`80 s`) about `4%` better than the plan I used, and I did not re-test, so I do not claim an evening win and the 24 h roundabout gain is probably a bit smaller.
 
----
+Full tables, validation scan details, and Round 2 edge cases live in [docs/RESULTS.md](docs/RESULTS.md).
 
-## FAQ
-**How close was RL to GridSmith OAC over a full day?** On the same-seed 24 h crossings runs, GridSmith OAC beat RL **`43.06 s` vs `52.69 s`** (default recall) and **`49.25 s` vs `60.85 s`** (Safe mode).
+## What I Learned
 
-**Why isn't GridSmith OAC called "AI"?** It tunes signal timings with black-box optimisation rather than a learned neural network. Only the experimental PPO controller is learned.
+**Engineering**
+- A weak baseline makes any controller look great: giving fixed-time proper lead-lag phases cut its delay from `91.99 s` to `63.23 s` (and shrank my first crossings claim from about `-59%` on the early Round 4 setup to `-23.2%` in Safe mode).
+- My first roundabout controller lost (`+8.9%`) until I found an off-by-one bug, a missed search range and a pairing bug, then verified equality with fixed-time (`0.000 s` on `30/30` validation runs) before re-testing.
+- A second improvement round (`v9`) did not beat `v8.1`, so I kept `v8.1` and disclosed `2` test rounds.
 
----
+**Reinforcement learning**
+- Shared PPO beat one joint policy (`49.44 s` vs `65.99 s`, `0` collapses vs `6`).
+- Residual RL matched the optimiser but did not improve on it (`46.46 s` vs `46.40 s`).
+- On unseen demand, RL beat both tuned fixed-time plans (`-16.8%` and `-18.2%`) but lost to the optimiser (`+19.5%`).
+- RL failed a full 24 h day (`123.0 s` vs `64.3 s`), probably because training episodes were short *(a hypothesis, not tested)*.
+- RL could not tune the green-extension setting.
+
+**Takeaway:** for a small set of control parameters, black-box search is a very strong baseline.
 
 ## What This Does Not Show
 - Real-world Chandigarh congestion, travel-time savings, or live deployment readiness.
 - Pedestrian crossings or lane-less two-wheeler/auto filtering (lane-based driving only).
-- Consistent morning-peak gains on roundabouts (both plans collapse at `1.1×` assumed demand while the ring is `~10%` full).
+- Consistent morning-peak gains on roundabouts (both plans collapse at `1.1×` demand; the evidence points to the entry approaches, not the ring, as the limit — not directly measured).
 - That RL beats a well-tuned adaptive optimiser.
 
----
-
 ## Dataset (`GridSmith-Bench v1`)
-- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.59 MB`, `ODbL-1.0` for OSM-derived geometry; `data-v1.1`).
-- Includes `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline pandas-only notebook: [loader/quickstart.ipynb](dataset_release/gridsmith-bench-v1/loader/quickstart.ipynb).
-- Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files come from pre-fix `v5` (results tables include `v8.1`).
-
----
+- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.1`).
+- Contains `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline notebook.
+- Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files are from pre-fix `v5` (results tables include `v8.1`).
 
 ## Reproduce Locally
-Tested on **Python 3.11** (supports **Python 3.10+**).
+Tested on **Python 3.11** (`3.10+` supported).
 
-**Open the 3D site (Windows PowerShell):**
-```powershell
-git clone https://github.com/CognitoServe/GridSmith.git
-cd GridSmith
-python -m http.server 8000 --directory docs
-```
+**1. Offline notebook (reproduces `15/15` headline checks, no SUMO needed):**
+Open `dataset_release/gridsmith-bench-v1/loader/quickstart.ipynb` and run all cells (pandas only).
 
-**Open the 3D site (macOS / Linux):**
+**2. View the 3D site locally (no install needed):**
 ```bash
 git clone https://github.com/CognitoServe/GridSmith.git
 cd GridSmith
-python3 -m http.server 8000 --directory docs
+python3 -m http.server 8000 --directory docs   # Windows: python -m http.server 8000 --directory docs
 ```
 
-**Inspect one current `v8.1` roundabout seed (`4210113`, morning) in `runs.csv`:**
+**3. Inspect one seed (`4210113`, morning — one seed, not the average):**
 ```bash
-python -c "import pandas as pd; r = pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv'); print(r[(r.seed==4210113) & (r.test_round=='round1_v81') & (r.scenario=='normal_morning') & (r.controller.isin(['bb_opt_v81','ft_best_val']))][['controller','controller_version','backlog_inclusive_delay_s','avg_wait_s']].to_string(index=False))"
+python -c "import pandas as pd; r = pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv'); print(r[(r.seed==4210113) & (r.test_round=='round1_v81') & (r.scenario=='normal_morning') & (r.controller.isin(['bb_opt_v81','ft_best_val']))][['controller','backlog_inclusive_delay_s','avg_wait_s']].to_string(index=False))"
 ```
 
-**Re-export the `18-minute` `v8.1` replay excerpt (`seed 1160113`, `24.50 s` vs `25.61 s` FT):**
+**4. Re-export the `18-minute` replay excerpt (requires SUMO):**
 ```bash
 python agents/v5_export_docs_replay.py --demo-ctrl bb_opt_v81 --seed 1160113 --total-s 1080 --hz 10
 ```
-
-**Offline notebook (no SUMO needed):** open `dataset_release/gridsmith-bench-v1/loader/quickstart.ipynb` and run all cells (pandas only).
-
----
 
 ## Licence & Citation
 - **Code:** [MIT License](LICENSE) · **Map geometry:** © OpenStreetMap contributors ([ODbL](https://opendatabasecommons.org/licenses/odbl/)) · **Simulator:** Eclipse SUMO (EPL-2.0) · **3D / Fonts:** Three.js (MIT), Geist (OFL 1.1).

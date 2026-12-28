@@ -77,7 +77,7 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 |---|---:|---:|---:|---:|---:|---|
 | 24 h headline (`v8.1` fixed, n=3) | 29.45 s | **26.55 s** | **-9.9%** | 3 of 3 days | 3/3 | `OAC wins (<10%)` |
 | Normal Morning (`v8.1`, n=15) | 37.27 s | 37.74 s | +1.25% | [-1.15, +2.06] | 7/15 | `within noise / tie` |
-| Normal Evening (`v8.1`, n=15) | 32.48 s | **31.68 s** | **-2.46%** | [-1.36, -0.21] | 11/15 | `OAC wins (<10%)` |
+| Normal Evening (`v8.1`, n=15) | 32.48 s | **31.68 s** | **-2.46%** | [-1.36, -0.21] | 11/15 | `unconfirmed: stronger baseline found after test` |
 | Normal Off-Peak (`v8.1`, n=15) | 14.62 s | **12.74 s** | **-12.90%** | [-2.08, -1.67] | 15/15 | `way better` |
 | Stress 1.0x Morning (assumed, n=10) | 34.86 s | 35.69 s | +2.39% | [-0.04, +1.81] | 3/10 | `within noise / tie` |
 | Stress 1.5x Morning (assumed, n=10) | 329.03 s | 332.29 s | +0.99% | [-4.83, +12.19] | 5/10 | `disqualified (bad events)` |
@@ -121,12 +121,12 @@ Full formulation, training curves, ablations, unseen-demand generalisation, and 
 
 ![RL Training Evidence across existing seeds](data/rl_training_curves.svg)
 
-- **Shared vs joint (burned Gate A test, 15×3):** shared PPO **`49.44 ± 1.39 s`** (`0` collapses, `43/45`, `-20.70%` vs **untuned actuated dual-ring (`62.34 s`)**) vs monolithic joint PPO `65.99 ± 8.61 s` (`[3, 1, 2]` collapses). *(This comparison is against untuned actuated dual-ring, not fixed-time; the tuned fixed-time comparison is the unseen-demand test below.)*
-- **E3 Equal-budget ablations (`12,800` cycles, `s2b_val_5`):** `residual_bbopt` **`47.62 ± 0.14 s`** (3/3 qual) · `direct_queue_rew` `49.90 ± 0.37 s` (3/3 qual) · `direct_delay_rew` `51.62 ± 2.02 s` (3/3 qual) · static `bb_opt` ref `47.55 s`.
+- **Shared vs joint (burned Gate A test, 15×3):** shared PPO **`49.44 ± 1.39 s`** (`0` collapses, `43/45`, `-20.70%` vs **untuned actuated dual-ring (`62.34 s`)**) vs monolithic joint PPO `65.99 ± 8.61 s` (`[3, 0, 3]` = `6` collapses). *(This comparison is against untuned actuated dual-ring, not fixed-time; the tuned fixed-time comparison is the unseen-demand test below.)*
+- **E3 Equal-budget ablations (`12,800` cycles, `s2b_val_5`):** `residual_bbopt` **`46.46 ± 0.11 s`** (3/3 qual) · `direct_queue_rew` `51.94 ± 0.92 s` (3/3 qual) · `direct_delay_rew` `52.85 ± 2.78 s` (3/3 qual) · static `bb_opt` ref `46.40 s`.
 
 ![E4 Generalisation under unseen held-out demand](data/e4_generalisation.svg)
 
-- **E4 Unseen demand (Safe mode, 60×1 h runs):** `rl_randmix` (3-seed mean) **`77.47 s`** vs `bb_opt_mix` **`64.81 s`** (**`+19.52%`**, 95% CI `[+10.52, +15.05] s`, `4/60`, **optimiser wins**); vs `dr_ft_mix` (`-17%`, RL beats both fixed-time plans on unseen demand). Unseen 24 h day: `103.57 s` vs `84.88 s` (`+22.02%`, RL failed to match the optimiser over a 24 h day).
+- **E4 Unseen demand (Safe mode, 60×1 h runs):** `rl_randmix` (3-seed mean) **`77.47 s`** vs `bb_opt_mix` **`64.81 s`** (**`+19.52%`**, 95% CI `[+10.52, +15.05] s`, `4/60`, **optimiser wins**); vs `dr_ft_mix` (`93.16 s`, **`-16.84%`**, `58/60`) and `dr_ft_nom` (`94.68 s`, **`-18.18%`**, `53/60`). Unseen 24 h day: `123.00 s` vs `bb_opt_mix` `64.26 s` (**`+91.41%`**, `0/3`, RL failed a full 24 h day).
 - **E4 Raw safety audit (1 Hz lamp-state changes):** `0 / 4,516,404` violations (`0` collisions, `0` teleports across `504` runs).
 <!-- V7_RL_DEEP_DIVE:END -->
 
