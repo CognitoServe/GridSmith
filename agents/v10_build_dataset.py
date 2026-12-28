@@ -200,7 +200,7 @@ def build_cover(claims: dict[str, Any]) -> None:
 
     draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
     draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
-    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.7", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.8", font=_font(14, False), fill=(255, 106, 26))
     draw.text((56, 602), "Built by Rehaan Khan | Dataset: ODbL-1.0 | Code: MIT | github.com/CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
@@ -1027,7 +1027,7 @@ Or open `loader/quickstart.ipynb`.
 - `networks/` — SUMO networks, configs, and OSM attribution (`ATTRIBUTION.md`)
 - `demand/` — scenario definitions, vehicle mix, and route generators
 - `controllers/` — exact JSON parameter sets (including known-defective `v5` and `v1-capsemantics` flags)
-- `results/` — `runs.csv` (`{counts['runs']}` rows — **evaluation set only**: validation and test runs; **excludes tuning and exploration runs**), `paired_comparisons.csv` (`{counts['paired']}` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`{counts['trips_files']}` representative files)
+- `results/` — `runs.csv` (`{counts['runs']}` rows — **evaluation set only**: validation and test runs; **excludes tuning and exploration runs**), `paired_comparisons.csv` (`{counts['paired']}` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`{counts['trips_files']}` representative files; Kaggle shows the trips files decompressed as `.csv`, while the release itself contains `.csv.gz`)
 - `replays/` — `.rbz` binary replays (`FORMAT.md`)
 - `loader/` — pandas-only loader, `quickstart.ipynb`, and `RUN_YOUR_OWN_CONTROLLER.md`
 
@@ -1084,7 +1084,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `{REPO_URL}` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.7.0` (git tag `data-v1.7`).
+- Version: `v1.8.0` (git tag `data-v1.8`).
 - Repo: {REPO_URL}
 - Live visual replay: {LIVE_URL}
 - Cite using `CITATION.cff`.
@@ -1161,9 +1161,14 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
    - **9 filled `pattern` values** (`v7_e4_unseen_24h` in `results/v7_rl/e4_generalisation/e4_heldout_24h_runs.csv`): rows for `rl_randmix_s3610000`, `rl_randmix_s3620000`, and `rl_randmix_s3630000` across seeds `3310113, 3312217, 3314319` (`9` rows, `gsb_02188`–`gsb_02196`) had blank `pattern` cells and were filled with `heldout_24h_unseen` (matching the other `15` rows of the same file).
    - **45 retagged `controller_version` / `known_issue` rows** (`v5_gate_a2`, `chandigarh_rb6`, `bb_opt_coord_actuated`): tagged `controller_version = "v5-pre-fix"` and `known_issue = "v5_roundabout_plus1s_cap_and_stagger_bug"` to match the other pre-fix `v5` roundabout rows.
 10. **Roundabout replay controller version history:** Earlier `v5`/`v8` builds of `docs/data/replay_right.rbz` and `hero_rb_right.rbz` (and `docs/preview.gif` / `docs/preview.mp4`) used the pre-fix `v5` `bb_opt_widened` controller (`seed 1160113`, `28.38 s` vs `25.61 s` FT). They were re-exported in the pre-publication fix pass using the frozen **`v8.1`** controller (`bb_opt_v81`, same already-burned seed `1160113`). Note that the `6` roundabout `trips/roundabouts_v5prefix_*.csv.gz` files still come from `v5_gate_a2` (pre-fix `v5`, since `v8.1` did not retain raw tripinfo XMLs).
+11. **Kaggle trips file display:** Kaggle shows the trips files decompressed as `.csv`; the release itself contains `.csv.gz`.
 """, encoding="utf-8")
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
+
+## v1.8.0 (`data-v1.8`)
+- Added explicit note that Kaggle shows the trips files decompressed as `.csv`, while the release itself contains `.csv.gz` (`README.md`, `KNOWN_ISSUES.md`).
+- Set `dataset-metadata.json` `"isPrivate": true` and replaced the placeholder `"id"` with `"furyxskull/gridsmith-bench-v1-sumo"`.
 
 ## v1.7.0 (`data-v1.7`)
 - Set `Rehaan Khan` as author across `CITATION.cff`, `DATASET_CARD.md`, `README.md`, and `cover_1200x630.png` (and root `LICENSE`, `CITATION.cff`, `README.md`, site pages, and carousel closing slide).
@@ -1205,7 +1210,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
     (REL / "CITATION.cff").write_text(f"""cff-version: 1.2.0
 message: "If you use GridSmith-Bench in research or portfolio work, please cite it as below. Note: synthetic SUMO simulation, not real Chandigarh traffic data."
 title: "GridSmith-Bench: Simulated Chandigarh-style traffic signal control benchmark (SUMO)"
-version: 1.7.0
+version: 1.8.0
 date-released: 2026-12-28
 authors:
   - name: "Rehaan Khan"
@@ -1237,18 +1242,18 @@ keywords:
     metadata = {
         "title": "GridSmith-Bench",
         "subtitle": "Simulated Chandigarh-style traffic signal control benchmark (SUMO)",
-        "id": "<kaggle-username>/gridsmith-bench",
+        "id": "furyxskull/gridsmith-bench-v1-sumo",
         "description": (
             f"{DISCLAIMER}\n\n"
-            "Release tag: data-v1.7. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
+            "Release tag: data-v1.8. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
             "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "
             "excludes tuning and exploration runs), paired comparisons (roundabout evening marked "
             "unconfirmed after post-test 80 s FT scan), raw-SUMO safety audits, "
-            "a representative per-vehicle trips subset (.csv.gz), binary replays (.rbz), and a pandas-only offline quickstart notebook."
+            "a representative per-vehicle trips subset (.csv.gz; Kaggle shows them decompressed as .csv), binary replays (.rbz), and a pandas-only offline quickstart notebook."
         ),
-        "isPrivate": False,
+        "isPrivate": True,
         "licenses": [{"name": "ODbL-1.0"}],
         "keywords": ["traffic", "transportation", "simulation", "reinforcement-learning", "smart-cities", "sumo"],
         "resources": [

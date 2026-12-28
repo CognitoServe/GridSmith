@@ -243,7 +243,7 @@ def main() -> None:
     <div class="big-num is-white">3,506</div>
     <p>evaluation runs with networks, safety audits, replays, and a pandas-only notebook.</p>
     <div class="card">
-      <p>Excludes tuning and exploration runs. <strong>ODbL-1.0</strong> geometry · <strong>MIT</strong> code · tag <strong>data-v1.7</strong>.</p>
+      <p>Excludes tuning and exploration runs. <strong>ODbL-1.0</strong> geometry · <strong>MIT</strong> code · tag <strong>data-v1.8</strong>.</p>
     </div>
   </div>
   <div class="foot"><span>Zero SUMO needed</span><span>Reproducible</span></div>
@@ -279,7 +279,7 @@ Minimum body text size: `38 px` (`28.5 pt`) on `1080×1350` slides. All numbers 
 5. **Slide 5 (Roundabouts):** Big figure {rb24['pct_change']:.1f}% delay on signalised roundabouts over 24 h ({rb24['ft_s']:.2f} s to {rb24['adaptive_s']:.2f} s, v8.1, 3 simulated days). Off-peak {rb_off['pct_change']:.1f}% (15/15); evening {rb_eve['pct_change']:.1f}% marked unconfirmed after a post-test 80 s fixed-time scan was ~4% better.
 6. **Slide 6 (Honest failures):** Lists roundabout morning peak tie (+{r1(rb_morn['pct_change'])}% round 1, +{r1(r2m['pct_change'])}% round 2), both plans collapsing at 1.1× assumed demand (ring {reg['rb_11x_ring_occ_pct']['value']:.1f}% full), and crossings 90% sweep shrinking to {sw90['pct_change']:.1f}%.
 7. **Slide 7 (RL study):** Crossings RL findings: shared PPO beat joint PPO ({sj['shared_bl_mean_s']:.2f} s vs {sj['joint_bl_mean_s']:.2f} s, 0 vs 6 collapses), residual RL matched OAC on validation ({e3_res['mean_val_bl_s']:.2f} s vs {e3_ref:.2f} s), unseen 1 h RL beat FT ({ov['dr_ft_mix']['pct_change']:.1f}%) but lost to OAC (+{ov['bb_opt_mix']['pct_change']:.1f}%), and failed 24 h ({h24['means']['rl_randmix_3seed']['bl_s']:.1f} s vs {h24['means']['bb_opt_mix']['bl_s']:.1f} s).
-8. **Slide 8 (Open dataset):** GridSmith-Bench v1 (tag data-v1.7): 3,506 evaluation runs (excludes tuning and exploration runs), networks, safety audits, replays, and an offline pandas-only notebook under ODbL-1.0 / MIT.
+8. **Slide 8 (Open dataset):** GridSmith-Bench v1 (tag data-v1.8): 3,506 evaluation runs (excludes tuning and exploration runs), networks, safety audits, replays, and an offline pandas-only notebook under ODbL-1.0 / MIT.
 9. **Slide 9 (Links & disclaimer):** Built by Rehaan Khan. Links to cognitoserve.github.io/GridSmith/ and github.com/CognitoServe/GridSmith, noting it is not real Chandigarh data, with no pedestrians or lane-less filtering.
 """
     OUT_ALT.write_text(alt_md, encoding="utf-8")

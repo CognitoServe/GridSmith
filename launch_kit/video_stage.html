@@ -321,67 +321,102 @@ function drawBoard(ctx, bx, by, bw, bh, geom, stream, tLocal, opts) {
     ctx.stroke();
   }
 
-  // Top label pill inside board
-  ctx.font = `700 ${Math.round(bw < 520 ? 22 : 24)}px ${SANS}`;
+  // Top label pill inside board (4:5 portrait >= 34 px = 12.3 px @ 390w; 16:9 = 30 px)
+  const pillPx = opts.portrait ? 34 : (opts.isCover ? 22 : 30);
+  const pillH = opts.portrait ? 54 : (opts.isCover ? 40 : 48);
+  ctx.font = `700 ${pillPx}px ${SANS}`;
   const tw = ctx.measureText(label).width;
-  roundRect(ctx, bx + 18, by + 18, tw + 30, 44, 8);
-  ctx.fillStyle = 'rgba(11,11,12,0.88)';
+  roundRect(ctx, bx + 18, by + 18, tw + 34, pillH, 10);
+  ctx.fillStyle = 'rgba(11,11,12,0.90)';
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = accent;
   ctx.stroke();
   ctx.fillStyle = accent === OAC_COL ? OAC_COL : '#E4E4E7';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, bx + 33, by + 40);
+  ctx.fillText(label, bx + 35, by + 18 + pillH * 0.5);
 
   // Bottom live readout pill inside board
   const metricTxt = `${f.cw} stopped · ${f.aw.toFixed(1)} s avg`;
-  ctx.font = `600 ${Math.round(bw < 520 ? 22 : 24)}px ${MONO}`;
+  ctx.font = `600 ${pillPx}px ${MONO}`;
   const mw = ctx.measureText(metricTxt).width;
-  roundRect(ctx, bx + 18, by + bh - 60, mw + 30, 42, 8);
-  ctx.fillStyle = 'rgba(11,11,12,0.88)';
+  roundRect(ctx, bx + 18, by + bh - pillH - 18, mw + 34, pillH, 10);
+  ctx.fillStyle = 'rgba(11,11,12,0.90)';
   ctx.fill();
   ctx.fillStyle = TXT;
-  ctx.fillText(metricTxt, bx + 33, by + bh - 39);
+  ctx.fillText(metricTxt, bx + 35, by + bh - 18 - pillH * 0.5);
 
   ctx.restore();
 }
 
-function drawTopBar(ctx, W, padX, topY, eyebrow, rightChip) {
-  // Brand logo mark
-  roundRect(ctx, padX, topY, 38, 38, 8);
+function drawTopBar(ctx, W, padX, topY, eyebrow, rightChip, portrait = false) {
+  if (portrait) {
+    // Two-row top bar so every label is >= 34 px (12.3 px @ 390w) with zero collision
+    roundRect(ctx, padX, topY, 44, 44, 9);
+    ctx.fillStyle = SURF; ctx.fill();
+    ctx.strokeStyle = BORDER; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = FT_COL; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(padX + 12, topY + 22); ctx.lineTo(padX + 32, topY + 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padX + 22, topY + 12); ctx.lineTo(padX + 22, topY + 32); ctx.stroke();
+    ctx.beginPath(); ctx.arc(padX + 22, topY + 22, 5, 0, Math.PI * 2); ctx.fillStyle = OAC_COL; ctx.fill();
+
+    ctx.font = `700 36px ${SANS}`;
+    ctx.fillStyle = TXT;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GridSmith', padX + 58, topY + 22);
+
+    if (rightChip) {
+      ctx.font = `600 34px ${MONO}`;
+      const cw = ctx.measureText(rightChip).width + 32;
+      roundRect(ctx, W - padX - cw, topY - 2, cw, 48, 8);
+      ctx.fillStyle = SURF2; ctx.fill();
+      ctx.strokeStyle = BORDER; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = MUT;
+      ctx.fillText(rightChip, W - padX - cw + 16, topY + 22);
+    }
+    if (eyebrow) {
+      ctx.font = `600 34px ${MONO}`;
+      ctx.fillStyle = OAC_COL;
+      ctx.textBaseline = 'top';
+      ctx.fillText(eyebrow, padX, topY + 56);
+    }
+    return;
+  }
+
+  // Landscape 16:9 / Cover top bar
+  roundRect(ctx, padX, topY, 42, 42, 8);
   ctx.fillStyle = SURF; ctx.fill();
   ctx.strokeStyle = BORDER; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = FT_COL; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.moveTo(padX + 10, topY + 19); ctx.lineTo(padX + 28, topY + 19); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(padX + 19, topY + 10); ctx.lineTo(padX + 19, topY + 28); ctx.stroke();
-  ctx.beginPath(); ctx.arc(padX + 19, topY + 19, 4.5, 0, Math.PI * 2); ctx.fillStyle = OAC_COL; ctx.fill();
+  ctx.strokeStyle = FT_COL; ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.moveTo(padX + 11, topY + 21); ctx.lineTo(padX + 31, topY + 21); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(padX + 21, topY + 11); ctx.lineTo(padX + 21, topY + 31); ctx.stroke();
+  ctx.beginPath(); ctx.arc(padX + 21, topY + 21, 4.8, 0, Math.PI * 2); ctx.fillStyle = OAC_COL; ctx.fill();
 
-  ctx.font = `700 28px ${SANS}`;
+  ctx.font = `700 34px ${SANS}`;
   ctx.fillStyle = TXT;
   ctx.textBaseline = 'middle';
-  ctx.fillText('GridSmith', padX + 52, topY + 19);
+  ctx.fillText('GridSmith', padX + 56, topY + 21);
 
   if (eyebrow) {
-    ctx.font = `600 24px ${MONO}`;
+    ctx.font = `600 30px ${MONO}`;
     ctx.fillStyle = OAC_COL;
-    ctx.fillText('·  ' + eyebrow, padX + 206, topY + 19);
+    ctx.fillText('·  ' + eyebrow, padX + 236, topY + 21);
   }
   if (rightChip) {
-    ctx.font = `600 22px ${MONO}`;
-    const cw = ctx.measureText(rightChip).width + 28;
-    roundRect(ctx, W - padX - cw, topY, cw, 38, 6);
+    ctx.font = `600 28px ${MONO}`;
+    const cw = ctx.measureText(rightChip).width + 32;
+    roundRect(ctx, W - padX - cw, topY - 1, cw, 44, 7);
     ctx.fillStyle = SURF2; ctx.fill();
     ctx.strokeStyle = BORDER; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = MUT;
-    ctx.fillText(rightChip, W - padX - cw + 14, topY + 19);
+    ctx.fillText(rightChip, W - padX - cw + 16, topY + 21);
   }
 }
 
 function drawCaptionBand(ctx, W, H, headline, subline, padX, portrait) {
-  const bandH = portrait ? 240 : 158;
+  const bandH = portrait ? 310 : 192;
   const by = H - bandH;
-  ctx.fillStyle = 'rgba(11,11,12,0.92)';
+  ctx.fillStyle = 'rgba(11,11,12,0.94)';
   ctx.fillRect(0, by, W, bandH);
   ctx.strokeStyle = BORDER;
   ctx.lineWidth = 1.5;
@@ -389,20 +424,20 @@ function drawCaptionBand(ctx, W, H, headline, subline, padX, portrait) {
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = TXT;
-  ctx.font = `700 ${portrait ? 44 : 46}px ${SANS}`;
+  ctx.font = `700 ${portrait ? 46 : 52}px ${SANS}`;
   const hLines = wrapText(ctx, headline, W - padX * 2);
-  let y = by + (portrait ? 30 : 24);
+  let y = by + (portrait ? 26 : 24);
   for (const ln of hLines) {
     ctx.fillText(ln, padX, y);
-    y += portrait ? 52 : 54;
+    y += portrait ? 54 : 60;
   }
   if (subline) {
-    ctx.font = `400 ${portrait ? 29 : 26}px ${SANS}`;
+    ctx.font = `400 ${portrait ? 34 : 32}px ${SANS}`;
     ctx.fillStyle = MUT;
     const sLines = wrapText(ctx, subline, W - padX * 2);
     for (const ln of sLines) {
       ctx.fillText(ln, padX, y + 6);
-      y += portrait ? 38 : 35;
+      y += portrait ? 42 : 40;
     }
   }
 }
@@ -472,38 +507,42 @@ async function initAssets() {
   return true;
 }
 
-function drawBarPanel(ctx, x, y, w, h, title, subtitle, rows) {
+function drawBarPanel(ctx, x, y, w, h, title, subtitle, rows, portrait = false) {
   roundRect(ctx, x, y, w, h, 18);
   ctx.fillStyle = SURF; ctx.fill();
   ctx.strokeStyle = BORDER; ctx.lineWidth = 2; ctx.stroke();
 
   ctx.textBaseline = 'top';
-  ctx.font = `700 ${w < 700 ? 28 : 30}px ${SANS}`;
+  const titlePx = portrait ? 36 : 36;
+  const subPx = portrait ? 34 : 28;
+  const namePx = portrait ? 34 : 30;
+  const valPx = portrait ? 34 : 32;
+  ctx.font = `700 ${titlePx}px ${SANS}`;
   ctx.fillStyle = TXT;
-  ctx.fillText(title, x + 36, y + 32);
-  ctx.font = `400 ${w < 700 ? 24 : 24}px ${SANS}`;
+  ctx.fillText(title, x + 32, y + 24);
+  ctx.font = `400 ${subPx}px ${SANS}`;
   ctx.fillStyle = MUT;
-  ctx.fillText(subtitle, x + 36, y + 72);
+  ctx.fillText(subtitle, x + 32, y + (portrait ? 70 : 72));
 
   const maxV = Math.max(...rows.map((r) => r.val)) * 1.18;
-  let ry = y + 132;
-  const stepY = Math.min(115, (h - 165) / rows.length);
+  let ry = y + (portrait ? 128 : 138);
+  const stepY = Math.min(portrait ? 92 : 122, (h - (portrait ? 148 : 172)) / rows.length);
   for (const r of rows) {
-    ctx.font = `600 ${w < 700 ? 24 : 24}px ${SANS}`;
+    ctx.font = `600 ${namePx}px ${SANS}`;
     ctx.fillStyle = r.color === OAC_COL ? TXT : MUT;
     ctx.textAlign = 'left';
-    ctx.fillText(r.name, x + 36, ry);
-    ctx.font = `700 ${w < 700 ? 24 : 26}px ${MONO}`;
+    ctx.fillText(r.name, x + 32, ry);
+    ctx.font = `700 ${valPx}px ${MONO}`;
     ctx.fillStyle = r.color === OAC_COL ? OAC_COL : TXT;
     ctx.textAlign = 'right';
-    ctx.fillText(r.valTxt, x + w - 36, ry);
+    ctx.fillText(r.valTxt, x + w - 32, ry);
     ctx.textAlign = 'left';
 
-    const trackY = ry + 36;
-    const trackW = w - 72;
-    roundRect(ctx, x + 36, trackY, trackW, 24, 6);
+    const trackY = ry + (portrait ? 42 : 42);
+    const trackW = w - 64;
+    roundRect(ctx, x + 32, trackY, trackW, portrait ? 20 : 24, 6);
     ctx.fillStyle = '#202026'; ctx.fill();
-    roundRect(ctx, x + 36, trackY, Math.max(18, trackW * (r.val / maxV)), 24, 6);
+    roundRect(ctx, x + 32, trackY, Math.max(18, trackW * (r.val / maxV)), portrait ? 20 : 24, 6);
     ctx.fillStyle = r.color; ctx.fill();
     ry += stepY;
   }
@@ -520,8 +559,8 @@ function renderVideoFrame(tSec, W, H) {
   const scaleK = W / virtW;
   ctx.setTransform(scaleK, 0, 0, scaleK, 0, 0);
   W = virtW; H = virtH;
-  const padX = portrait ? 48 : 64;
-  const topY = portrait ? 40 : 32;
+  const padX = portrait ? 36 : 64;
+  const topY = portrait ? 28 : 28;
   const { netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R, v657, nums, cardById, regById } = ASSETS;
   const cXeve = cardById.x_evening;
   const cV657 = cardById.v_657;
@@ -533,25 +572,25 @@ function renderVideoFrame(tSec, W, H) {
 
   drawGridBg(ctx, W, H);
 
-  const boardsTop = topY + 66;
-  const capH = portrait ? 240 : 158;
-  const availH = H - boardsTop - capH - 28;
-  const gap = portrait ? 20 : 28;
+  const boardsTop = topY + (portrait ? 112 : 68);
+  const capH = portrait ? 310 : 192;
+  const availH = H - boardsTop - capH - 22;
+  const gap = portrait ? 18 : 28;
   const drawTwoBoards = (geom, sL, sR, tL, optsBase) => {
     if (portrait) {
       const bw = W - padX * 2;
       const bh = (availH - gap) / 2;
-      drawBoard(ctx, padX, boardsTop, bw, bh, geom, sL, tL, { ...optsBase, accent: FT_COL, label: optsBase.leftLabel });
-      drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, geom, sR, tL, { ...optsBase, accent: OAC_COL, label: optsBase.rightLabel });
+      drawBoard(ctx, padX, boardsTop, bw, bh, geom, sL, tL, { ...optsBase, portrait: true, accent: FT_COL, label: optsBase.leftLabel });
+      drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, geom, sR, tL, { ...optsBase, portrait: true, accent: OAC_COL, label: optsBase.rightLabel });
     } else {
       const bw = (W - padX * 2 - gap) / 2;
-      drawBoard(ctx, padX, boardsTop, bw, availH, geom, sL, tL, { ...optsBase, accent: FT_COL, label: optsBase.leftLabel });
-      drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, geom, sR, tL, { ...optsBase, accent: OAC_COL, label: optsBase.rightLabel });
+      drawBoard(ctx, padX, boardsTop, bw, availH, geom, sL, tL, { ...optsBase, portrait: false, accent: FT_COL, label: optsBase.leftLabel });
+      drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, geom, sR, tL, { ...optsBase, portrait: false, accent: OAC_COL, label: optsBase.rightLabel });
     }
   };
 
   if (tSec < 10.0) {
-    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS');
+    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS', portrait);
     drawTwoBoards(xGeom, xeL, xeR, tSec * 1.6, {
       center: d2X, span: 195, focusJid: 'D2',
       leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
@@ -559,11 +598,11 @@ function renderVideoFrame(tSec, W, H) {
     drawCaptionBand(
       ctx, W, H,
       `Same traffic. Crossings evening: ${cXeve.cohort_pct.toFixed(1)}% delay (${cXeve.cohort_wins}).`,
-      `${cXeve.cohort_left_s.toFixed(2)} s → ${cXeve.cohort_right_s.toFixed(2)} s cohort · single-run seed ${cXeve.seed} (${cXeve.full_run_left_s.toFixed(2)} vs ${cXeve.full_run_right_s.toFixed(2)} s, v1-capsemantics).`,
+      `${cXeve.cohort_left_s.toFixed(2)}\u00A0s → ${cXeve.cohort_right_s.toFixed(2)}\u00A0s cohort · single-run seed ${cXeve.seed} (${cXeve.full_run_left_s.toFixed(2)} vs ${cXeve.full_run_right_s.toFixed(2)}\u00A0s, v1-capsemantics).`,
       padX, portrait
     );
   } else if (tSec < 13.0) {
-    drawTopBar(ctx, W, padX, topY, `SAME CAR · ${cV657.veh_id}`, `SEED ${cV657.seed} (SINGLE RUN)`);
+    drawTopBar(ctx, W, padX, topY, `SAME CAR · ${cV657.veh_id}`, `SEED ${cV657.seed} (SINGLE RUN)`, portrait);
     const tLoc = (tSec - 10.0);
     const fBase = v657.startFrame / fullL.hz + tLoc * 14.0;
     const fCur = Math.min(fullL.totalFrames - 1, Math.floor(fBase * fullL.hz));
@@ -578,21 +617,21 @@ function renderVideoFrame(tSec, W, H) {
       const bw = W - padX * 2;
       const bh = (availH - gap) / 2;
       drawBoard(ctx, padX, boardsTop, bw, bh, netGeom, fullL, fBase, {
-        center: camC, span: 420, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
+        center: camC, span: 420, focusJid: null, portrait: true, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailL,
       });
       drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, netGeom, fullR, fBase, {
-        center: camC, span: 420, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
+        center: camC, span: 420, focusJid: null, portrait: true, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailR,
       });
     } else {
       const bw = (W - padX * 2 - gap) / 2;
       drawBoard(ctx, padX, boardsTop, bw, availH, netGeom, fullL, fBase, {
-        center: camC, span: 480, focusJid: null, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
+        center: camC, span: 480, focusJid: null, portrait: false, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailL,
       });
       drawBoard(ctx, padX + bw + gap, boardsTop, bw, availH, netGeom, fullR, fBase, {
-        center: camC, span: 480, focusJid: null, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
+        center: camC, span: 480, focusJid: null, portrait: false, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailR,
       });
     }
@@ -603,7 +642,7 @@ function renderVideoFrame(tSec, W, H) {
       padX, portrait
     );
   } else if (tSec < 22.0) {
-    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS');
+    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS', portrait);
     drawTwoBoards(netGeom, opL, opR, (tSec - 13.0) * 1.8, {
       center: d2Rb, span: 195, focusJid: 'D2',
       leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
@@ -615,7 +654,7 @@ function renderVideoFrame(tSec, W, H) {
       padX, portrait
     );
   } else if (tSec < 31.0) {
-    drawTopBar(ctx, W, padX, topY, 'MORNING PEAK · MEDIAN SEED', 'NOT A WIN · TIE');
+    drawTopBar(ctx, W, padX, topY, 'MORNING PEAK · MEDIAN SEED', 'NOT A WIN · TIE', portrait);
     drawTwoBoards(netGeom, mmL, mmR, (tSec - 22.0) * 1.8, {
       center: d2Rb, span: 195, focusJid: 'D2',
       leftLabel: 'Tuned FT (slightly ahead)', rightLabel: 'GridSmith OAC (v8.1)',
@@ -627,7 +666,7 @@ function renderVideoFrame(tSec, W, H) {
       padX, portrait
     );
   } else if (tSec < 38.0) {
-    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE');
+    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE', portrait);
     drawTwoBoards(netGeom, s11L, s11R, (tSec - 31.0) * 2.0, {
       center: d2Rb, span: 195, focusJid: 'D2',
       leftLabel: 'Retuned FT (collapses)', rightLabel: 'Retuned adaptive (collapses)',
@@ -639,29 +678,31 @@ function renderVideoFrame(tSec, W, H) {
       padX, portrait
     );
   } else if (tSec < 45.0) {
-    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'BLACK-BOX BEAT PPO');
-    const panelH = portrait ? (availH - gap) / 2 : availH * 0.88;
+    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'BLACK-BOX BEAT PPO', portrait);
+    const panelH = portrait ? (availH - gap) / 2 : availH * 0.90;
     const panelY = portrait ? boardsTop : boardsTop + (availH - panelH) * 0.5;
     const panelW = portrait ? W - padX * 2 : (W - padX * 2 - gap) / 2;
     drawBarPanel(ctx, padX, panelY, panelW, panelH,
       'Shared vs joint PPO (crossings)',
-      '15 seeds × 3 scenarios · lower delay is better',
+      '15 seeds × 3 scenarios · lower is better',
       [
-        { name: 'Shared PPO (0 collapses)', val: nums.sj.shared_bl_mean_s, valTxt: `${nums.sj.shared_bl_mean_s.toFixed(2)} s`, color: OAC_COL },
+        { name: 'Shared PPO (0 col)', val: nums.sj.shared_bl_mean_s, valTxt: `${nums.sj.shared_bl_mean_s.toFixed(2)} s`, color: OAC_COL },
         { name: 'Untuned actuated (ref)', val: nums.sj.actuated_bl_s, valTxt: `${nums.sj.actuated_bl_s.toFixed(2)} s`, color: FT_COL },
-        { name: 'Joint PPO (6 collapses)', val: nums.sj.joint_bl_mean_s, valTxt: `${nums.sj.joint_bl_mean_s.toFixed(2)} s`, color: '#63636B' },
-      ]
+        { name: 'Joint PPO (6 col)', val: nums.sj.joint_bl_mean_s, valTxt: `${nums.sj.joint_bl_mean_s.toFixed(2)} s`, color: '#63636B' },
+      ],
+      portrait
     );
     const p2x = portrait ? padX : padX + panelW + gap;
     const p2y = portrait ? panelY + panelH + gap : panelY;
     drawBarPanel(ctx, p2x, p2y, panelW, panelH,
       'Unseen 1 h demand (60 runs)',
-      `RL beat FT (${nums.ov.dr_ft_mix.pct_change.toFixed(1)}%), lost to OAC (+${nums.ov.bb_opt_mix.pct_change.toFixed(1)}%)`,
+      `vs FT ${nums.ov.dr_ft_mix.pct_change.toFixed(1)}% · vs OAC +${nums.ov.bb_opt_mix.pct_change.toFixed(1)}%`,
       [
         { name: 'GridSmith OAC (mixed)', val: nums.ov.bb_opt_mix.ref_mean_s, valTxt: `${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} s`, color: OAC_COL },
         { name: 'GridSmith-RL (PPO)', val: nums.ov.bb_opt_mix.rl_mean_s, valTxt: `${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s`, color: RL_COL },
         { name: 'Tuned FT (mixed)', val: nums.ov.dr_ft_mix.ref_mean_s, valTxt: `${nums.ov.dr_ft_mix.ref_mean_s.toFixed(2)} s`, color: FT_COL },
-      ]
+      ],
+      portrait
     );
     drawCaptionBand(
       ctx, W, H,
@@ -670,30 +711,30 @@ function renderVideoFrame(tSec, W, H) {
       padX, portrait
     );
   } else {
-    drawTopBar(ctx, W, padX, topY, 'SUMMARY & AUDIT', 'OPEN SOURCE · MIT');
-    const centerY = H * 0.44;
+    drawTopBar(ctx, W, padX, topY, 'SUMMARY & AUDIT', 'OPEN SOURCE · MIT', portrait);
+    const centerY = H * (portrait ? 0.42 : 0.44);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 ${portrait ? 112 : 128}px ${MONO}`;
+    ctx.font = `700 ${portrait ? 136 : 144}px ${MONO}`;
     ctx.fillStyle = OAC_COL;
-    ctx.fillText('0', W * 0.5, centerY - (portrait ? 140 : 125));
-    ctx.font = `700 ${portrait ? 42 : 48}px ${SANS}`;
+    ctx.fillText('0', W * 0.5, centerY - (portrait ? 150 : 135));
+    ctx.font = `700 ${portrait ? 52 : 54}px ${SANS}`;
     ctx.fillStyle = TXT;
-    ctx.fillText('safety violations', W * 0.5, centerY - (portrait ? 55 : 42));
-    ctx.font = `600 ${portrait ? 30 : 32}px ${MONO}`;
+    ctx.fillText('safety violations', W * 0.5, centerY - (portrait ? 52 : 42));
+    ctx.font = `600 ${portrait ? 36 : 38}px ${MONO}`;
     ctx.fillStyle = MUT;
-    ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 10 : 18));
+    ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 18 : 22));
 
     const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1, evening unconfirmed) · 3 simulated days`;
-    ctx.font = `600 ${portrait ? 26 : 26}px ${SANS}`;
+    ctx.font = `600 ${portrait ? 34 : 30}px ${SANS}`;
     const pl = wrapText(ctx, pillTxt, W - padX * 2);
-    let py = centerY + (portrait ? 86 : 82);
+    let py = centerY + (portrait ? 96 : 92);
     ctx.fillStyle = TXT;
-    for (const ln of pl) { ctx.fillText(ln, W * 0.5, py); py += 36; }
+    for (const ln of pl) { ctx.fillText(ln, W * 0.5, py); py += portrait ? 44 : 40; }
 
-    ctx.font = `600 ${portrait ? 28 : 30}px ${MONO}`;
+    ctx.font = `600 ${portrait ? 34 : 34}px ${MONO}`;
     ctx.fillStyle = OAC_COL;
-    ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 44);
+    ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 48);
     ctx.textAlign = 'left';
 
     drawCaptionBand(
@@ -723,8 +764,8 @@ function renderCover(W, H) {
   ctx.fillText(`24 h delay: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1) · 0 / ${nums.audited.toLocaleString('en-US')} violations`, 52, 166);
 
   const bw = (W - 52 * 2 - 24) / 2;
-  drawBoard(ctx, 52, 222, bw, 318, netGeom, heroL, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', accent: FT_COL, label: 'Tuned fixed-time plan' });
-  drawBoard(ctx, 52 + bw + 24, 222, bw, 318, netGeom, heroR, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', accent: OAC_COL, label: 'GridSmith OAC (v8.1)' });
+  drawBoard(ctx, 52, 222, bw, 318, netGeom, heroL, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', isCover: true, accent: FT_COL, label: 'Tuned fixed-time plan' });
+  drawBoard(ctx, 52 + bw + 24, 222, bw, 318, netGeom, heroR, 8.0, { center: d2Rb, span: 185, focusJid: 'D2', isCover: true, accent: OAC_COL, label: 'GridSmith OAC (v8.1)' });
 
   ctx.font = `500 15px ${MONO}`;
   ctx.fillStyle = MUT;

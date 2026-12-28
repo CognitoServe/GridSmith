@@ -1,5 +1,9 @@
 # Changelog — GridSmith-Bench
 
+## v1.8.0 (`data-v1.8`)
+- Added explicit note that Kaggle shows the trips files decompressed as `.csv`, while the release itself contains `.csv.gz` (`README.md`, `KNOWN_ISSUES.md`).
+- Set `dataset-metadata.json` `"isPrivate": true` and replaced the placeholder `"id"` with `"furyxskull/gridsmith-bench-v1-sumo"`.
+
 ## v1.7.0 (`data-v1.7`)
 - Set `Rehaan Khan` as author across `CITATION.cff`, `DATASET_CARD.md`, `README.md`, and `cover_1200x630.png` (and root `LICENSE`, `CITATION.cff`, `README.md`, site pages, and carousel closing slide).
 - Enforced strict URL-only rules for the GitHub org and Kaggle handle in `agents/v10_consistency_audit.py`.

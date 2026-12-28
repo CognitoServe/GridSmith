@@ -31,7 +31,7 @@ Or open `loader/quickstart.ipynb`.
 - `networks/` — SUMO networks, configs, and OSM attribution (`ATTRIBUTION.md`)
 - `demand/` — scenario definitions, vehicle mix, and route generators
 - `controllers/` — exact JSON parameter sets (including known-defective `v5` and `v1-capsemantics` flags)
-- `results/` — `runs.csv` (`3506` rows — **evaluation set only**: validation and test runs; **excludes tuning and exploration runs**), `paired_comparisons.csv` (`24` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`24` representative files)
+- `results/` — `runs.csv` (`3506` rows — **evaluation set only**: validation and test runs; **excludes tuning and exploration runs**), `paired_comparisons.csv` (`24` rows), `safety_audit.csv`, `seed_registry.csv`, `claims.json`, `trips/*.csv.gz` (`24` representative files; Kaggle shows the trips files decompressed as `.csv`, while the release itself contains `.csv.gz`)
 - `replays/` — `.rbz` binary replays (`FORMAT.md`)
 - `loader/` — pandas-only loader, `quickstart.ipynb`, and `RUN_YOUR_OWN_CONTROLLER.md`
 
