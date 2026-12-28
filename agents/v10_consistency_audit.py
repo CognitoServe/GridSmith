@@ -347,6 +347,27 @@ def run_audit() -> list[Finding]:
     else:
         findings.append(Finding("launch_kit/CLIP_CARDS.json", 0, "missing_clip_cards", "CLIP_CARDS.json does not exist yet"))
 
+    # Fail if any n<10 row in public claims.json retains raw ci95_s
+    def _chk_n10_ci(obj: Any, path: str, label_file: str) -> None:
+        if isinstance(obj, dict):
+            n_val = obj.get("n") or obj.get("n_seeds") or obj.get("day_24h_n")
+            if n_val is None and isinstance(obj.get("label"), str):
+                m_n = re.search(r"n=(\d+)", obj["label"])
+                if m_n:
+                    n_val = int(m_n.group(1))
+            if "ci95_s" in obj and obj["ci95_s"] is not None and n_val is not None and int(n_val) < 10:
+                findings.append(Finding(label_file, 0, "raw_ci95_under_n10", f"{path}.ci95_s (n={n_val})"))
+            for k, v in obj.items():
+                _chk_n10_ci(v, f"{path}.{k}", label_file)
+        elif isinstance(obj, list):
+            for i, v in enumerate(obj):
+                _chk_n10_ci(v, f"{path}[{i}]", label_file)
+
+    _chk_n10_ci(claims, "claims", "docs/data/claims.json")
+    rel_cp = ROOT / "dataset_release" / "gridsmith-bench-v1" / "results" / "claims.json"
+    if rel_cp.exists():
+        _chk_n10_ci(json.loads(rel_cp.read_text(encoding="utf-8")), "claims", "dataset_release/gridsmith-bench-v1/results/claims.json")
+
     return findings
 
 

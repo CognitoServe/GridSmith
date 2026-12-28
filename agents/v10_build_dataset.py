@@ -200,7 +200,7 @@ def build_cover(claims: dict[str, Any]) -> None:
 
     draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
     draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
-    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.3", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.4", font=_font(14, False), fill=(255, 106, 26))
     draw.text((56, 602), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
@@ -1080,7 +1080,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `{REPO_URL}` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.3.0` (git tag `data-v1.3`).
+- Version: `v1.4.0` (git tag `data-v1.4`).
 - Repo: {REPO_URL}
 - Live visual replay: {LIVE_URL}
 - Cite using `CITATION.cff`.
@@ -1161,6 +1161,10 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
 
+## v1.4.0 (`data-v1.4`)
+- Removed the 7 raw `ci95_s` arrays on `n=3` rows from public `results/claims.json` (archived in repo under `results/archived_n3_cis.json`).
+- Added permanent recompute test `tests/test_claims_recompute.py` verifying every `claims.json` row against raw CSVs and `runs.csv`.
+
 ## v1.3.0 (`data-v1.3`)
 - Synced `README.md`, `DATASET_CARD.md`, `CHANGELOG.md`, `CITATION.cff`, cover image, and `dataset-metadata.json` to `data-v1.3` and aligned `9.4%` roundabout ring fullness across all docs (`step_d_sweep_summary.json`).
 - Clarified controller labels as optimisation-based across metadata/docs and aligned dataset scope notes to exclude tuning and exploration runs.
@@ -1186,7 +1190,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
     (REL / "CITATION.cff").write_text(f"""cff-version: 1.2.0
 message: "If you use GridSmith-Bench in research or portfolio work, please cite it as below. Note: synthetic SUMO simulation, not real Chandigarh traffic data."
 title: "GridSmith-Bench: Simulated Chandigarh-style traffic signal control benchmark (SUMO)"
-version: 1.3.0
+version: 1.4.0
 date-released: 2026-12-28
 authors:
   - name: "CognitoServe (GridSmith)"
@@ -1221,7 +1225,7 @@ keywords:
         "id": "<kaggle-username>/gridsmith-bench",
         "description": (
             f"{DISCLAIMER}\n\n"
-            "Release tag: data-v1.3. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
+            "Release tag: data-v1.4. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
             "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "

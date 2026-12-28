@@ -1,5 +1,9 @@
 # Changelog — GridSmith-Bench
 
+## v1.4.0 (`data-v1.4`)
+- Removed the 7 raw `ci95_s` arrays on `n=3` rows from public `results/claims.json` (archived in repo under `results/archived_n3_cis.json`).
+- Added permanent recompute test `tests/test_claims_recompute.py` verifying every `claims.json` row against raw CSVs and `runs.csv`.
+
 ## v1.3.0 (`data-v1.3`)
 - Synced `README.md`, `DATASET_CARD.md`, `CHANGELOG.md`, `CITATION.cff`, cover image, and `dataset-metadata.json` to `data-v1.3` and aligned `9.4%` roundabout ring fullness across all docs (`step_d_sweep_summary.json`).
 - Clarified controller labels as optimisation-based across metadata/docs and aligned dataset scope notes to exclude tuning and exploration runs.

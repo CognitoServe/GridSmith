@@ -17,7 +17,7 @@
   "winner_name": "GridSmith OAC (Optimised Adaptive Control)",
   "winner_note": "GridSmith OAC outperformed GridSmith-RL (experimental, not used in the demo) over 24 h (Round 4: 43.06 s vs 52.69 s default mode; 49.25 s vs 60.85 s Safe mode; 0 of 3 days for RL).",
   "way_better_rule": "Badge comparisons are measured against the best tuned fixed-time plan for each network. \"way better\" requires a paired 95% confidence interval below 0, at least 10% lower backlog-inclusive delay, and zero bad events.",
-  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (−9.9%, 3 of 3 days, OAC wins (<10%)). Off-peak: −12.9% (15/15); evening: −2.5% (11/15, unconfirmed: stronger baseline found after test); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At 1.5x assumed stress demand both plans collapse 10/10.",
+  "roundabout_banner": "Roundabouts (v8.1, vs tuned fixed-time plan): 24 h 26.55 s vs 29.45 s (\u22129.9%, 3 of 3 days, OAC wins (<10%)). Off-peak: \u221212.9% (15/15); evening: \u22122.5% (11/15, unconfirmed: stronger baseline found after test); fixed-time is level or slightly ahead at the morning peak (+1.3% round 1, +3.3% round 2). At 1.5x assumed stress demand both plans collapse 10/10.",
   "phase_parity": {
     "equal_budget_evals_dr_ft": 324,
     "equal_budget_evals_bb_opt": 308,
@@ -83,10 +83,6 @@
       "dr_ft_s": 63.23,
       "adaptive_s": 42.02,
       "pct_change": -33.55,
-      "ci95_s": [
-        -22.184,
-        -19.947
-      ],
       "wins": "3/3",
       "bad": 0,
       "verdict": "not recommended, see Safe mode"
@@ -97,10 +93,6 @@
       "dr_ft_s": 63.23,
       "adaptive_s": 48.58,
       "pct_change": -23.16,
-      "ci95_s": [
-        -15.821,
-        -12.418
-      ],
       "wins": "3/3",
       "bad": 0,
       "verdict": "way better"
@@ -246,10 +238,6 @@
       "ft_s": 29.4547,
       "adaptive_s": 26.551,
       "pct_change": -9.86,
-      "ci95_s": [
-        -4.462,
-        -1.9
-      ],
       "wins": "3/3",
       "bad": 0,
       "verdict": "OAC wins (<10%)"
@@ -356,7 +344,7 @@
     },
     {
       "network": "Roundabouts (v5, 24 h)",
-      "baseline": "Retuned fixed-time (30–120 s cycle)",
+      "baseline": "Retuned fixed-time (30\u2013120 s cycle)",
       "delay_s": 31.04,
       "note": "non-best fixed-time reference; no badge",
       "verdict": null
@@ -1919,10 +1907,6 @@
             "ref_mean_s": 64.26,
             "delta_s": 58.74,
             "pct_change": 91.41,
-            "ci95_s": [
-              47.32,
-              65.27
-            ],
             "wins_rl": "0/3",
             "bad_rl": 0,
             "bad_ref": 0,
@@ -1935,10 +1919,6 @@
             "ref_mean_s": 108.09,
             "delta_s": 14.92,
             "pct_change": 13.8,
-            "ci95_s": [
-              8.91,
-              25.6
-            ],
             "wins_rl": "0/3",
             "bad_rl": 0,
             "bad_ref": 0,
@@ -1951,10 +1931,6 @@
             "ref_mean_s": 75.92,
             "delta_s": 47.08,
             "pct_change": 62.01,
-            "ci95_s": [
-              37.25,
-              55.11
-            ],
             "wins_rl": "0/3",
             "bad_rl": 0,
             "bad_ref": 0,
@@ -1967,10 +1943,6 @@
             "ref_mean_s": 113.38,
             "delta_s": 9.63,
             "pct_change": 8.49,
-            "ci95_s": [
-              -1.3,
-              15.39
-            ],
             "wins_rl": "1/3",
             "bad_rl": 0,
             "bad_ref": 0,
@@ -2235,7 +2207,10 @@
       "v81_mean_s": 39.379,
       "delta_s": 1.259,
       "pct_change": 3.3,
-      "ci95_s": [-0.547, 3.4],
+      "ci95_s": [
+        -0.547,
+        3.4
+      ],
       "wins_v81": "7/15",
       "bad_ft": 0,
       "bad_v81": 1,

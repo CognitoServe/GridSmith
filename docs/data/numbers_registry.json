@@ -180,6 +180,7 @@
     {"id": "demand_car_pct", "value": 55, "unit": "%", "meaning": "Car share in vehicle mix", "source": "config/chandigarh_3x2.toml"},
     {"id": "sim_dur_3600", "value": 3600, "aliases": [3900, 86400], "unit": "s", "meaning": "Simulation durations (1h, 1h+warmup, 24h)", "source": "config/chandigarh_rb6.toml"},
     {"id": "rl_explainer_misc", "value": 179.47, "aliases": [92.31, 23, 4.2, 657], "unit": "s", "meaning": "Untuned/calibration/replay documented metrics in RL_EXPLAINER and meta", "source": "notes/RL_EXPLAINER.md"},
-    {"id": "rb_morn_seed_diffs", "value": -11.1, "aliases": [-10.7, -9.2, -4.9, -2.7, -0.9, -0.5, 4.8, 5.7, 7.3, 8.3, 9.7, 13.3, 14.8], "unit": "%", "meaning": "Per-seed % diffs across 15 v8_rb_test_15 morning seeds in CLIP_SELECTION.md", "source": "results/v81_roundabouts/fresh_test_all_runs.csv"}
+    {"id": "rb_morn_seed_diffs", "value": -11.1, "aliases": [-10.7, -9.2, -4.9, -2.7, -0.9, -0.5, 4.8, 5.7, 7.3, 8.3, 9.7, 13.3, 14.8], "unit": "%", "meaning": "Per-seed % diffs across 15 v8_rb_test_15 morning seeds in CLIP_SELECTION.md", "source": "results/v81_roundabouts/fresh_test_all_runs.csv"},
+    {"id": "legacy_v5_rb_24h_loss_pct", "value": 8.88, "aliases": [8.9], "unit": "%", "meaning": "Pre-fix v5 roundabout 24 h loss (bb_opt_widened 31.056 s vs ft_best_val 28.524 s)", "source": "dataset_release/gridsmith-bench-v1/results/runs.csv (v5_round3_24h)"}
   ]
 }
