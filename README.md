@@ -73,7 +73,7 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 - That RL beats a well-tuned adaptive optimiser.
 
 ## Dataset (`GridSmith-Bench v1`)
-- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MiB` / `44.67 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.5`).
+- Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MiB` / `44.67 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.6`).
 - Contains `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline notebook.
 - Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files are from pre-fix `v5` (results tables include `v8.1`).
 - Building your own controller? See [docs/USE_THIS_FOR_RESEARCH.md](docs/USE_THIS_FOR_RESEARCH.md).

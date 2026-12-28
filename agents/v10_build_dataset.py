@@ -200,7 +200,7 @@ def build_cover(claims: dict[str, Any]) -> None:
 
     draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
     draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
-    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.5", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.6", font=_font(14, False), fill=(255, 106, 26))
     draw.text((56, 602), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
@@ -1080,7 +1080,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,686` in `results/`, `5,843` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `{REPO_URL}` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.5.0` (git tag `data-v1.5`).
+- Version: `v1.6.0` (git tag `data-v1.6`).
 - Repo: {REPO_URL}
 - Live visual replay: {LIVE_URL}
 - Cite using `CITATION.cff`.
@@ -1150,7 +1150,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 3. **Round 2 (`v9`) did not beat Round 1 (`v8.1`):** Tested per-junction parameters, queue-adaptive hold, and upstream platoon lookahead. On 5 fresh 24 h days `v9` scored `27.02 s` vs `v8.1` `26.95 s`; at morning peak `v9` scored `41.74 s` vs `v8.1` `39.38 s` (`1/15` collapsed on seed `6216429` for both).
 4. **Initial `v9` 24 h summary window bug (fixed before release):** The first `v9` 24 h run omitted `warmup_s=0.0, total_s=86400.0`, accidentally summarizing `[00:05, 01:05]`. Recomputed over the exact same 5 deterministic days and frozen configs with `0..86400 s` (`1 h` runs untouched). `v8.1` already used the correct `0..86400 s` window.
 5. **Missing optional columns & summary-only rows:** Several compact summary CSVs (`dr_ft_parity_runs.csv`, `v81/v9` 1 h/val tables, `24 h` tables) did not log `throughput` or `stuck` (or `avg_wait_s` for `v9` Step D val, or `collapsed` for the `10` `outage_10m` `bb_opt_outage_drft_fb_optA_m6_180` rows in `dr_ft_parity_runs.csv`); those cells are left blank. Additionally, the `4` demand-sweep rows (`cross_sweep_1..4`) in `paired_comparisons.csv` originate from the repo summary file `results/v6_round5/demand_sweep_summary.csv` and are not listed individually inside `runs.csv`.
-6. **Simulation realism limits:** Lane-based driving only (no sublane filtering for two-wheelers/autos), no pedestrian crossing phases, synthetic demand assumptions, and approach saturation at `1.1×` roundabout demand while the ring is only `9.4%` full.
+6. **Simulation realism limits:** Lane-based driving only (no sublane filtering for two-wheelers/autos), no pedestrian crossing phases, synthetic demand assumptions, and collapse at `1.1×` roundabout demand while the ring is only `9.4%` full (the evidence points to the entry approaches, not the ring, as the limit — not directly measured).
 7. **Historical `v7` snapshot in `rl_study_summary.json`:** `by_the_numbers` preserves the `v7` snapshot (`28,203` rows / `156` CSVs / `5,876` XMLs / `96` tests); current repo totals live in `docs/RESULTS.md` (`100,158` rows / `521` CSVs / `5,843` XMLs / `21` test files, `112` tests).
 8. **Historical seed-registry note (`v4x_r4_24h_3` & `v5_r3_*`):** Early `notes/seed_registry.md` listed `v4x_r4_24h_3` as `2010113, 2012217, 2014319` and wrote `v5_r3_*` shorthand. The actual executed scripts used `2010113, 2020227, 2030341` (`agents/v4x_r4_part2_fresh_test.py`) and `1510113..1539657`, `1610113..1629091`, `1710113/1720227/1730341` (`agents/v5_r3_part4_fresh_test.py`). `results/seed_registry.csv` and the appended footnote in `notes/seed_registry.md` record those exact executed seeds.
 9. **Rule-based packaging fixes in `runs.csv` (transparently logged, no numbers altered):**
@@ -1160,6 +1160,9 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 """, encoding="utf-8")
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
+
+## v1.6.0 (`data-v1.6`)
+- Hedged item 6 in `KNOWN_ISSUES.md` to match the repo `1.1×` capacity wording rule (*"the evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
 
 ## v1.5.0 (`data-v1.5`)
 - Hedged the `1.1×` roundabout capacity note in `README.md` to match the repo wording rule (*"evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
@@ -1194,7 +1197,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
     (REL / "CITATION.cff").write_text(f"""cff-version: 1.2.0
 message: "If you use GridSmith-Bench in research or portfolio work, please cite it as below. Note: synthetic SUMO simulation, not real Chandigarh traffic data."
 title: "GridSmith-Bench: Simulated Chandigarh-style traffic signal control benchmark (SUMO)"
-version: 1.5.0
+version: 1.6.0
 date-released: 2026-12-28
 authors:
   - name: "CognitoServe (GridSmith)"
@@ -1229,7 +1232,7 @@ keywords:
         "id": "<kaggle-username>/gridsmith-bench",
         "description": (
             f"{DISCLAIMER}\n\n"
-            "Release tag: data-v1.5. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
+            "Release tag: data-v1.6. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
             "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "

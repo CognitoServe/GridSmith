@@ -24,8 +24,8 @@ Junctions: `D1` (Dakshin × Sarovar), `D2` (Dakshin × Sukhna), `D3` (Dakshin ×
 4. **Stage 4 — Final Freeze & Review** (`STATUS: done — tag v4-chandigarh-final`):
    - **15 never-used seeds (`645/645` raw XMLs verified, `max|Δwait| = 0.00005 s`, `0` col/viol):** `shared_stage_d_3seed` **`49.56 ± 1.63 s`** vs `actuated_dual_ring` `62.49 s` (**`-20.70%`**, `42/45`, **`0/135` col**, **Gate C PASS**), vs `fair_coordinated_ft` `76.28 s` (**`-35.03%`**, `45/45`).
    - **Honest catch:** Optimisation-based black-box-optimised **`bb_opt_coord_actuated`** hit **`46.72 s`** (`-25.24%` vs actuated, beating AI by `2.84 s` / `6.08%` clean and on all 5 stress tests). See `results/chandigarh_3x2/FINAL_RESULTS.md`.
-5. **3D Demo, RL Study & Open Dataset (`v8.1` / `v9` / `data-v1.5`)** (`STATUS: published in docs/`):
-   - Zero-CDN roundabout-first Three.js site (`docs/`, under `60 MB`, `docs/data/SHA256SUMS.txt`): Hero = **v8.1 signalised roundabouts** (`26.55 s` vs `29.45 s`, `−9.9%`, 3 days, mostly off-peak, morning peak a tie, evening unconfirmed); secondary = **v4 4-way crossings** (`48.58 s` vs `63.23 s`, `−23.2%`, Safe mode, `v1-capsemantics`). Full offline benchmark in `dataset_release/gridsmith-bench-v1/` (`data-v1.5`, `42.60 MiB` / `44.67 MB`).
+5. **3D Demo, RL Study & Open Dataset (`v8.1` / `v9` / `data-v1.6`)** (`STATUS: published in docs/`):
+   - Zero-CDN roundabout-first Three.js site (`docs/`, under `60 MB`, `docs/data/SHA256SUMS.txt`): Hero = **v8.1 signalised roundabouts** (`26.55 s` vs `29.45 s`, `−9.9%`, 3 days, mostly off-peak, morning peak a tie, evening unconfirmed); secondary = **v4 4-way crossings** (`48.58 s` vs `63.23 s`, `−23.2%`, Safe mode, `v1-capsemantics`). Full offline benchmark in `dataset_release/gridsmith-bench-v1/` (`data-v1.6`, `42.60 MiB` / `44.67 MB`).
 
 ## Known Risks & Simplifications
 - Roundabouts are flattened into signalised 4-arm junctions without circulatory weaving or free-left slip lanes.

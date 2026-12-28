@@ -1,5 +1,8 @@
 # Changelog — GridSmith-Bench
 
+## v1.6.0 (`data-v1.6`)
+- Hedged item 6 in `KNOWN_ISSUES.md` to match the repo `1.1×` capacity wording rule (*"the evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
+
 ## v1.5.0 (`data-v1.5`)
 - Hedged the `1.1×` roundabout capacity note in `README.md` to match the repo wording rule (*"evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
 - Updated `KNOWN_ISSUES.md` item 7 test count (`106` -> `112` tests across `21` test files after `tests/test_claims_recompute.py` was added in `data-v1.4`) and synced `docs/RESULTS.md` (`5,843` XMLs, `21` test files / `112` tests).
