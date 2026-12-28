@@ -37,3 +37,7 @@ results/v5_roundabouts/part3/tmp_xml/
 # OS files
 Thumbs.db
 .DS_Store
+
+# Ephemeral launch-kit scratch copies (source lives in dataset_release/gridsmith-bench-v1/)
+launch_kit/kaggle_upload/
+launch_kit/_verify_frames/

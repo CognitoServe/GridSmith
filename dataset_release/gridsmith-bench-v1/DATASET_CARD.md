@@ -45,7 +45,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,684` in `results/`, `5,841` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `https://github.com/CognitoServe/GridSmith` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.0.0` (git tag `data-v1`).
+- Version: `v1.2.0` (git tag `data-v1.2`).
 - Repo: https://github.com/CognitoServe/GridSmith
 - Live visual replay: https://cognitoserve.github.io/GridSmith/
 - Cite using `CITATION.cff`.

@@ -1,5 +1,10 @@
 # Changelog — GridSmith-Bench
 
+## v1.2.0 (`data-v1.2`)
+- Synced `results/claims.json` and `results/paired_comparisons.csv` with the updated roundabout evening verdict (`"unconfirmed: stronger baseline found after test"` — post-test validation scan found an `80 s` FT cycle ~4% better than the `90 s` plan tested).
+- Switched tripinfo `.csv.gz` compression to deterministic `mtime=0` headers so identical rebuilds produce byte-identical archives.
+- Updated `DATASET_CARD.md`, `README.md`, cover image, `CITATION.cff`, and `dataset-metadata.json` to `data-v1.2`.
+
 ## v1.1.0 (`data-v1.1`)
 - Re-exported roundabout replays (`replay_left/right.rbz`, `hero_rb_left/right.rbz`) with frozen **`v8.1`** controller (`seed 1160113`, `24.50 s` vs `25.61 s` FT).
 - Clarified on cover image and `KNOWN_ISSUES.md` that roundabout `trips/*.csv.gz` files are from pre-fix `v5` (`v5_gate_a2`).

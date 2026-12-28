@@ -279,7 +279,7 @@
       ],
       "wins": "11/15",
       "bad": 0,
-      "verdict": "OAC wins (<10%)"
+      "verdict": "unconfirmed: stronger baseline found after test"
     },
     {
       "label": "Normal Off-Peak (v8.1, n=15)",
@@ -2287,7 +2287,7 @@
         "morning_verdict": "disqualified (bad events)",
         "evening_n": 15,
         "evening_pct_change": -3.86,
-        "evening_verdict": "OAC wins (<10%)",
+        "evening_verdict": "unconfirmed: stronger baseline found after test",
         "offpeak_n": 15,
         "offpeak_pct_change": -14.05,
         "offpeak_verdict": "way better",

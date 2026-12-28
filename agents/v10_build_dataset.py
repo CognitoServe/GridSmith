@@ -200,7 +200,7 @@ def build_cover(claims: dict[str, Any]) -> None:
 
     draw.line([(56, 548), (W - 56, 548)], fill=(35, 35, 38), width=1)
     draw.text((56, 558), CLAIM_LABEL_EXACT, font=_font(14, False), fill=(161, 161, 166))
-    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.1", font=_font(14, False), fill=(255, 106, 26))
+    draw.text((56, 580), "Roundabout trip files: pre-fix v5 (results table includes v8.1)  |  data-v1.2", font=_font(14, False), fill=(255, 106, 26))
     draw.text((56, 602), "Dataset: ODbL-1.0 (OSM derived geometry) | Code: MIT | SUMO (EPL-2.0) | CognitoServe/GridSmith", font=_font(13, False), fill=(113, 113, 122))
     img.save(REL / "cover_1200x630.png", optimize=True)
 
@@ -714,11 +714,14 @@ def build_results(claims: dict[str, Any]) -> dict[str, int]:
 
     def xml_to_csvgz(src_xml: Path, dst_gz: Path) -> None:
         nonlocal n_trips_files
-        with gzip.open(dst_gz, "wt", encoding="utf-8", newline="") as gz:
-            w = csv.writer(gz)
-            w.writerow(trip_cols)
-            for tr in ET.parse(src_xml).getroot().findall("tripinfo"):
-                w.writerow([tr.attrib.get(c, "") for c in trip_cols])
+        with dst_gz.open("wb") as raw_f:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, mtime=0) as gzb:
+                import io
+                with io.TextIOWrapper(gzb, encoding="utf-8", newline="") as gz:
+                    w = csv.writer(gz)
+                    w.writerow(trip_cols)
+                    for tr in ET.parse(src_xml).getroot().findall("tripinfo"):
+                        w.writerow([tr.attrib.get(c, "") for c in trip_cols])
         n_trips_files += 1
 
     # 3 seeds x 3 scenarios x 2 controllers (crossings stage4) = 18 files
@@ -1002,7 +1005,7 @@ def build_docs_and_metadata(claims: dict[str, Any], counts: dict[str, int]) -> N
 
 ## Headline Numbers (Simulated, Not Real Traffic)
 - **4-way crossings (`24 h`, Safe mode, `v1-capsemantics`):** tuned fixed-time `63.23 s` vs GridSmith OAC `48.58 s` (**`-23.2%`**, `3 of 3 days`).
-- **Signalised roundabouts (`24 h`, `v8.1` Round 1):** tuned fixed-time `29.45 s` vs GridSmith OAC `26.55 s` (**`-9.9%`**, `3 of 3 days`). Gain comes mostly from off-peak and evening; fixed-time is level or slightly ahead at the morning peak.
+- **Signalised roundabouts (`24 h`, `v8.1` Round 1):** tuned fixed-time `29.45 s` vs GridSmith OAC `26.55 s` (**`-9.9%`**, `3 of 3 days`). Gain comes mostly from off-peak; fixed-time is level or slightly ahead at the morning peak, and evening is unconfirmed (post-test validation scan found an `80 s` fixed-time cycle ~4% better than the `90 s` plan tested).
 - **Round 2 check (`5 fresh v9 days`, not pooled):** frozen `v8.1` `26.95 s` vs `30.93 s` (`-12.9%`, `5 of 5 days`). Round 2 (`v9`) scored `27.02 s` and did not beat `v8.1`.
 - **Capacity limit:** both roundabout controllers collapse at **`1.1×` assumed demand** with the ring only `~10%` full — entry approaches limit capacity.
 - **Safety audit:** `0` safety violations across millions of raw-SUMO checked transitions (`safety_audit.csv`).
@@ -1077,7 +1080,7 @@ See `KNOWN_ISSUES.md` (notably: synthetic demand, lane-based driving, no pedestr
 Raw tripinfo XML files (`5,684` in `results/`, `5,841` total `.xml`) are **not** bundled in this core release to keep downloads fast. See `dataset_release/gridsmith-bench-raw/` in `{REPO_URL}` for metadata and regeneration instructions.
 
 ## Versioning & Citation
-- Version: `v1.0.0` (git tag `data-v1`).
+- Version: `v1.2.0` (git tag `data-v1.2`).
 - Repo: {REPO_URL}
 - Live visual replay: {LIVE_URL}
 - Cite using `CITATION.cff`.
@@ -1157,6 +1160,11 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
 
     (REL / "CHANGELOG.md").write_text(f"""# Changelog — GridSmith-Bench
 
+## v1.2.0 (`data-v1.2`)
+- Synced `results/claims.json` and `results/paired_comparisons.csv` with the updated roundabout evening verdict (`"unconfirmed: stronger baseline found after test"` — post-test validation scan found an `80 s` FT cycle ~4% better than the `90 s` plan tested).
+- Switched tripinfo `.csv.gz` compression to deterministic `mtime=0` headers so identical rebuilds produce byte-identical archives.
+- Updated `DATASET_CARD.md`, `README.md`, cover image, `CITATION.cff`, and `dataset-metadata.json` to `data-v1.2`.
+
 ## v1.1.0 (`data-v1.1`)
 - Re-exported roundabout replays (`replay_left/right.rbz`, `hero_rb_left/right.rbz`) with frozen **`v8.1`** controller (`seed 1160113`, `24.50 s` vs `25.61 s` FT).
 - Clarified on cover image and `KNOWN_ISSUES.md` that roundabout `trips/*.csv.gz` files are from pre-fix `v5` (`v5_gate_a2`).
@@ -1172,7 +1180,7 @@ Standard SUMO tripinfo columns: `id, vType, depart, departDelay, arrival, durati
     (REL / "CITATION.cff").write_text(f"""cff-version: 1.2.0
 message: "If you use GridSmith-Bench in research or portfolio work, please cite it as below. Note: synthetic SUMO simulation, not real Chandigarh traffic data."
 title: "GridSmith-Bench: Simulated Chandigarh-style traffic signal control benchmark (SUMO)"
-version: 1.0.0
+version: 1.2.0
 date-released: 2026-12-27
 authors:
   - name: "CognitoServe (GridSmith)"
@@ -1207,11 +1215,12 @@ keywords:
         "id": "<kaggle-username>/gridsmith-bench",
         "description": (
             f"{DISCLAIMER}\n\n"
-            "GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
+            "Release tag: data-v1.2. GridSmith-Bench packages two real-geometry 6-junction Chandigarh-style corridors "
             "(signalised roundabouts and 4-way crossings) built for Eclipse SUMO, alongside "
             "versioned fixed-time, black-box-optimised adaptive (GridSmith OAC), and RL (GridSmith-RL) "
             "controller configs, unified evaluation tables (runs.csv = 3,506 validation/test evaluation rows; "
-            "excludes the 28,203 tuning and exploration runs), paired comparisons, raw-SUMO safety audits, "
+            "excludes the 28,203 tuning and exploration runs), paired comparisons (roundabout evening marked "
+            "unconfirmed after post-test 80 s FT scan), raw-SUMO safety audits, "
             "a representative per-vehicle trips subset (.csv.gz), binary replays (.rbz), and a pandas-only offline quickstart notebook."
         ),
         "isPrivate": False,
