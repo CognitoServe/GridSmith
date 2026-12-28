@@ -1,0 +1,192 @@
+{
+  "range_s": [
+    28,
+    125
+  ],
+  "budget_evals_per_scenario": 128,
+  "val_seeds": [
+    1120113,
+    1122217,
+    1124319,
+    1126429,
+    1128531
+  ],
+  "scenarios": {
+    "morning": {
+      "new_plan": {
+        "cycle_s": 92,
+        "D_split": [
+          57,
+          23
+        ],
+        "U_split": [
+          52,
+          28
+        ],
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 0,
+          "D3": 61,
+          "U1": 17,
+          "U2": 73,
+          "U3": 19
+        },
+        "val_bl_mean_s": 43.976,
+        "val_wait_mean_s": 41.528,
+        "val_col": 2,
+        "val_bad": 0,
+        "per_seed_bl": [
+          43.432,
+          46.415,
+          50.27,
+          37.224,
+          42.541
+        ]
+      },
+      "current_ft_best_val": {
+        "cycle_s": 90,
+        "greens_by_j": {
+          "D1": [
+            58,
+            20
+          ],
+          "D2": [
+            58,
+            20
+          ],
+          "D3": [
+            58,
+            20
+          ],
+          "U1": [
+            56,
+            22
+          ],
+          "U2": [
+            56,
+            22
+          ],
+          "U3": [
+            56,
+            22
+          ]
+        },
+        "offsets_by_j": {
+          "D3": 0,
+          "D2": 0,
+          "D1": 0,
+          "U3": 0,
+          "U2": 0,
+          "U1": 0
+        },
+        "val_bl_mean_s": 36.778,
+        "val_wait_mean_s": 36.574,
+        "val_col": 0,
+        "val_bad": 0,
+        "per_seed_bl": [
+          37.419,
+          37.036,
+          36.213,
+          32.793,
+          40.426
+        ]
+      },
+      "paired_new_minus_current": {
+        "mean_delta_s": 7.199,
+        "pct_change": 19.57,
+        "ci95_lo_s": 3.821,
+        "ci95_hi_s": 11.196,
+        "wins_new": "0/5",
+        "new_beats_current": false
+      }
+    },
+    "evening": {
+      "new_plan": {
+        "cycle_s": 97,
+        "D_split": [
+          58,
+          27
+        ],
+        "U_split": [
+          55,
+          30
+        ],
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 24,
+          "D3": 73,
+          "U1": 49,
+          "U2": 90,
+          "U3": 8
+        },
+        "val_bl_mean_s": 36.236,
+        "val_wait_mean_s": 36.548,
+        "val_col": 0,
+        "val_bad": 0,
+        "per_seed_bl": [
+          38.585,
+          35.95,
+          33.403,
+          37.766,
+          35.477
+        ]
+      },
+      "current_ft_best_val": {
+        "cycle_s": 90,
+        "greens_by_j": {
+          "D1": [
+            53,
+            25
+          ],
+          "D2": [
+            53,
+            25
+          ],
+          "D3": [
+            53,
+            25
+          ],
+          "U1": [
+            56,
+            22
+          ],
+          "U2": [
+            56,
+            22
+          ],
+          "U3": [
+            56,
+            22
+          ]
+        },
+        "offsets_by_j": {
+          "D1": 0,
+          "D2": 0,
+          "D3": 0,
+          "U1": 0,
+          "U2": 0,
+          "U3": 0
+        },
+        "val_bl_mean_s": 32.225,
+        "val_wait_mean_s": 32.46,
+        "val_col": 0,
+        "val_bad": 0,
+        "per_seed_bl": [
+          32.781,
+          33.432,
+          28.868,
+          34.867,
+          31.177
+        ]
+      },
+      "paired_new_minus_current": {
+        "mean_delta_s": 4.011,
+        "pct_change": 12.45,
+        "ci95_lo_s": 2.998,
+        "ci95_hi_s": 4.995,
+        "wins_new": "0/5",
+        "new_beats_current": false
+      }
+    }
+  }
+}
