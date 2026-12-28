@@ -88,7 +88,7 @@ Open `dataset_release/gridsmith-bench-v1/loader/quickstart.ipynb` and run all ce
 
 **2. View the 3D site locally (no install needed):**
 ```bash
-git clone https://github.com/CognitoServe/GridSmith.git
+git clone --depth 1 https://github.com/CognitoServe/GridSmith.git   # full history is about 200 MB
 cd GridSmith
 python3 -m http.server 8000 --directory docs   # Windows: python -m http.server 8000 --directory docs
 ```

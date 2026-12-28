@@ -1,0 +1,61 @@
+name: My controller result
+description: Share a reproducible controller benchmark run evaluated on fresh seeds under GridSmith safety rules.
+title: "[Result]: "
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reminder: compare against a fairly tuned fixed-time plan on **fresh, unused seeds** using backlog-inclusive delay. Never weaken the hard safety rules (`yellow 4 s`, `all-red 2 s`, `min green 8 s`, `max green 60 s`, `80%` spillback/ring-full gate).
+  - type: input
+    id: name
+    attributes:
+      label: Controller name & method
+      placeholder: "e.g., MyController (rule-based / MPC / RL)"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - Signalised roundabouts (chandigarh_rb6)
+        - 4-way crossings (chandigarh_3x2)
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command & controller link
+      placeholder: |
+        python agents/eval_custom_controller.py --spec my_mod:make_controller --scenario morning --seeds <fresh_seeds>
+    validations:
+      required: true
+  - type: textarea
+    id: seeds
+    attributes:
+      label: Seeds used (and proof they are fresh/unused)
+      description: List every seed and whether it was validation or a one-shot fresh test set.
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Results (include ties, collapses, teleports, collisions, violations)
+      description: Report backlog-inclusive delay vs tuned fixed-time, wins, and 95% CIs ONLY if n >= 10 (per-seed values for n < 10).
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Honesty & safety checklist
+      options:
+        - label: Hard safety rules unchanged (0 violations verified by raw-SUMO audit)
+          required: true
+        - label: Compared against a fairly tuned fixed-time baseline on identical seeds
+          required: true
+        - label: Reported teleports, collisions, and collapse flags transparently
+          required: true
+        - label: Clearly labelled as simulation only (not real Chandigarh data)
+          required: true

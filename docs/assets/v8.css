@@ -865,8 +865,6 @@ p { margin: 0; color: var(--muted); max-width: 68ch; }
   .hero-readout-side + .hero-readout-side { border-left: none; border-top: 1px solid var(--border); }
   .hero-boards { grid-template-columns: 1fr; aspect-ratio: auto; }
   .hero-board { min-height: 200px; }
-  .article-layout { grid-template-columns: 1fr; }
-  .article-toc { position: static; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
 }
 
 /* Research & Methodology article layout (720 px column + sticky TOC) */
@@ -885,6 +883,13 @@ p { margin: 0; color: var(--muted); max-width: 68ch; }
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+@media (max-width: 820px) {
+  .article-layout { grid-template-columns: 1fr; gap: 24px; padding: 28px 0 64px; }
+  .article-toc { position: static; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 8px; }
+  .article-body { min-width: 0; }
+  .article-body .table-wrap, .article-body .tbl-wrap, .article-body details { overflow-x: auto; max-width: 100%; }
+  .article-body table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 }
 .article-toc-title {
   font-family: var(--font-mono);

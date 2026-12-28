@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a bug in the simulation, safety audit, 3D viewer, or dataset.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact command, URL/page, scenario, and seed.
+      placeholder: |
+        python agents/eval_custom_controller.py --controller bb_opt_v81 --scenario morning --seeds v5_val_5
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output / screenshots
+      description: Paste any traceback, console error, or audit mismatch (never paste tokens or secrets).
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, SUMO version, browser (if 3D viewer)"
