@@ -1,4 +1,4 @@
-# Kaggle Dataset Form Text (`GridSmith-Bench v1`, tag `data-v1.4`)
+# Kaggle Dataset Form Text (`GridSmith-Bench v1`, tag `data-v1.5`)
 
 Paste these exact fields when creating/uploading the dataset (private first). Zero credentials or CLI needed.
 
@@ -29,7 +29,7 @@ GridSmith-Bench v1 packages an offline, reproducible traffic-signal-control benc
 ### Important note on `results/runs.csv`
 `results/runs.csv` is the **evaluation set** (**3,506** validation and test runs); it **excludes tuning and exploration runs**.
 
-### What is inside (`data-v1.4`)
+### What is inside (`data-v1.5`)
 - `networks/`: sanitized SUMO `.net.xml` files + configs (`chandigarh_3x2`, `chandigarh_rb6`) and OpenStreetMap `ODbL-1.0` attribution.
 - `demand/`: reproducible mixed-traffic demand generators (cars, two-wheelers, autos, buses, trucks; lane-based only).
 - `controllers/`: 10 versioned controller JSONs (tuned fixed-time baselines, GridSmith OAC v8.1 and v9, crossings OAC, default actuated, final RL policy, plus explicitly flagged defective `v5` roundabout controller).
@@ -52,5 +52,5 @@ Live 3D replay: https://cognitoserve.github.io/GridSmith/
 ```
 
 ## Notes
-- Core release tag: **`data-v1.4`** (`dataset_release/gridsmith-bench-v1/`).
+- Core release tag: **`data-v1.5`** (`dataset_release/gridsmith-bench-v1/`).
 - No secrets, tokens, private paths, or raw multi-GB XML archives are included.

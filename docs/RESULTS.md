@@ -16,9 +16,9 @@ Back to [README.md](../README.md) · Live demo: https://cognitoserve.github.io/G
 | Logged CSV rows under `results/` | **100,158** (across `521` CSV files) | `python -c "import pathlib; cs=list(pathlib.Path('results').rglob('*.csv')); print(len(cs), sum(max(0, sum(1 for _ in p.open())-1) for p in cs))"` |
 | Evaluation dataset (`GridSmith-Bench v1`) | **3,506** runs (`190` distinct seeds in `runs.csv`; `231` registered; `24` paired rows) | `python -c "import pandas as pd; print(len(pd.read_csv('dataset_release/gridsmith-bench-v1/results/runs.csv')))"` |
 | Raw-audited phase changes (disjoint total) | **9,568,379** across **847** runs (`0` violations) | Sum in `docs/data/claims.json` (`roundabout_raw_audit` + `rl_study.by_the_numbers`) |
-| Unit test modules | **20** test files (`.\.venv\Scripts\python.exe -m unittest discover -s tests`) | `.\.venv\Scripts\python.exe -m unittest discover -s tests` *(venv has `sumo_rl`)* |
+| Unit test modules | **21** test files (**112** tests; `.\.venv\Scripts\python.exe -m unittest discover -s tests`) | `.\.venv\Scripts\python.exe -m unittest discover -s tests` *(venv has `sumo_rl`)* |
 
-*Audit breakdown (zero overlap between sets): Roundabouts v5 Round 3 **`32,079`** (`9` runs) + Crossings v7 E4 **`4,516,404`** (`504` runs) + Roundabouts v8.1 **`1,946,212`** (`184` runs) + Roundabouts v9 **`3,073,684`** (`150` runs) = **`9,568,379`** (`0` violations). Local snapshot, not in repo: `results/` on the build machine also held un-committed `.xml` tripinfo outputs and `.zip` checkpoints excluded by `.gitignore`.*
+*Audit breakdown (zero overlap between sets): Roundabouts v5 Round 3 **`32,079`** (`9` runs) + Crossings v7 E4 **`4,516,404`** (`504` runs) + Roundabouts v8.1 **`1,946,212`** (`184` runs) + Roundabouts v9 **`3,073,684`** (`150` runs) = **`9,568,379`** (`0` violations). Local snapshot, not in repo: `results/` on the build machine also held **`5,843`** un-committed `.xml` tripinfo outputs and `.zip` checkpoints excluded by `.gitignore`.*
 <!-- V7_AT_A_GLANCE:END -->
 
 ---

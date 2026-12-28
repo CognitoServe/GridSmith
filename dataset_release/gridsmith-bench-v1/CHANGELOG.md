@@ -1,5 +1,9 @@
 # Changelog — GridSmith-Bench
 
+## v1.5.0 (`data-v1.5`)
+- Hedged the `1.1×` roundabout capacity note in `README.md` to match the repo wording rule (*"evidence points to the entry approaches, not the ring, as the limit — not directly measured"*).
+- Updated `KNOWN_ISSUES.md` item 7 test count (`106` -> `112` tests across `21` test files after `tests/test_claims_recompute.py` was added in `data-v1.4`) and synced `docs/RESULTS.md` (`5,843` XMLs, `21` test files / `112` tests).
+
 ## v1.4.0 (`data-v1.4`)
 - Removed the 7 raw `ci95_s` arrays on `n=3` rows from public `results/claims.json` (archived in repo under `results/archived_n3_cis.json`).
 - Added permanent recompute test `tests/test_claims_recompute.py` verifying every `claims.json` row against raw CSVs and `runs.csv`.
