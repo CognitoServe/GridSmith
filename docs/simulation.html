@@ -939,8 +939,11 @@ function animate(ts) {
   renderAt(playTimeSec, ts); left.renderer.render(left.scene, left.camera); right.renderer.render(right.scene, right.camera);
 }
 
-// DEFAULT TAB: ROUNDABOUTS (roundabout-first v8!)
-await switchView('roundabouts');
+// DEFAULT TAB: ROUNDABOUTS (roundabout-first v8!), honouring optional ?view=crossings&sc=evening deep links
+const _qs = new URLSearchParams(location.search);
+const _initTab = _qs.get('view') === 'crossings' ? 'crossings' : 'roundabouts';
+const _initSc = ['morning', 'evening', 'offpeak'].includes(_qs.get('sc')) ? _qs.get('sc') : activeSc;
+await switchView(_initTab, _initSc);
 left.setQuality('medium'); right.setQuality('medium');
 const startBtn = document.getElementById('start-btn'); startBtn.disabled = false; startBtn.textContent = 'Start 3D replay';
 animate(0);

@@ -32,20 +32,20 @@ Does adaptive traffic-signal control beat a well-tuned fixed-time plan? A SUMO s
 ## What I Built
 - **Simulator setup:** a 6-junction 3×2 grid using Dakshin Marg and Udyog Path geometry from OpenStreetMap, modelled both as 4-way crossings and as signalised roundabouts.
 - **Safety layer (enforced every second):** yellow `4 s`, all-red `2 s`, minimum green `8 s`, maximum green `60 s`, and no conflicting greens.
-- **GridSmith OAC:** an adaptive, rule-based controller whose settings are tuned by black-box search on validation seeds (not a learned policy).
+- **GridSmith OAC (Optimised Adaptive Control):** an adaptive, rule-based controller whose settings are tuned by black-box search on validation seeds (not a learned policy). OAC extends green while queues are waiting and skips empty movements, within the safety rules.
 - **GridSmith-RL:** one PPO policy shared across the 6 junctions (experimental).
 - **3D replay site & open dataset:** a zero-CDN Three.js comparison viewer and an offline reproducible dataset package.
 
 ## How I Kept the Test Fair
-- Fixed-time baselines were tuned by search on validation seeds with a comparable budget (crossings: `324` vs `308` evaluations).
+- Fixed-time baselines were tuned by search on validation seeds: crossings used `324` vs `308` evaluations; roundabouts off-peak used `128` vs `128`; roundabout morning and evening fixed-time came from a smaller 3-value grid (`90, 102, 114 s`), which is why evening is marked unconfirmed.
 - Final numbers use fresh seeds run once.
 - Delay counts vehicles stuck waiting outside the map boundary, not just completed trips.
 - Paired bootstrap 95% confidence intervals are used for comparisons (`n ≥ 10`); no CIs are shown when `n < 10`.
-- An independent raw-SUMO audit found `0` violations across **`9,568,379`** signal changes (`847` runs).
+- An independent raw-SUMO audit found `0` violations across **`9,568,379`** signal changes (`847` runs) across `4` audit sets (crossings E4, roundabouts `v5` round 3, `v8.1`, `v9`).
 
 ## Results
-- **4-way crossings (24 h, Safe mode):** **`63.23 s`** → **`48.58 s`** (**`-23.2%`**, `3 of 3 days`, vs tuned fixed-time).
-- **Signalised roundabouts (24 h):** **`29.45 s`** → **`26.55 s`** (**`-9.9%`**, `3 of 3 days`), with the gain mostly off-peak and the morning peak a tie.
+- **4-way crossings (24 h, Safe mode):** **`63.23 s`** → **`48.58 s`** (**`-23.2%`**, `3 simulated days`, vs tuned fixed-time). Safe mode adds a `180 s` probe green so the controller still serves approaches if detectors fail; it costs about `16%` more delay.
+- **Signalised roundabouts (24 h):** **`29.45 s`** → **`26.55 s`** (**`-9.9%`**, `3 simulated days`), with the gain mostly off-peak and the morning peak a tie.
 - **Post-test evening caveat:** After the test, a validation scan found an evening fixed-time cycle (`80 s`) about `4%` better than the plan I used, and I did not re-test, so I do not claim an evening win and the 24 h roundabout gain is probably a bit smaller.
 
 Full tables, validation scan details, and Round 2 edge cases live in [docs/RESULTS.md](docs/RESULTS.md).
@@ -53,18 +53,18 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 ## What I Learned
 
 **Engineering**
-- A weak baseline makes any controller look great: giving fixed-time proper lead-lag phases cut its delay from `91.99 s` to `63.23 s` (and shrank my first crossings claim from about `-59%` on the early Round 4 setup to `-23.2%` in Safe mode).
-- My first roundabout controller lost (`+8.9%`) until I found an off-by-one bug, a missed search range and a pairing bug, then verified equality with fixed-time (`0.000 s` on `30/30` validation runs) before re-testing.
+- A weak baseline makes any controller look great: giving fixed-time proper lead-lag phases cut its delay from `91.99 s` to `63.23 s`; my first crossings claim was about `-59%`, and fixing the baseline cut it to about `-23%` (`-23.2%` in Safe mode).
+- My first roundabout controller lost (`+8.9%`) until I found a one-second off-by-one in controller timing, a missed short-cycle range off-peak, and opposite entries being staggered, then verified equality with fixed-time (`0.000 s` on `30/30` validation runs) before re-testing.
 - A second improvement round (`v9`) did not beat `v8.1`, so I kept `v8.1` and disclosed `2` test rounds.
 
 **Reinforcement learning**
-- Shared PPO beat one joint policy (`49.44 s` vs `65.99 s`, `0` collapses vs `6`).
+- On crossings, shared PPO beat one joint policy (`49.44 s` vs `65.99 s`, `0` collapses vs `6`).
 - Residual RL matched the optimiser but did not improve on it (`46.46 s` vs `46.40 s`).
 - On unseen demand, RL beat both tuned fixed-time plans (`-16.8%` and `-18.2%`) but lost to the optimiser (`+19.5%`).
 - RL failed a full 24 h day (`123.0 s` vs `64.3 s`), probably because training episodes were short *(a hypothesis, not tested)*.
 - RL could not tune the green-extension setting.
 
-**Takeaway:** for a small set of control parameters, black-box search is a very strong baseline.
+**Takeaway:** in this setup, black-box search was a very strong baseline.
 
 ## What This Does Not Show
 - Real-world Chandigarh congestion, travel-time savings, or live deployment readiness.
@@ -76,6 +76,7 @@ Full tables, validation scan details, and Round 2 edge cases live in [docs/RESUL
 - Packaged offline release in [dataset_release/gridsmith-bench-v1/](dataset_release/gridsmith-bench-v1/) (`42.60 MB`, `ODbL-1.0` for OSM-derived geometry; tag `data-v1.1`).
 - Contains `3,506` evaluation runs (tuning/exploration runs excluded), paired comparisons, raw safety audits, replays, and an offline notebook.
 - Note: the `6` roundabout per-vehicle `trips/*.csv.gz` files are from pre-fix `v5` (results tables include `v8.1`).
+- Building your own controller? See [docs/USE_THIS_FOR_RESEARCH.md](docs/USE_THIS_FOR_RESEARCH.md).
 
 ## Reproduce Locally
 Tested on **Python 3.11** (`3.10+` supported).

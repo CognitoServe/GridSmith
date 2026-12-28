@@ -90,6 +90,75 @@ class TestSiteNumbersAndAssets(unittest.TestCase):
         for tok in expected:
             self.assertIn(tok, readme, f"README.md missing headline token from claims.json: {tok!r}")
 
+    def test_rl_numbers_match_claims_everywhere(self) -> None:
+        rl = self.claims["rl_study"]
+        e2 = rl["e2_training_evidence"]["shared_vs_joint_comparison"]
+        e3 = rl["e3_ablations"]
+        e3_by_mode = {v["mode"]: v for v in e3["variants"]}
+        e4_ov = rl["e4_generalisation"]["overall_60_1h_rl_vs"]
+        h24 = next(p for p in rl["e4_generalisation"]["patterns"] if p["pattern"] == "heldout_24h_unseen")
+
+        stale = ("47.62", "49.90", "51.62", "47.55", "103.57", "84.88", "[3, 1, 2]")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        results_md = (ROOT / "docs" / "RESULTS.md").read_text(encoding="utf-8")
+        explainer = (ROOT / "notes" / "RL_EXPLAINER.md").read_text(encoding="utf-8")
+        research_html = (DOCS / "research.html").read_text(encoding="utf-8")
+
+        for fname, txt in (("README.md", readme), ("docs/RESULTS.md", results_md), ("docs/research.html", research_html), ("notes/RL_EXPLAINER.md", explainer)):
+            for bad in stale:
+                self.assertNotIn(bad, txt, f"Stale RL literal {bad!r} found in {fname}")
+
+        # README.md checks
+        for tok in (
+            f"{e2['shared_bl_mean_s']:.2f} s",
+            f"{e2['joint_bl_mean_s']:.2f} s",
+            f"{e3_by_mode['residual_bbopt']['mean_val_bl_s']:.2f} s",
+            f"{e3['bb_opt_val_mean_ref_s']:.2f} s",
+            f"{e4_ov['dr_ft_mix']['pct_change']:.1f}%",
+            f"{e4_ov['dr_ft_nom']['pct_change']:.1f}%",
+            f"+{e4_ov['bb_opt_mix']['pct_change']:.1f}%",
+            f"{h24['means']['rl_randmix_3seed']['bl_s']:.1f} s",
+            f"{h24['means']['bb_opt_mix']['bl_s']:.1f} s",
+        ):
+            self.assertIn(tok, readme, f"README.md missing RL token {tok!r}")
+
+        # docs/RESULTS.md checks
+        for tok in (
+            f"{e2['shared_bl_mean_s']:.2f}",
+            f"{e2['joint_bl_mean_s']:.2f}",
+            e2["joint_collapses_list"],
+            f"{e3_by_mode['residual_bbopt']['mean_val_bl_s']:.2f}",
+            f"{e3_by_mode['direct_queue_rew']['mean_val_bl_s']:.2f}",
+            f"{e3_by_mode['direct_delay_rew']['mean_val_bl_s']:.2f}",
+            f"{e3['bb_opt_val_mean_ref_s']:.2f}",
+            f"{e4_ov['bb_opt_mix']['rl_mean_s']:.2f} s",
+            f"{e4_ov['bb_opt_mix']['ref_mean_s']:.2f} s",
+            f"{e4_ov['dr_ft_mix']['ref_mean_s']:.2f} s",
+            f"{e4_ov['dr_ft_nom']['ref_mean_s']:.2f} s",
+            f"{h24['means']['rl_randmix_3seed']['bl_s']:.2f} s",
+            f"{h24['means']['bb_opt_mix']['bl_s']:.2f} s",
+        ):
+            self.assertIn(tok, results_md, f"docs/RESULTS.md missing RL token {tok!r}")
+
+        # notes/RL_EXPLAINER.md checks
+        for tok in (
+            f"{e2['shared_bl_mean_s']:.2f}",
+            f"{e2['joint_bl_mean_s']:.2f}",
+            f"{e3_by_mode['residual_bbopt']['mean_val_bl_s']:.2f}",
+            f"{e3_by_mode['direct_queue_rew']['mean_val_bl_s']:.2f}",
+            f"{e3_by_mode['direct_delay_rew']['mean_val_bl_s']:.2f}",
+            f"{e3['bb_opt_val_mean_ref_s']:.2f}",
+            f"{e4_ov['bb_opt_mix']['rl_mean_s']:.2f} s",
+            f"{e4_ov['bb_opt_mix']['ref_mean_s']:.2f} s",
+            f"{h24['means']['rl_randmix_3seed']['bl_s']:.2f}",
+            f"{h24['means']['bb_opt_mix']['bl_s']:.2f}",
+        ):
+            self.assertIn(tok, explainer, f"notes/RL_EXPLAINER.md missing RL token {tok!r}")
+
+        # docs/research.html loads E2/E3/E4 directly from claims.json keys
+        for key in ("e2_training_evidence", "e3_ablations", "e4_generalisation", "bb_opt_val_mean_ref_s", "overall_60_1h_rl_vs"):
+            self.assertIn(key, research_html, f"docs/research.html missing dynamic binding {key!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

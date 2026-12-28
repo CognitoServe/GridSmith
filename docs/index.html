@@ -151,6 +151,23 @@
       </div>
     </section>
 
+    <!-- 3b. Side-by-side differences gallery (lazy-loaded compact D2 slices) -->
+    <section id="gallery" class="section-rule reveal">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Side-by-side gallery</div>
+            <h2>Four moments: two wins, a tie, and a collapse.</h2>
+          </div>
+          <a class="section-link" href="./simulation.html">Full 6-junction viewer</a>
+        </div>
+        <div class="gallery-grid" id="gallery-grid">
+          <!-- Populated from gallery_meta.json + claims.json; replays lazy-load on scroll -->
+        </div>
+        <p class="compare-foot" style="margin-top: 16px;">Each card shows one 30–36 s single-run slice around junction D2 (not an average). Cohort percentages next to each card are loaded from <code>claims.json</code>.</p>
+      </div>
+    </section>
+
     <!-- 4. Try the demand interactive (Morning sweep only — every visible option works) -->
     <section id="demand" class="section-rule reveal">
       <div class="container">
@@ -525,6 +542,202 @@
       `</article>`;
 
     document.getElementById('compare-cards').innerHTML = rbCard + xCard + unseenCard;
+
+    // Side-by-side differences gallery (lazy-loaded compact D2 slices, 2D canvas = 0 extra WebGL contexts)
+    (async () => {
+      const grid = document.getElementById('gallery-grid');
+      if (!grid) return;
+      let galMeta;
+      try {
+        galMeta = await fetch('./data/gallery_meta.json').then((r) => (r.ok ? r.json() : null));
+      } catch (_) {
+        galMeta = null;
+      }
+      if (!galMeta || !Array.isArray(galMeta.scenes)) return;
+
+      const rbEve = claims.roundabouts_table.find((r) => r.label.includes('Normal Evening'));
+      const cohortFor = (id) => {
+        if (id === 'rb_offpeak') return { text: `15-seed avg: ${rbOff.ft_s.toFixed(1)} s → ${rbOff.adaptive_s.toFixed(1)} s (${rbOff.pct_change.toFixed(1)}%, ${rbOff.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better' };
+        if (id === 'x_evening') return { text: `15-seed avg: ${xEve.dr_ft_s.toFixed(1)} s → ${xEve.adaptive_s.toFixed(1)} s (${xEve.pct_change.toFixed(1)}%, ${xEve.wins})`, badgeCls: 'badge-gain', badgeTxt: 'way better' };
+        if (id === 'rb_morning') return { text: `15-seed avg: ${rbMorn.ft_s.toFixed(1)} s → ${rbMorn.adaptive_s.toFixed(1)} s (+${rbMorn.pct_change.toFixed(1)}%, ${rbMorn.wins})`, badgeCls: 'badge-neutral', badgeTxt: 'within noise / tie' };
+        return { text: `1.1× morning: both collapse (ring ~9% full)`, badgeCls: 'badge-loss', badgeTxt: 'both collapse' };
+      };
+
+      const geomCache = {};
+      const getGeom = (u) => {
+        if (!geomCache[u]) geomCache[u] = fetch(u).then((r) => r.json());
+        return geomCache[u];
+      };
+      const ENTRY_BITS = { D1: 0, D2: 4, D3: 8, U1: 12, U2: 16, U3: 20 };
+      const ARM_LIST = ['NW', 'NE', 'SE', 'SW'];
+      const tlsCol = (f, idx) => {
+        const word = idx < 16 ? f.lo : f.hi;
+        const shift = (idx < 16 ? idx : idx - 16) * 2;
+        const code = (word >>> shift) & 3;
+        return code === 2 ? '#4ADE80' : code === 1 ? '#FACC15' : '#EF4444';
+      };
+
+      function drawGalFrame(canvas, geom, stream, fi, cx, cy, accentCss) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = canvas.clientWidth || 320;
+        const h = canvas.clientHeight || 180;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#0B0B0C';
+        ctx.fillRect(0, 0, w, h);
+
+        const span = 210;
+        const sc = Math.min(w, h) / span;
+        const tx = (x) => w * 0.5 + (x - cx) * sc;
+        const ty = (y) => h * 0.5 - (y - cy) * sc;
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+        ctx.lineWidth = 1;
+        for (let g = -150; g <= 150; g += 50) {
+          ctx.beginPath(); ctx.moveTo(tx(cx + g), 0); ctx.lineTo(tx(cx + g), h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, ty(cy + g)); ctx.lineTo(w, ty(cy + g)); ctx.stroke();
+        }
+
+        // Asphalt lanes near D2
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1E1E24';
+        for (const ln of geom.lanes || []) {
+          if (!ln.pts || ln.pts.length < 2) continue;
+          if (Math.hypot(ln.pts[0][0] - cx, ln.pts[0][1] - cy) > 260) continue;
+          ctx.lineWidth = Math.max(2, (ln.w || 3.2) * sc * 1.08);
+          ctx.beginPath();
+          ctx.moveTo(tx(ln.pts[0][0]), ty(ln.pts[0][1]));
+          for (let i = 1; i < ln.pts.length; i++) ctx.lineTo(tx(ln.pts[i][0]), ty(ln.pts[i][1]));
+          ctx.stroke();
+        }
+
+        // Central roundabout island or crossing hub ring
+        const d2 = geom.roundabouts && geom.roundabouts.D2;
+        if (d2 && d2.island_r > 0) {
+          ctx.fillStyle = '#16161B';
+          ctx.beginPath(); ctx.arc(tx(d2.x), ty(d2.y), d2.island_r * sc, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = accentCss; ctx.lineWidth = 1.6; ctx.stroke();
+        } else if (d2) {
+          ctx.strokeStyle = accentCss; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.55;
+          ctx.strokeRect(tx(d2.x - 16), ty(d2.y + 16), 32 * sc, 32 * sc);
+          ctx.globalAlpha = 1;
+        }
+
+        // Vehicles from binary replay stream
+        const fr = stream.frames[fi];
+        let o = fr.recOffset;
+        const dv = stream.dv;
+        for (let k = 0; k < fr.nVeh; k++, o += 10) {
+          const vx = dv.getInt16(o + 2, true) / 10.0;
+          const vy = dv.getInt16(o + 4, true) / 10.0;
+          const ang = (dv.getUint16(o + 6, true) / 65535.0) * Math.PI * 2;
+          const flags = dv.getUint8(o + 8);
+          const vt = flags & 7;
+          const spd = dv.getUint8(o + 9) / 10.0;
+          const isBus = vt === 3 || vt === 4;
+          const isBike = vt === 1;
+          const vl = (isBus ? 8.2 : isBike ? 2.4 : 4.4) * sc;
+          const vw = (isBus ? 2.6 : isBike ? 1.1 : 1.9) * sc;
+          ctx.save();
+          ctx.translate(tx(vx), ty(vy));
+          ctx.rotate(ang - Math.PI * 0.5);
+          ctx.fillStyle = spd < 0.3 ? '#FF6A1A' : (flags & 128) ? '#FF8A80' : '#D4D4D8';
+          ctx.fillRect(-vl * 0.5, -vw * 0.5, vl, vw);
+          ctx.restore();
+        }
+
+        // Signal head lamps (real TLS bits)
+        const poles = (geom.signal_poles || []).filter((p) => p.j === 'D2');
+        const seenArm = {};
+        for (const p of poles) {
+          if (seenArm[p.arm]) continue;
+          seenArm[p.arm] = true;
+          const ei = ARM_LIST.indexOf(p.arm);
+          if (ei < 0) continue;
+          ctx.fillStyle = tlsCol(fr, (ENTRY_BITS.D2 || 4) + ei);
+          ctx.beginPath(); ctx.arc(tx(p.x), ty(p.y), 4.0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0B0B0C'; ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+
+      const cards = [];
+      for (const sc of galMeta.scenes) {
+        const coh = cohortFor(sc.id);
+        const card = document.createElement('article');
+        card.className = 'gal-card';
+        card.innerHTML =
+          `<div class="gal-head"><h3>${sc.title}</h3><span class="badge ${coh.badgeCls}">${coh.badgeTxt}</span></div>` +
+          `<div class="gal-boards">` +
+          `<div class="gal-board"><canvas class="gc-l"></canvas><span class="gal-tag">${sc.left_label}</span><span class="gal-nums gn-l">—</span></div>` +
+          `<div class="gal-board"><canvas class="gc-r"></canvas><span class="gal-tag is-oac">${sc.right_label}</span><span class="gal-nums gn-r">—</span></div>` +
+          `</div>` +
+          `<div class="gal-stat-row"><span>${coh.text}</span><span class="is-accent">Run: ${sc.single_run_left_s.toFixed(1)} s vs ${sc.single_run_right_s.toFixed(1)} s</span></div>` +
+          `<p class="gal-note">${sc.seed_note}</p>` +
+          `<div class="gal-foot"><span>Junction D2 · single-run replay</span><a href="${sc.sim_href}">Open full view →</a></div>`;
+        grid.appendChild(card);
+        cards.push({ sc, card, loaded: false, inView: false, geom: null, sL: null, sR: null, t: 0 });
+      }
+
+      async function loadCard(item) {
+        if (item.loaded) return;
+        item.loaded = true;
+        try {
+          const [g, l, r] = await Promise.all([
+            getGeom(item.sc.geom_file),
+            loadReplayBinary(item.sc.left_file),
+            loadReplayBinary(item.sc.right_file),
+          ]);
+          item.geom = g; item.sL = l; item.sR = r;
+          const [cx, cy] = item.sc.center;
+          drawGalFrame(item.card.querySelector('.gc-l'), g, l, 0, cx, cy, '#8A8A90');
+          drawGalFrame(item.card.querySelector('.gc-r'), g, r, 0, cx, cy, '#FF6A1A');
+        } catch (err) {
+          console.warn('Gallery load failed:', item.sc.id, err);
+        }
+      }
+
+      if ('IntersectionObserver' in window) {
+        const gio = new IntersectionObserver((ents) => {
+          for (const e of ents) {
+            const item = cards.find((c) => c.card === e.target);
+            if (!item) continue;
+            item.inView = e.isIntersecting;
+            if (e.isIntersecting) loadCard(item);
+          }
+        }, { rootMargin: '120px 0px' });
+        cards.forEach((c) => gio.observe(c.card));
+      } else {
+        cards.forEach((c) => { c.inView = true; loadCard(c); });
+      }
+
+      if (!reducedMotion) {
+        let lastG = 0;
+        function galTick(ts) {
+          requestAnimationFrame(galTick);
+          if (document.hidden || ts - lastG < 80) return;
+          const dt = lastG ? Math.min(0.15, (ts - lastG) / 1000) : 0.08;
+          lastG = ts;
+          for (const it of cards) {
+            if (!it.inView || !it.sL || !it.sR || !it.geom) continue;
+            const dur = it.sL.totalFrames / it.sL.hz;
+            it.t = (it.t + dt) % dur;
+            const fi = Math.min(it.sL.totalFrames - 1, Math.floor(it.t * it.sL.hz));
+            const [cx, cy] = it.sc.center;
+            drawGalFrame(it.card.querySelector('.gc-l'), it.geom, it.sL, fi, cx, cy, '#8A8A90');
+            drawGalFrame(it.card.querySelector('.gc-r'), it.geom, it.sR, fi, cx, cy, '#FF6A1A');
+            it.card.querySelector('.gn-l').textContent = `${it.sL.frames[fi].cw} stopped`;
+            it.card.querySelector('.gn-r').textContent = `${it.sR.frames[fi].cw} stopped`;
+          }
+        }
+        requestAnimationFrame(galTick);
+      }
+    })();
 
     // Single working demand-level control (Morning sweep, 10 fresh seeds each)
     const sweepMap = {};
