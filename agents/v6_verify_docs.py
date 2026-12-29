@@ -135,7 +135,7 @@ def main() -> None:
     print(f"[4] Size audit: docs/ = {docs_mb:.2f} MB (<60 MB), files >100 MB = {len(big)}")
 
     # 5. Zero-CDN / secret / private path audit (allow localhost, inline SVG namespace, own repo link, and own OG preview image)
-    bad_pat = re.compile(r"C:\\Users|D:\\|api[_-]?key|BEGIN PRIVATE KEY|https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|github\.com/CognitoServe/GridSmith|cognitoserve\.github\.io/GridSmith/social_preview\.png)", re.I)
+    bad_pat = re.compile(r"C:\\Users|D:\\|api[_-]?key|BEGIN PRIVATE KEY|https?://(?!127\.0\.0\.1|www\.w3\.org/2000/svg|github\.com/CognitoServe/GridSmith|cognitoserve\.github\.io/GridSmith/social_preview\.png|www\.kaggle\.com/datasets/furyxskull/gridsmith-bench-v1-sumo|www\.kaggle\.com/code/furyxskull/gridsmith-bench-v1-offline-results-charts)", re.I)
     hits = []
     for p in list(DOCS.glob("*.html")) + list(DOCS_DATA.glob("*.json")):
         t = p.read_text(encoding="utf-8", errors="ignore")

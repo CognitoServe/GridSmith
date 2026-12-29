@@ -19,6 +19,10 @@ Does adaptive traffic-signal control beat a well-tuned fixed-time plan? A SUMO s
 **Live demo:** https://cognitoserve.github.io/GridSmith/
 
 <!-- DATASET_SLOT:START -->
+[![GridSmith-Bench Dataset](https://img.shields.io/badge/dataset-GridSmith--Bench-ff6a1a.svg)](https://www.kaggle.com/datasets/furyxskull/gridsmith-bench-v1-sumo)
+
+**Benchmark dataset (GridSmith-Bench v1, simulated):** https://www.kaggle.com/datasets/furyxskull/gridsmith-bench-v1-sumo
+**Offline notebook (3 charts, zero SUMO needed):** https://www.kaggle.com/code/furyxskull/gridsmith-bench-v1-offline-results-charts
 <!-- DATASET_SLOT:END -->
 
 > *Chandigarh-style simulation using real road geometry; traffic, demand level and the tuned fixed-time plan NOT validated against real data.*

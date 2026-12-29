@@ -726,12 +726,21 @@ function renderVideoFrame(tSec, W, H) {
 
       ctx.font = `600 ${portrait ? 34 : 34}px ${MONO}`;
       ctx.fillStyle = OAC_COL;
-      ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 48);
+      ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 44);
       const dsUrl = String((ASSETS.branding && ASSETS.branding.dataset_url) || '').trim();
       if (dsUrl && /^https?:\/\//i.test(dsUrl)) {
+        const cleanDs = dsUrl.replace(/^https?:\/\/(?:www\.)?/i, '');
         ctx.font = `600 ${portrait ? 34 : 30}px ${MONO}`;
         ctx.fillStyle = MUT;
-        ctx.fillText(dsUrl, W * 0.5, py + 98);
+        // Split cleanly at the dataset slug so 34 px monospace fits inside 1008 px width with zero clipping
+        const dsLines = cleanDs.includes('/gridsmith-bench')
+          ? [cleanDs.split('/gridsmith-bench')[0] + '/', 'gridsmith-bench' + cleanDs.split('/gridsmith-bench')[1]]
+          : wrapText(ctx, cleanDs, W - padX * 2);
+        let dy = py + (portrait ? 104 : 98);
+        for (const dl of dsLines) {
+          ctx.fillText(dl, W * 0.5, dy);
+          dy += portrait ? 44 : 38;
+        }
       }
       ctx.textAlign = 'left';
 

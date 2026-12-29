@@ -32,15 +32,17 @@ def sha256(p: Path) -> str:
 def main() -> None:
     b = json.loads(BRANDING.read_text(encoding="utf-8"))
     url = str(b.get("dataset_url", "")).strip()
+    nb_url = str(b.get("notebook_url", "")).strip()
 
     # 1. Update README.md slot
     rm = README.read_text(encoding="utf-8")
     if START in rm and END in rm:
         if url:
+            nb_line = f"\n**Offline notebook (3 charts, zero SUMO needed):** {nb_url}\n" if nb_url else "\n"
             body = (
                 f"{START}\n"
                 f"[![GridSmith-Bench Dataset](https://img.shields.io/badge/dataset-GridSmith--Bench-ff6a1a.svg)]({url})\n\n"
-                f"**Benchmark dataset (GridSmith-Bench v1, simulated):** {url}\n"
+                f"**Benchmark dataset (GridSmith-Bench v1, simulated):** {url}{nb_line}"
                 f"{END}"
             )
         else:

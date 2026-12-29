@@ -1,6 +1,7 @@
 {
   "project": "GridSmith",
-  "dataset_url": "",
+  "dataset_url": "https://www.kaggle.com/datasets/furyxskull/gridsmith-bench-v1-sumo",
+  "notebook_url": "https://www.kaggle.com/code/furyxskull/gridsmith-bench-v1-offline-results-charts",
   "tagline": "Side-by-side 3D traffic signal benchmark on real Chandigarh road geometry (simulation only).",
   "claim_label": "Chandigarh-style simulation using real road geometry; traffic, demand level and the current-style signal plan NOT validated against real data.",
   "controller": "GridSmith OAC (Optimised Adaptive Control)",

@@ -26,10 +26,21 @@
     addLink('.footer-links', '');
     addLink('.hdr-right', 'btn-ui');
 
+    const nbUrl = typeof b.notebook_url === 'string' ? b.notebook_url.trim() : '';
     const sec = document.getElementById('dataset-section');
     const cta = document.getElementById('dataset-link');
     if (sec && cta) {
       cta.href = url;
+      if (nbUrl && /^https?:\/\//i.test(nbUrl) && !sec.querySelector('[data-notebook-slot]')) {
+        const nb = document.createElement('a');
+        nb.href = nbUrl;
+        nb.textContent = 'View notebook';
+        nb.rel = 'noopener noreferrer';
+        nb.className = 'btn btn-secondary';
+        nb.style.marginLeft = '12px';
+        nb.setAttribute('data-notebook-slot', '1');
+        cta.parentElement.appendChild(nb);
+      }
       sec.hidden = false;
       sec.style.display = '';
     }

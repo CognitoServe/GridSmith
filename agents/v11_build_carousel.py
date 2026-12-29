@@ -23,8 +23,14 @@ def main() -> None:
     c = json.loads(CLAIMS_PATH.read_text(encoding="utf-8"))
     branding = json.loads((ROOT / "docs" / "data" / "branding.json").read_text(encoding="utf-8"))
     dataset_url = str(branding.get("dataset_url", "")).strip()
+    ds_disp = dataset_url.replace("https://www.", "").replace("https://", "")
+    if "/gridsmith-bench" in ds_disp:
+        p1, p2 = ds_disp.split("/gridsmith-bench", 1)
+        ds_disp_html = f"{p1}/<br/>gridsmith-bench{p2}"
+    else:
+        ds_disp_html = ds_disp
     kaggle_slot_html = (
-        f'\n      <p style="margin-top:20px; font-size:38px; color:#FF6A1A;" data-kaggle-slot="1">{dataset_url}</p>'
+        f'\n      <p style="margin-top:20px; font-size:38px; line-height:1.25; overflow-wrap:anywhere; font-family:\'Geist Mono\',monospace;" data-kaggle-slot="1"><a href="{dataset_url}" style="color:#FF6A1A; text-decoration:none;">{ds_disp_html}</a></p>'
         if dataset_url
         else ""
     )
