@@ -21,6 +21,13 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 def main() -> None:
     c = json.loads(CLAIMS_PATH.read_text(encoding="utf-8"))
+    branding = json.loads((ROOT / "docs" / "data" / "branding.json").read_text(encoding="utf-8"))
+    dataset_url = str(branding.get("dataset_url", "")).strip()
+    kaggle_slot_html = (
+        f'\n      <p style="margin-top:20px; font-size:38px; color:#FF6A1A;" data-kaggle-slot="1">{dataset_url}</p>'
+        if dataset_url
+        else ""
+    )
     reg = {e["id"]: e for e in json.loads((ROOT / "docs" / "data" / "numbers_registry.json").read_text(encoding="utf-8"))["entries"]}
     x24 = next(r for r in c["crossings_table"] if "optA_m6_180 max-safety" in r["label"])
     rb24 = next(r for r in c["roundabouts_table"] if "24 h" in r["label"])
@@ -255,7 +262,7 @@ def main() -> None:
     <h2>Watch the replay &amp; test your own controller.</h2>
     <div class="card" style="border-color:#FF6A1A;">
       <p style="color:#FF6A1A; font-family:'Geist Mono',monospace; font-size:38px;">cognitoserve.github.io/GridSmith/</p>
-      <p style="margin-top:20px; font-size:38px;">github.com/CognitoServe/GridSmith</p>
+      <p style="margin-top:20px; font-size:38px;">github.com/CognitoServe/GridSmith</p>{kaggle_slot_html}
     </div>
     <p style="margin-top:44px;">Built by Rehaan Khan. Not real Chandigarh data. No pedestrians or lane-less filtering. Built to learn what truly beats a strong baseline.</p>
   </div>

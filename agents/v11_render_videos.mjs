@@ -5,7 +5,7 @@
  *
  * Outputs:
  *   - launch_kit/gridsmith_16x9_master.mp4  (1920x1080 @ 60 fps, 52 s, muted)
- *   - launch_kit/gridsmith_4x5_cut.mp4      (1080x1350 @ 30 fps, 52 s, muted)
+ *   - launch_kit/gridsmith_4x5_cut.mp4      (1080x1350 @ 30 fps, 38 s, muted)
  *   - launch_kit/loop_5s.gif                (960x540 @ 15 fps, 5 s seamless loop)
  *   - launch_kit/cover_1200x627.png         (1200x627 cover image)
  */
@@ -177,9 +177,20 @@ async function main() {
       });
     }
 
+    if (only === 'preview4x5') {
+      const pDir = path.join(OUT_DIR, '_verify_frames', '_preview');
+      fs.mkdirSync(pDir, { recursive: true });
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1350, deviceScaleFactor: 1, mobile: false });
+      for (const ts of [2, 10, 18, 26, 32, 36]) {
+        const buf = await grabCanvasPng(cdp, `window.__GS_STAGE__.renderVideoFrame(${ts}, 1080, 1350)`, 1080, 1350);
+        fs.writeFileSync(path.join(pDir, `p4x5_${ts}s.png`), buf);
+      }
+      console.log('DONE preview4x5:', pDir);
+    }
+
     if (only === 'all' || only === '4x5') {
       await renderSequenceToMp4(cdp, {
-        name: '4x5_30fps', w: 1080, h: 1350, fps: 30, durS: 52,
+        name: '4x5_30fps', w: 1080, h: 1350, fps: 30, durS: 38,
         outMp4: path.join(OUT_DIR, 'gridsmith_4x5_cut.mp4'),
       });
     }

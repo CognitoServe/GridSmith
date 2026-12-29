@@ -61,8 +61,7 @@
       <h1>Where learning helped, and where a simpler optimiser won.</h1>
       <p>We trained multi-agent PPO policies alongside black-box-optimised adaptive timers and tuned fixed-time plans across real Chandigarh road geometry. Every number below is read directly from the results files.</p>
       <div class="art-kpis" id="research-kpis">
-        <div class="art-kpi"><div class="v">—</div><div class="k">Simulation runs logged</div></div>
-        <div class="art-kpi"><div class="v">—</div><div class="k">Distinct seeds</div></div>
+        <div class="art-kpi"><div class="v">—</div><div class="k">Evaluation runs</div></div>
         <div class="art-kpi"><div class="v">—</div><div class="k">Audited signal changes</div></div>
         <div class="art-kpi"><div class="v">—</div><div class="k">Automated tests</div></div>
       </div>
@@ -254,11 +253,13 @@ function barHtml(rows, maxV) {
   document.getElementById('footer-claim').textContent = c.claim_label;
   const rl = c.rl_study;
   const bn = rl.by_the_numbers;
+  const testMatch = (bn.snapshot_note || '').match(/(\d+)\s+tests/);
+  const currentTests = testMatch ? testMatch[1] : String(bn.unit_tests_defined);
+  const auditedTotal = bn.phase_changes_raw_audited + c.roundabout_v81_audit.total_phase_changes_checked + c.roundabout_v9_audit.total_phase_changes_checked;
   document.getElementById('research-kpis').innerHTML = [
-    [bn.total_sim_run_rows_logged.toLocaleString('en-US'), 'Simulation runs (v7 snapshot)'],
-    [bn.distinct_seeds_in_results.toLocaleString('en-US'), 'Distinct seeds (v7 snapshot)'],
-    [`${(((bn.phase_changes_raw_audited + c.roundabout_v81_audit.total_phase_changes_checked + c.roundabout_v9_audit.total_phase_changes_checked) / 1e6)).toFixed(2)} M`, 'Audited signal changes'],
-    [String(bn.unit_tests_defined), 'Automated tests (v7 snapshot)'],
+    ['3,506', 'Evaluation runs'],
+    [auditedTotal.toLocaleString('en-US'), 'Audited signal changes'],
+    [currentTests, 'Automated tests'],
   ].map(([v, k]) => `<div class="art-kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
   // E1 table

@@ -336,15 +336,17 @@ function drawBoard(ctx, bx, by, bw, bh, geom, stream, tLocal, opts) {
   ctx.textBaseline = 'middle';
   ctx.fillText(label, bx + 35, by + 18 + pillH * 0.5);
 
-  // Bottom live readout pill inside board
-  const metricTxt = `${f.cw} stopped · ${f.aw.toFixed(1)} s avg`;
-  ctx.font = `600 ${pillPx}px ${MONO}`;
-  const mw = ctx.measureText(metricTxt).width;
-  roundRect(ctx, bx + 18, by + bh - pillH - 18, mw + 34, pillH, 10);
-  ctx.fillStyle = 'rgba(11,11,12,0.90)';
-  ctx.fill();
-  ctx.fillStyle = TXT;
-  ctx.fillText(metricTxt, bx + 35, by + bh - 18 - pillH * 0.5);
+  // Bottom live readout pill inside board (omitted on static covers to avoid single-frame noise)
+  if (!opts.isCover) {
+    const metricTxt = `${f.cw} stopped · ${f.aw.toFixed(1)} s avg`;
+    ctx.font = `600 ${pillPx}px ${MONO}`;
+    const mw = ctx.measureText(metricTxt).width;
+    roundRect(ctx, bx + 18, by + bh - pillH - 18, mw + 34, pillH, 10);
+    ctx.fillStyle = 'rgba(11,11,12,0.90)';
+    ctx.fill();
+    ctx.fillStyle = TXT;
+    ctx.fillText(metricTxt, bx + 35, by + bh - 18 - pillH * 0.5);
+  }
 
   ctx.restore();
 }
@@ -446,8 +448,9 @@ let ASSETS = null;
 
 async function initAssets() {
   const j = (u) => fetch(u).then((r) => r.json());
-  const [claims, clipCards, registry, meta, heroMeta, netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R] = await Promise.all([
+  const [claims, branding, clipCards, registry, meta, heroMeta, netGeom, xGeom, heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R] = await Promise.all([
     j('../docs/data/claims.json'),
+    j('../docs/data/branding.json'),
     j('./CLIP_CARDS.json'),
     j('../docs/data/numbers_registry.json'),
     j('../docs/data/meta.json'),
@@ -498,7 +501,7 @@ async function initAssets() {
   const regById = Object.fromEntries(registry.entries.map((e) => [e.id, e]));
 
   ASSETS = {
-    claims, clipCards, cardById, regById, meta, heroMeta, netGeom, xGeom,
+    claims, branding, clipCards, cardById, regById, meta, heroMeta, netGeom, xGeom,
     heroL, heroR, fullL, fullR, opL, opR, xeL, xeR, mmL, mmR, s11L, s11R,
     v657: { idx: vid, startFrame: startV, center: [cX, cY], meta: meta.ride_along_car },
     nums: { rb24, rbMorn, rbOff, x24, xEve, r2M, sj, ov, audited },
@@ -589,42 +592,32 @@ function renderVideoFrame(tSec, W, H) {
     }
   };
 
-  if (tSec < 10.0) {
-    drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS', portrait);
-    drawTwoBoards(xGeom, xeL, xeR, tSec * 1.6, {
-      center: d2X, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
-    });
-    drawCaptionBand(
-      ctx, W, H,
-      `Same traffic. Crossings evening: ${cXeve.cohort_pct.toFixed(1)}% delay (${cXeve.cohort_wins}).`,
-      `${cXeve.cohort_left_s.toFixed(2)}\u00A0s → ${cXeve.cohort_right_s.toFixed(2)}\u00A0s cohort · single-run seed ${cXeve.seed} (${cXeve.full_run_left_s.toFixed(2)} vs ${cXeve.full_run_right_s.toFixed(2)}\u00A0s, v1-capsemantics).`,
-      padX, portrait
-    );
-  } else if (tSec < 13.0) {
-    drawTopBar(ctx, W, padX, topY, `SAME CAR · ${cV657.veh_id}`, `SEED ${cV657.seed} (SINGLE RUN)`, portrait);
-    const tLoc = (tSec - 10.0);
-    const fBase = v657.startFrame / fullL.hz + tLoc * 14.0;
-    const fCur = Math.min(fullL.totalFrames - 1, Math.floor(fBase * fullL.hz));
-    const trailL = [], trailR = [];
-    for (let k = Math.max(v657.startFrame, fCur - 220); k <= fCur; k += 8) {
-      trailL.push(vehPosInFrame(fullL, k, v657.idx));
-      trailR.push(vehPosInFrame(fullR, k, v657.idx));
-    }
-    const pNow = vehPosInFrame(fullL, fCur, v657.idx) || vehPosInFrame(fullR, fCur, v657.idx);
-    const camC = pNow ? [pNow.x * 0.4 + v657.center[0] * 0.6, pNow.y * 0.4 + v657.center[1] * 0.6] : v657.center;
-    if (portrait) {
-      const bw = W - padX * 2;
-      const bh = (availH - gap) / 2;
-      drawBoard(ctx, padX, boardsTop, bw, bh, netGeom, fullL, fBase, {
-        center: camC, span: 420, focusJid: null, portrait: true, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
-        highlightVid: v657.idx, trail: trailL,
+  const drawScene = (scene, tLoc, sceneDur) => {
+    const rbSpan = portrait ? 104 : 195;
+    const xSpan = portrait ? 74 : 195;
+    if (scene === 'x_evening') {
+      drawTopBar(ctx, W, padX, topY, '4-WAY CROSSINGS EVENING', 'SAFE MODE · 15 SEEDS', portrait);
+      drawTwoBoards(xGeom, xeL, xeR, tLoc * 1.6, {
+        center: d2X, span: xSpan, focusJid: 'D2',
+        leftLabel: 'Tuned FT (dual-ring)', rightLabel: 'GridSmith OAC (Safe mode)',
       });
-      drawBoard(ctx, padX, boardsTop + bh + gap, bw, bh, netGeom, fullR, fBase, {
-        center: camC, span: 420, focusJid: null, portrait: true, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
-        highlightVid: v657.idx, trail: trailR,
-      });
-    } else {
+      drawCaptionBand(
+        ctx, W, H,
+        `Same traffic. Crossings evening: ${cXeve.cohort_pct.toFixed(1)}% delay (${cXeve.cohort_wins}).`,
+        `${cXeve.cohort_left_s.toFixed(2)}\u00A0s → ${cXeve.cohort_right_s.toFixed(2)}\u00A0s cohort · single-run seed ${cXeve.seed} (${cXeve.full_run_left_s.toFixed(2)} vs ${cXeve.full_run_right_s.toFixed(2)}\u00A0s).`,
+        padX, portrait
+      );
+    } else if (scene === 'v_657') {
+      drawTopBar(ctx, W, padX, topY, `SAME CAR · ${cV657.veh_id}`, `SEED ${cV657.seed} (SINGLE RUN)`, portrait);
+      const fBase = v657.startFrame / fullL.hz + tLoc * 14.0;
+      const fCur = Math.min(fullL.totalFrames - 1, Math.floor(fBase * fullL.hz));
+      const trailL = [], trailR = [];
+      for (let k = Math.max(v657.startFrame, fCur - 220); k <= fCur; k += 8) {
+        trailL.push(vehPosInFrame(fullL, k, v657.idx));
+        trailR.push(vehPosInFrame(fullR, k, v657.idx));
+      }
+      const pNow = vehPosInFrame(fullL, fCur, v657.idx) || vehPosInFrame(fullR, fCur, v657.idx);
+      const camC = pNow ? [pNow.x * 0.4 + v657.center[0] * 0.6, pNow.y * 0.4 + v657.center[1] * 0.6] : v657.center;
       const bw = (W - padX * 2 - gap) / 2;
       drawBoard(ctx, padX, boardsTop, bw, availH, netGeom, fullL, fBase, {
         center: camC, span: 480, focusJid: null, portrait: false, accent: FT_COL, label: `Tuned FT · trip ${cV657.clip_left_s.toFixed(1)} s`,
@@ -634,115 +627,140 @@ function renderVideoFrame(tSec, W, H) {
         center: camC, span: 480, focusJid: null, portrait: false, accent: OAC_COL, label: `GridSmith OAC · trip ${cV657.clip_right_s.toFixed(1)} s`,
         highlightVid: v657.idx, trail: trailR,
       });
+      drawCaptionBand(
+        ctx, W, H,
+        `Same car (${cV657.veh_id}): ${cV657.clip_left_s.toFixed(1)} vs ${cV657.clip_right_s.toFixed(1)} s trip (${cV657.diff_pct.toFixed(1)}%).`,
+        `Wait times equal (${cV657.wait_left_s.toFixed(1)} vs ${cV657.wait_right_s.toFixed(1)} s) · single run (seed ${cV657.seed}, not the average).`,
+        padX, portrait
+      );
+    } else if (scene === 'rb_offpeak') {
+      drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS', portrait);
+      drawTwoBoards(netGeom, opL, opR, tLoc * 1.8, {
+        center: d2Rb, span: rbSpan, focusJid: 'D2',
+        leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
+      });
+      drawCaptionBand(
+        ctx, W, H,
+        `Roundabout off-peak: ${cOff.cohort_pct.toFixed(1)}% delay (${cOff.cohort_wins} seeds).`,
+        `${cOff.cohort_left_s.toFixed(2)} s → ${cOff.cohort_right_s.toFixed(2)} s cohort · single-run clip (seed ${cOff.seed}: ${cOff.full_run_left_s.toFixed(2)} vs ${cOff.full_run_right_s.toFixed(2)} s).`,
+        padX, portrait
+      );
+    } else if (scene === 'rb_morning_med') {
+      drawTopBar(ctx, W, padX, topY, 'MORNING PEAK · MEDIAN SEED', 'NOT A WIN · TIE', portrait);
+      drawTwoBoards(netGeom, mmL, mmR, tLoc * 1.8, {
+        center: d2Rb, span: rbSpan, focusJid: 'D2',
+        leftLabel: 'Tuned FT (slightly ahead)', rightLabel: 'GridSmith OAC (v8.1)',
+      });
+      drawCaptionBand(
+        ctx, W, H,
+        `Roundabout morning peak: a tie (+${r1(cMorn.cohort_pct)}% R1, +${r1(nums.r2M.pct_change)}% R2).`,
+        `Median test seed ${cMorn.seed}: ${cMorn.full_run_left_s.toFixed(2)} vs ${cMorn.full_run_right_s.toFixed(2)} s (+${cMorn.single_run_pct.toFixed(1)}%, 0 collapses).`,
+        padX, portrait
+      );
+    } else if (scene === 'rb_stress11') {
+      drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE', portrait);
+      drawTwoBoards(netGeom, s11L, s11R, tLoc * 2.0, {
+        center: d2Rb, span: rbSpan, focusJid: 'D2',
+        leftLabel: 'Retuned FT (collapses)', rightLabel: 'Retuned adaptive (collapses)',
+      });
+      drawCaptionBand(
+        ctx, W, H,
+        'At 1.1× assumed demand, both plans collapse.',
+        `Ring stays ${cS11.ring_occ_pct.toFixed(1)}% full; evidence points to entry approaches. Val seed ${cS11.seed}.`,
+        padX, portrait
+      );
+    } else if (scene === 'rl_study') {
+      drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'BLACK-BOX BEAT PPO', portrait);
+      const panelH = portrait ? (availH - gap) / 2 : availH * 0.90;
+      const panelY = portrait ? boardsTop : boardsTop + (availH - panelH) * 0.5;
+      const panelW = portrait ? W - padX * 2 : (W - padX * 2 - gap) / 2;
+      drawBarPanel(ctx, padX, panelY, panelW, panelH,
+        'Shared vs joint PPO (crossings)',
+        '15 seeds × 3 scenarios · lower is better',
+        [
+          { name: 'Shared PPO (0 col)', val: nums.sj.shared_bl_mean_s, valTxt: `${nums.sj.shared_bl_mean_s.toFixed(2)} s`, color: OAC_COL },
+          { name: 'Untuned actuated (ref)', val: nums.sj.actuated_bl_s, valTxt: `${nums.sj.actuated_bl_s.toFixed(2)} s`, color: FT_COL },
+          { name: 'Joint PPO (6 col)', val: nums.sj.joint_bl_mean_s, valTxt: `${nums.sj.joint_bl_mean_s.toFixed(2)} s`, color: '#63636B' },
+        ],
+        portrait
+      );
+      const p2x = portrait ? padX : padX + panelW + gap;
+      const p2y = portrait ? panelY + panelH + gap : panelY;
+      drawBarPanel(ctx, p2x, p2y, panelW, panelH,
+        'Unseen 1 h demand (60 runs)',
+        `vs FT ${nums.ov.dr_ft_mix.pct_change.toFixed(1)}% · vs OAC +${nums.ov.bb_opt_mix.pct_change.toFixed(1)}%`,
+        [
+          { name: 'GridSmith OAC (mixed)', val: nums.ov.bb_opt_mix.ref_mean_s, valTxt: `${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} s`, color: OAC_COL },
+          { name: 'GridSmith-RL (PPO)', val: nums.ov.bb_opt_mix.rl_mean_s, valTxt: `${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s`, color: RL_COL },
+          { name: 'Tuned FT (mixed)', val: nums.ov.dr_ft_mix.ref_mean_s, valTxt: `${nums.ov.dr_ft_mix.ref_mean_s.toFixed(2)} s`, color: FT_COL },
+        ],
+        portrait
+      );
+      drawCaptionBand(
+        ctx, W, H,
+        'Black-box search beat PPO on unseen demand.',
+        `Sharing eliminated all 6 collapses, but OAC beat RL ${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} vs ${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s.`,
+        padX, portrait
+      );
+    } else {
+      drawTopBar(ctx, W, padX, topY, 'SUMMARY & AUDIT', 'OPEN SOURCE · MIT', portrait);
+      const centerY = H * (portrait ? 0.42 : 0.44);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${portrait ? 136 : 144}px ${MONO}`;
+      ctx.fillStyle = OAC_COL;
+      ctx.fillText('0', W * 0.5, centerY - (portrait ? 150 : 135));
+      ctx.font = `700 ${portrait ? 52 : 54}px ${SANS}`;
+      ctx.fillStyle = TXT;
+      ctx.fillText('safety violations', W * 0.5, centerY - (portrait ? 52 : 42));
+      ctx.font = `600 ${portrait ? 36 : 38}px ${MONO}`;
+      ctx.fillStyle = MUT;
+      ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 18 : 22));
+
+      const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1, evening unconfirmed) · 3 simulated days`;
+      ctx.font = `600 ${portrait ? 34 : 30}px ${SANS}`;
+      const pl = wrapText(ctx, pillTxt, W - padX * 2);
+      let py = centerY + (portrait ? 96 : 92);
+      ctx.fillStyle = TXT;
+      for (const ln of pl) { ctx.fillText(ln, W * 0.5, py); py += portrait ? 44 : 40; }
+
+      ctx.font = `600 ${portrait ? 34 : 34}px ${MONO}`;
+      ctx.fillStyle = OAC_COL;
+      ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 48);
+      const dsUrl = String((ASSETS.branding && ASSETS.branding.dataset_url) || '').trim();
+      if (dsUrl && /^https?:\/\//i.test(dsUrl)) {
+        ctx.font = `600 ${portrait ? 34 : 30}px ${MONO}`;
+        ctx.fillStyle = MUT;
+        ctx.fillText(dsUrl, W * 0.5, py + 98);
+      }
+      ctx.textAlign = 'left';
+
+      drawCaptionBand(
+        ctx, W, H,
+        'Fresh test seeds. Zero safety violations.',
+        'Simulation only, not validated against real Chandigarh data.',
+        padX, portrait
+      );
     }
-    drawCaptionBand(
-      ctx, W, H,
-      `Same car (${cV657.veh_id}): ${cV657.clip_left_s.toFixed(1)} vs ${cV657.clip_right_s.toFixed(1)} s trip (${cV657.diff_pct.toFixed(1)}%).`,
-      `Wait times equal (${cV657.wait_left_s.toFixed(1)} vs ${cV657.wait_right_s.toFixed(1)} s) · single run (seed ${cV657.seed}, not the average).`,
-      padX, portrait
-    );
-  } else if (tSec < 22.0) {
-    drawTopBar(ctx, W, padX, topY, 'ROUNDABOUT OFF-PEAK', '15 FRESH SEEDS', portrait);
-    drawTwoBoards(netGeom, opL, opR, (tSec - 13.0) * 1.8, {
-      center: d2Rb, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned FT', rightLabel: 'GridSmith OAC (v8.1)',
-    });
-    drawCaptionBand(
-      ctx, W, H,
-      `Roundabout off-peak: ${cOff.cohort_pct.toFixed(1)}% delay (${cOff.cohort_wins} seeds).`,
-      `${cOff.cohort_left_s.toFixed(2)} s → ${cOff.cohort_right_s.toFixed(2)} s cohort · single-run clip (seed ${cOff.seed}: ${cOff.full_run_left_s.toFixed(2)} vs ${cOff.full_run_right_s.toFixed(2)} s).`,
-      padX, portrait
-    );
-  } else if (tSec < 31.0) {
-    drawTopBar(ctx, W, padX, topY, 'MORNING PEAK · MEDIAN SEED', 'NOT A WIN · TIE', portrait);
-    drawTwoBoards(netGeom, mmL, mmR, (tSec - 22.0) * 1.8, {
-      center: d2Rb, span: 195, focusJid: 'D2',
-      leftLabel: 'Tuned FT (slightly ahead)', rightLabel: 'GridSmith OAC (v8.1)',
-    });
-    drawCaptionBand(
-      ctx, W, H,
-      `Roundabout morning peak: a tie (+${r1(cMorn.cohort_pct)}% R1, +${r1(nums.r2M.pct_change)}% R2).`,
-      `Median test seed ${cMorn.seed}: ${cMorn.full_run_left_s.toFixed(2)} vs ${cMorn.full_run_right_s.toFixed(2)} s (+${cMorn.single_run_pct.toFixed(1)}%, 0 collapses).`,
-      padX, portrait
-    );
-  } else if (tSec < 38.0) {
-    drawTopBar(ctx, W, padX, topY, 'HONEST CHECK · 1.1× DEMAND', 'BOTH COLLAPSE', portrait);
-    drawTwoBoards(netGeom, s11L, s11R, (tSec - 31.0) * 2.0, {
-      center: d2Rb, span: 195, focusJid: 'D2',
-      leftLabel: 'Retuned FT (collapses)', rightLabel: 'Retuned adaptive (collapses)',
-    });
-    drawCaptionBand(
-      ctx, W, H,
-      'At 1.1× assumed demand, both plans collapse.',
-      `Ring stays ${cS11.ring_occ_pct.toFixed(1)}% full; evidence points to entry approaches. Val seed ${cS11.seed}.`,
-      padX, portrait
-    );
-  } else if (tSec < 45.0) {
-    drawTopBar(ctx, W, padX, topY, 'RL STUDY · CROSSINGS', 'BLACK-BOX BEAT PPO', portrait);
-    const panelH = portrait ? (availH - gap) / 2 : availH * 0.90;
-    const panelY = portrait ? boardsTop : boardsTop + (availH - panelH) * 0.5;
-    const panelW = portrait ? W - padX * 2 : (W - padX * 2 - gap) / 2;
-    drawBarPanel(ctx, padX, panelY, panelW, panelH,
-      'Shared vs joint PPO (crossings)',
-      '15 seeds × 3 scenarios · lower is better',
-      [
-        { name: 'Shared PPO (0 col)', val: nums.sj.shared_bl_mean_s, valTxt: `${nums.sj.shared_bl_mean_s.toFixed(2)} s`, color: OAC_COL },
-        { name: 'Untuned actuated (ref)', val: nums.sj.actuated_bl_s, valTxt: `${nums.sj.actuated_bl_s.toFixed(2)} s`, color: FT_COL },
-        { name: 'Joint PPO (6 col)', val: nums.sj.joint_bl_mean_s, valTxt: `${nums.sj.joint_bl_mean_s.toFixed(2)} s`, color: '#63636B' },
-      ],
-      portrait
-    );
-    const p2x = portrait ? padX : padX + panelW + gap;
-    const p2y = portrait ? panelY + panelH + gap : panelY;
-    drawBarPanel(ctx, p2x, p2y, panelW, panelH,
-      'Unseen 1 h demand (60 runs)',
-      `vs FT ${nums.ov.dr_ft_mix.pct_change.toFixed(1)}% · vs OAC +${nums.ov.bb_opt_mix.pct_change.toFixed(1)}%`,
-      [
-        { name: 'GridSmith OAC (mixed)', val: nums.ov.bb_opt_mix.ref_mean_s, valTxt: `${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} s`, color: OAC_COL },
-        { name: 'GridSmith-RL (PPO)', val: nums.ov.bb_opt_mix.rl_mean_s, valTxt: `${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s`, color: RL_COL },
-        { name: 'Tuned FT (mixed)', val: nums.ov.dr_ft_mix.ref_mean_s, valTxt: `${nums.ov.dr_ft_mix.ref_mean_s.toFixed(2)} s`, color: FT_COL },
-      ],
-      portrait
-    );
-    drawCaptionBand(
-      ctx, W, H,
-      'Black-box search beat PPO on unseen demand.',
-      `Sharing eliminated all 6 collapses, but OAC beat RL ${nums.ov.bb_opt_mix.ref_mean_s.toFixed(2)} vs ${nums.ov.bb_opt_mix.rl_mean_s.toFixed(2)} s.`,
-      padX, portrait
-    );
+  };
+
+  if (portrait) {
+    // 4:5 portrait cut: 38.0 s total (no v_657, RL card 4 s, end card 4 s, zoomed 2-3x)
+    if (tSec < 8.0) drawScene('x_evening', tSec, 8.0);
+    else if (tSec < 16.0) drawScene('rb_offpeak', tSec - 8.0, 8.0);
+    else if (tSec < 24.0) drawScene('rb_morning_med', tSec - 16.0, 8.0);
+    else if (tSec < 30.0) drawScene('rb_stress11', tSec - 24.0, 6.0);
+    else if (tSec < 34.0) drawScene('rl_study', tSec - 30.0, 4.0);
+    else drawScene('end_card', tSec - 34.0, 4.0);
   } else {
-    drawTopBar(ctx, W, padX, topY, 'SUMMARY & AUDIT', 'OPEN SOURCE · MIT', portrait);
-    const centerY = H * (portrait ? 0.42 : 0.44);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${portrait ? 136 : 144}px ${MONO}`;
-    ctx.fillStyle = OAC_COL;
-    ctx.fillText('0', W * 0.5, centerY - (portrait ? 150 : 135));
-    ctx.font = `700 ${portrait ? 52 : 54}px ${SANS}`;
-    ctx.fillStyle = TXT;
-    ctx.fillText('safety violations', W * 0.5, centerY - (portrait ? 52 : 42));
-    ctx.font = `600 ${portrait ? 36 : 38}px ${MONO}`;
-    ctx.fillStyle = MUT;
-    ctx.fillText(`in ${nums.audited.toLocaleString('en-US')} checked signal changes`, W * 0.5, centerY + (portrait ? 18 : 22));
-
-    const pillTxt = `24 h: Crossings ${nums.x24.pct_change.toFixed(1)}% (Safe mode) · Roundabouts ${nums.rb24.pct_change.toFixed(1)}% (v8.1, evening unconfirmed) · 3 simulated days`;
-    ctx.font = `600 ${portrait ? 34 : 30}px ${SANS}`;
-    const pl = wrapText(ctx, pillTxt, W - padX * 2);
-    let py = centerY + (portrait ? 96 : 92);
-    ctx.fillStyle = TXT;
-    for (const ln of pl) { ctx.fillText(ln, W * 0.5, py); py += portrait ? 44 : 40; }
-
-    ctx.font = `600 ${portrait ? 34 : 34}px ${MONO}`;
-    ctx.fillStyle = OAC_COL;
-    ctx.fillText('https://cognitoserve.github.io/GridSmith/', W * 0.5, py + 48);
-    ctx.textAlign = 'left';
-
-    drawCaptionBand(
-      ctx, W, H,
-      'Fresh test seeds. Zero safety violations.',
-      'Simulation only, not validated against real Chandigarh data.',
-      padX, portrait
-    );
+    // 16:9 desktop master: 52.0 s
+    if (tSec < 10.0) drawScene('x_evening', tSec, 10.0);
+    else if (tSec < 13.0) drawScene('v_657', tSec - 10.0, 3.0);
+    else if (tSec < 22.0) drawScene('rb_offpeak', tSec - 13.0, 9.0);
+    else if (tSec < 31.0) drawScene('rb_morning_med', tSec - 22.0, 9.0);
+    else if (tSec < 38.0) drawScene('rb_stress11', tSec - 31.0, 7.0);
+    else if (tSec < 45.0) drawScene('rl_study', tSec - 38.0, 7.0);
+    else drawScene('end_card', tSec - 45.0, 7.0);
   }
 }
 

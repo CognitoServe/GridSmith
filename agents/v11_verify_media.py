@@ -34,10 +34,13 @@ def probe(mp4: Path) -> dict:
     }
 
 
-def make_contact_sheet(mp4: Path, tag: str, thumb_w: int = 480) -> Path:
+def make_contact_sheet(mp4: Path, tag: str, timestamps: list[float], thumb_w: int = 480) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
+    # Remove old frames for this tag so shorter cuts do not leave stale files
+    for old in OUT.glob(f"{tag}_*.png"):
+        old.unlink()
     imgs: list[tuple[float, Image.Image]] = []
-    for i, ts in enumerate(TIMESTAMPS):
+    for i, ts in enumerate(timestamps):
         png = OUT / f"{tag}_{i:02d}_{ts:.0f}s.png"
         subprocess.run(
             ["ffmpeg", "-y", "-ss", f"{ts:.2f}", "-i", str(mp4), "-frames:v", "1", str(png)],
@@ -51,7 +54,8 @@ def make_contact_sheet(mp4: Path, tag: str, thumb_w: int = 480) -> Path:
         d.rectangle([tw - 88, th - 26, tw - 6, th - 6], fill=(11, 11, 12))
         d.text((tw - 80, th - 22), f"t = {ts:.0f} s", fill=(255, 106, 26))
         imgs.append((ts, im))
-    cols, rows = 6, 5
+    cols = 5 if len(imgs) <= 20 else 6
+    rows = (len(imgs) + cols - 1) // cols
     tw, th = imgs[0][1].size
     sheet = Image.new("RGB", (cols * tw + (cols + 1) * 10, rows * th + (rows + 1) * 10), (18, 18, 22))
     for idx, (_, im) in enumerate(imgs):
@@ -64,7 +68,7 @@ def make_contact_sheet(mp4: Path, tag: str, thumb_w: int = 480) -> Path:
 
 def main() -> None:
     report = []
-    for name, tag in [("gridsmith_16x9_master.mp4", "16x9"), ("gridsmith_4x5_cut.mp4", "4x5")]:
+    for name, tag, exp_dur in [("gridsmith_16x9_master.mp4", "16x9", 52.0), ("gridsmith_4x5_cut.mp4", "4x5", 38.0)]:
         mp4 = LK / name
         assert mp4.exists(), f"Missing {mp4}"
         p = probe(mp4)
@@ -72,8 +76,9 @@ def main() -> None:
         assert p["pix_fmt"] == "yuv420p", p
         assert not p["has_audio"], p
         assert p["size_mb"] < 200.0, p
-        assert 40.0 <= p["duration_s"] <= 55.0, p
-        sheet = make_contact_sheet(mp4, tag, thumb_w=460 if tag == "16x9" else 340)
+        assert exp_dur - 1.0 <= p["duration_s"] <= exp_dur + 1.0, p
+        ts_list = [float(t) for t in range(0, int(exp_dur), 2)]
+        sheet = make_contact_sheet(mp4, tag, ts_list, thumb_w=460 if tag == "16x9" else 340)
         p["contact_sheet"] = str(sheet.relative_to(ROOT))
         report.append(p)
         print(json.dumps(p))
