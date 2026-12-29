@@ -258,6 +258,7 @@ def scan_text(rel_path: str, text: str, mode: str, allowed: set[float], findings
             stripped_id = re.sub(r"https?://(?:github\.com/CognitoServe|cognitoserve\.github\.io)[^\s\"')>]*", "", line, flags=re.I)
             stripped_id = re.sub(r"(?:github\.com/CognitoServe|cognitoserve\.github\.io)[^\s\"')>]*", "", stripped_id, flags=re.I)
             stripped_id = re.sub(r"https?://(?:www\.)?kaggle\.com/(?:datasets|code)/furyxskull[^\s\"')>]*", "", stripped_id, flags=re.I)
+            stripped_id = re.sub(r"(?:www\.)?kaggle\.com/(?:datasets|code)/furyxskull[^\s\"')>]*", "", stripped_id, flags=re.I)
             stripped_id = re.sub(r"furyxskull/[A-Za-z0-9._-]+", "", stripped_id, flags=re.I)
             if re.search(r"cognitoserve", stripped_id, re.I):
                 findings.append(Finding(rel_path, ln_no, "identity_cognitoserve_outside_github_url", line.strip()[:140]))
